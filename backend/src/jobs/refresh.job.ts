@@ -1,0 +1,126 @@
+import cron from 'node-cron';
+import { config } from '../config';
+import { cache } from '../cache/store';
+import { fetchMacroState } from '../services/macro.service';
+import { fetchFundamentals } from '../services/fundamentals.service';
+import { fetchPriceData } from '../services/price.service';
+import { generateSignal } from '../services/signal.service';
+import { mockMacro, buildMockFundamentals, buildMockPrices } from '../mock/data';
+
+const MOCK = process.env.MOCK_DATA === 'true';
+
+// Finnhub free tier: 60 req/min
+// 2 calls per ticker (profile + metrics) → max 30 tickers/min
+// 2500ms delay between tickers = 24 tickers/min → safe buffer
+const BATCH_SIZE = 1;
+const BATCH_DELAY_MS = 2500;
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runMockRefresh(): Promise<void> {
+  console.log('[refresh] MOCK MODE — loading mock data...');
+
+  cache.macro = { ...mockMacro, updatedAt: new Date().toISOString() };
+
+  const funds = buildMockFundamentals();
+  const prices = buildMockPrices();
+
+  const signals = [];
+
+  for (let i = 0; i < funds.length; i++) {
+    const fund = funds[i];
+    const price = prices[i];
+    cache.fundamentals.set(fund.ticker, fund);
+    cache.prices.set(price.ticker, price);
+
+    const signal = generateSignal(fund, price, cache.macro);
+    signals.push(signal);
+    console.log(`[mock] ${fund.ticker}: ${signal.signal} (score=${signal.score.total})`);
+  }
+
+  cache.signals = signals.sort((a, b) => b.score.total - a.score.total);
+  cache.lastRefresh = new Date().toISOString();
+  console.log(`[refresh] Mock done. ${signals.length} signals generated.`);
+}
+
+async function runRealRefresh(): Promise<void> {
+  console.log('[refresh] Starting data refresh...');
+
+  try {
+    cache.macro = await fetchMacroState();
+    console.log(`[refresh] Macro: riskOn=${cache.macro.riskOn}, VIX=${cache.macro.vix.toFixed(1)}`);
+  } catch (err: any) {
+    console.error('[refresh] Macro fetch failed:', err.message);
+    if (!cache.macro) {
+      cache.macro = {
+        vix: 25,
+        fedRate: 5.33,
+        treasury10y: 4.5,
+        cpi: 310,
+        riskOn: false,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+  }
+
+  const macro = cache.macro;
+  const tickers = config.universe;
+  const signals = [];
+
+  for (let i = 0; i < tickers.length; i += BATCH_SIZE) {
+    const batch = tickers.slice(i, i + BATCH_SIZE);
+
+    await Promise.allSettled(
+      batch.map(async (ticker) => {
+        try {
+          const [fund, price] = await Promise.all([
+            fetchFundamentals(ticker),
+            fetchPriceData(ticker),
+          ]);
+
+          cache.fundamentals.set(ticker, fund);
+          cache.prices.set(ticker, price);
+
+          const signal = generateSignal(fund, price, macro);
+          signals.push(signal);
+
+          console.log(`[refresh] ${ticker}: ${signal.signal} (score=${signal.score.total})`);
+        } catch (err: any) {
+          console.warn(`[refresh] ${ticker} failed: ${err.message}`);
+        }
+      }),
+    );
+
+    if (i + BATCH_SIZE < tickers.length) {
+      await delay(BATCH_DELAY_MS);
+    }
+  }
+
+  cache.signals = signals.sort((a, b) => b.score.total - a.score.total);
+  cache.lastRefresh = new Date().toISOString();
+  console.log(`[refresh] Done. ${signals.length} signals generated.`);
+}
+
+export async function runRefresh(): Promise<void> {
+  if (MOCK) {
+    await runMockRefresh();
+  } else {
+    await runRealRefresh();
+  }
+}
+
+export function startRefreshJob(): void {
+  if (MOCK) {
+    console.log('[refresh] MOCK_DATA=true — cron disabled, running mock once');
+    runRefresh().catch((err) => console.error('[refresh] Mock error:', err));
+    return;
+  }
+
+  console.log(`[refresh] Cron scheduled: ${config.refreshCron}`);
+  cron.schedule(config.refreshCron, () => {
+    runRefresh().catch((err) => console.error('[refresh] Cron error:', err));
+  });
+  runRefresh().catch((err) => console.error('[refresh] Initial run error:', err));
+}

@@ -1,0 +1,248 @@
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { fetchStock } from '../api/client';
+import { StockDetail as StockDetailType, SignalType } from '../types';
+import { ScoreBreakdown } from '../components/ScoreBreakdown';
+import { StockChart } from '../components/StockChart';
+
+const SIGNAL_COLOR: Record<SignalType, string> = {
+  BUY: '#16a34a',
+  HOLD: '#ca8a04',
+  SKIP: '#6b7280',
+};
+
+function fmt(n: number | null | undefined, decimals = 2): string {
+  if (n == null) return '—';
+  return n.toFixed(decimals);
+}
+
+function fmtB(n: number): string {
+  if (n >= 1e12) return `$${(n / 1e12).toFixed(1)}T`;
+  if (n >= 1e9) return `$${(n / 1e9).toFixed(1)}B`;
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(0)}M`;
+  return `$${n}`;
+}
+
+export function StockDetail() {
+  const { ticker } = useParams<{ ticker: string }>();
+  const navigate = useNavigate();
+  const [data, setData] = useState<StockDetailType | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!ticker) return;
+    setLoading(true);
+    fetchStock(ticker)
+      .then(setData)
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [ticker]);
+
+  if (loading) {
+    return <div style={{ ...styles.page, padding: 40, color: '#666' }}>Loading...</div>;
+  }
+
+  if (error || !data) {
+    return (
+      <div style={styles.page}>
+        <div style={{ padding: 40, color: '#f87171' }}>Error: {error ?? 'Not found'}</div>
+      </div>
+    );
+  }
+
+  const { fundamental: fund, price, signal } = data;
+
+  return (
+    <div style={styles.page}>
+      <div style={styles.topBar}>
+        <button onClick={() => navigate('/')} style={styles.back}>
+          ← Back
+        </button>
+        <div>
+          <span style={styles.ticker}>{ticker}</span>
+          {fund && (
+            <span style={{ color: '#888', fontSize: 14, marginLeft: 8 }}>
+              {fund.companyName} · {fund.sector}
+            </span>
+          )}
+        </div>
+        {signal && (
+          <span
+            style={{
+              ...styles.badge,
+              background: SIGNAL_COLOR[signal.signal],
+            }}
+          >
+            {signal.signal}
+            {signal.entryType ? ` · ${signal.entryType}` : ''}
+          </span>
+        )}
+      </div>
+
+      <div style={styles.grid}>
+        {/* Chart */}
+        {price && signal && (
+          <div style={{ ...styles.card, gridColumn: '1 / -1' }}>
+            <h3 style={styles.cardTitle}>Price Chart (60d)</h3>
+            <StockChart
+              data={price.priceHistory}
+              ma20={price.ma20}
+              ma50={price.ma50}
+              price={price.price}
+              stopLoss={signal.stopLoss}
+              takeProfit={signal.takeProfit}
+            />
+          </div>
+        )}
+
+        {/* Score */}
+        {signal && (
+          <div style={styles.card}>
+            <h3 style={styles.cardTitle}>Score Breakdown</h3>
+            <ScoreBreakdown score={signal.score} />
+            <div style={{ marginTop: 12 }}>
+              <h4 style={{ ...styles.cardTitle, marginBottom: 6 }}>Signal Reasons</h4>
+              <ul style={{ margin: 0, paddingLeft: 18, color: '#94a3b8', fontSize: 13 }}>
+                {signal.reasons.map((r, i) => (
+                  <li key={i} style={{ marginBottom: 4 }}>
+                    {r}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
+        {/* Fundamentals */}
+        {fund && (
+          <div style={styles.card}>
+            <h3 style={styles.cardTitle}>Fundamentals</h3>
+            <table style={styles.infoTable}>
+              <tbody>
+                <InfoRow label="Market Cap" value={fmtB(fund.marketCap)} />
+                <InfoRow label="P/E" value={fmt(fund.pe)} />
+                <InfoRow label="P/B" value={fmt(fund.pb)} />
+                <InfoRow label="ROE" value={fund.roe != null ? `${fmt(fund.roe)}%` : '—'} />
+                <InfoRow
+                  label="Revenue Growth"
+                  value={fund.revenueGrowth != null ? `${fmt(fund.revenueGrowth)}%` : '—'}
+                />
+                <InfoRow
+                  label="Free Cash Flow"
+                  value={fund.fcf != null ? fmtB(fund.fcf) : '—'}
+                />
+                <InfoRow
+                  label="Avg Volume"
+                  value={
+                    fund.avgVolume >= 1e6
+                      ? `${(fund.avgVolume / 1e6).toFixed(1)}M`
+                      : `${(fund.avgVolume / 1e3).toFixed(0)}K`
+                  }
+                />
+                <InfoRow
+                  label="Passes Screen"
+                  value={fund.passesScreen ? 'Yes' : 'No'}
+                  valueColor={fund.passesScreen ? '#86efac' : '#f87171'}
+                />
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Technical */}
+        {price && signal && (
+          <div style={styles.card}>
+            <h3 style={styles.cardTitle}>Technical Data</h3>
+            <table style={styles.infoTable}>
+              <tbody>
+                <InfoRow label="Price" value={`$${fmt(price.price)}`} />
+                <InfoRow label="MA20" value={`$${fmt(price.ma20)}`} />
+                <InfoRow label="MA50" value={`$${fmt(price.ma50)}`} />
+                <InfoRow label="MA200" value={`$${fmt(price.ma200)}`} />
+                <InfoRow label="RSI" value={fmt(price.rsi)} />
+                <InfoRow label="ATR" value={`$${fmt(price.atr)}`} />
+                <InfoRow label="Volume Ratio" value={`${fmt(price.volumeRatio, 1)}x`} />
+                <InfoRow label="Stop Loss" value={`$${fmt(signal.stopLoss)}`} valueColor="#f87171" />
+                <InfoRow label="Take Profit" value={`$${fmt(signal.takeProfit)}`} valueColor="#86efac" />
+                <InfoRow label="Risk/Reward" value={`${fmt(signal.riskRewardRatio, 1)}x`} />
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function InfoRow({
+  label,
+  value,
+  valueColor,
+}: {
+  label: string;
+  value: string;
+  valueColor?: string;
+}) {
+  return (
+    <tr>
+      <td style={{ padding: '5px 0', color: '#888', fontSize: 13, paddingRight: 16 }}>{label}</td>
+      <td style={{ padding: '5px 0', color: valueColor ?? '#e2e8f0', fontWeight: 600, fontSize: 13 }}>
+        {value}
+      </td>
+    </tr>
+  );
+}
+
+const styles: Record<string, React.CSSProperties> = {
+  page: { minHeight: '100vh', background: '#0f0f1a', color: '#e2e8f0' },
+  topBar: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 16,
+    padding: '14px 20px',
+    background: '#1e1e2e',
+    borderBottom: '1px solid #2d2d3d',
+    flexWrap: 'wrap',
+  },
+  back: {
+    background: 'transparent',
+    border: '1px solid #2d2d3d',
+    color: '#94a3b8',
+    padding: '4px 12px',
+    borderRadius: 4,
+    cursor: 'pointer',
+    fontSize: 13,
+  },
+  ticker: { fontSize: 22, fontWeight: 800, color: '#e2e8f0' },
+  badge: {
+    padding: '4px 12px',
+    borderRadius: 4,
+    fontWeight: 700,
+    fontSize: 13,
+    color: '#fff',
+    letterSpacing: 0.5,
+  },
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+    gap: 16,
+    padding: 20,
+  },
+  card: {
+    background: '#1e1e2e',
+    border: '1px solid #2d2d3d',
+    borderRadius: 8,
+    padding: 16,
+  },
+  cardTitle: {
+    margin: 0,
+    marginBottom: 12,
+    fontSize: 13,
+    fontWeight: 600,
+    color: '#888',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  infoTable: { width: '100%', borderCollapse: 'collapse' },
+};

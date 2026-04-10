@@ -1,0 +1,51 @@
+import { MacroState, SignalsResponse, StockDetail } from '../types';
+
+const BASE = '';
+
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE}${path}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${path}`);
+  return res.json() as Promise<T>;
+}
+
+export async function fetchMacro(): Promise<MacroState> {
+  return get<MacroState>('/macro/status');
+}
+
+export async function fetchSignals(params?: {
+  signal?: string;
+  sector?: string;
+  minScore?: number;
+  maxScore?: number;
+}): Promise<SignalsResponse> {
+  const qs = new URLSearchParams();
+  if (params?.signal) qs.set('signal', params.signal);
+  if (params?.sector) qs.set('sector', params.sector);
+  if (params?.minScore != null) qs.set('minScore', String(params.minScore));
+  if (params?.maxScore != null) qs.set('maxScore', String(params.maxScore));
+  const query = qs.toString() ? `?${qs}` : '';
+  return get<SignalsResponse>(`/signals${query}`);
+}
+
+export async function fetchStock(ticker: string): Promise<StockDetail> {
+  return get<StockDetail>(`/stock/${ticker}`);
+}
+
+export async function triggerRefresh(): Promise<void> {
+  const res = await fetch('/refresh-data', { method: 'POST' });
+  if (!res.ok) throw new Error('Refresh failed');
+}
+
+export async function runScreener(): Promise<void> {
+  const res = await fetch('/screener/run', { method: 'POST' });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as any).error ?? 'Screener failed');
+  }
+}
+
+export async function fetchScreenerStatus(): Promise<ScreenerState> {
+  return get<ScreenerState>('/screener/status');
+}
+
+import { ScreenerState } from '../types';

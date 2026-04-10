@@ -1,0 +1,106 @@
+import { FundamentalData, MacroState, PriceData, ScoreBreakdown } from '../types';
+import { config } from '../config';
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function scoreFundamentals(fund: FundamentalData): number {
+  let score = 0;
+
+  // ROE (max 15 pts)
+  if (fund.roe != null) {
+    if (fund.roe > 25) score += 15;
+    else if (fund.roe > 15) score += 10;
+    else if (fund.roe > config.roeMin) score += 5;
+  }
+
+  // Revenue growth (max 15 pts)
+  if (fund.revenueGrowth != null) {
+    if (fund.revenueGrowth > 20) score += 15;
+    else if (fund.revenueGrowth > 10) score += 10;
+    else if (fund.revenueGrowth > config.revenueGrowthMin) score += 5;
+  }
+
+  // Free cash flow (max 10 pts)
+  if (fund.fcf != null) {
+    if (fund.fcf > 5_000_000_000) score += 10;
+    else if (fund.fcf > 1_000_000_000) score += 7;
+    else if (fund.fcf > 0) score += 4;
+  }
+
+  return clamp(score, 0, 40);
+}
+
+function scoreValuation(fund: FundamentalData): number {
+  let score = 0;
+
+  // P/E (max 15 pts)
+  if (fund.pe != null && fund.pe > 0) {
+    if (fund.pe < 10) score += 15;
+    else if (fund.pe < 15) score += 12;
+    else if (fund.pe < config.peMax) score += 8;
+    else if (fund.pe < 30) score += 3;
+  } else {
+    score += 5; // no P/E data = neutral
+  }
+
+  // P/B (max 15 pts)
+  if (fund.pb != null && fund.pb > 0) {
+    if (fund.pb < 1) score += 15;
+    else if (fund.pb < 2) score += 12;
+    else if (fund.pb < config.pbMax) score += 8;
+    else score += 3;
+  } else {
+    score += 5;
+  }
+
+  return clamp(score, 0, 30);
+}
+
+function scoreMomentum(price: PriceData): number {
+  let score = 0;
+
+  // Price vs moving averages (max 10 pts)
+  if (price.price > price.ma50) score += 5;
+  if (price.price > price.ma200) score += 5;
+
+  // RSI zone (max 5 pts)
+  if (price.rsi >= 50 && price.rsi < 70) score += 5;
+  else if (price.rsi >= 40 && price.rsi < 50) score += 3;
+
+  // Volume (max 5 pts)
+  if (price.volumeRatio > 2) score += 5;
+  else if (price.volumeRatio > 1.5) score += 3;
+  else if (price.volumeRatio > 1) score += 1;
+
+  return clamp(score, 0, 20);
+}
+
+function scoreMacro(macro: MacroState): number {
+  if (!macro.riskOn) return 0;
+  let score = 5;
+  if (macro.vix < 15) score += 5;
+  else if (macro.vix < 20) score += 3;
+  return clamp(score, 0, 10);
+}
+
+export function computeScore(
+  fund: FundamentalData,
+  price: PriceData,
+  macro: MacroState,
+): ScoreBreakdown {
+  const fundamentals = scoreFundamentals(fund);
+  const valuation = scoreValuation(fund);
+  const momentum = scoreMomentum(price);
+  const macroScore = scoreMacro(macro);
+  const total = fundamentals + valuation + momentum + macroScore;
+
+  return {
+    fundamentals,
+    valuation,
+    momentum,
+    macro: macroScore,
+    total,
+  };
+}
