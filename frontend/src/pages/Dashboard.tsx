@@ -4,11 +4,12 @@ import { MacroBar } from '../components/MacroBar';
 import { FilterBar } from '../components/FilterBar';
 import { SignalTable } from '../components/SignalTable';
 import { ScreenerPanel } from '../components/ScreenerPanel';
+import { PositionsPanel } from '../components/PositionsPanel';
 
-type Tab = 'watchlist' | 'screener';
+type Tab = 'watchlist' | 'screener' | 'positions';
 
 export function Dashboard() {
-  const { macro, signals, lastRefresh, loading, error, loadDashboard, refresh } = useStore();
+  const { macro, signals, lastRefresh, loading, refreshing, refreshTotal, error, loadDashboard, refresh } = useStore();
   const [tab, setTab] = useState<Tab>('watchlist');
 
   useEffect(() => {
@@ -34,6 +35,12 @@ export function Dashboard() {
           Market Screener
           <span style={{ ...styles.tabBadge }}>Finviz</span>
         </button>
+        <button
+          style={{ ...styles.tab, ...(tab === 'positions' ? styles.tabActivePositions : {}) }}
+          onClick={() => setTab('positions')}
+        >
+          Positions
+        </button>
       </div>
 
       {tab === 'watchlist' && (
@@ -47,15 +54,32 @@ export function Dashboard() {
               </span>
             </div>
             {error && <div style={styles.error}>Error: {error}</div>}
-            {loading && signals.length === 0
-              ? <div style={styles.loading}>Loading data...</div>
-              : <SignalTable signals={signals} />
-            }
+            {refreshing && (
+              <div style={styles.progressBox}>
+                <div style={styles.spinner} />
+                <span>
+                  Scanning watchlist...{' '}
+                  <strong style={{ color: '#e2e8f0' }}>{signals.length}</strong> signals found so far
+                  {refreshTotal > 0 && (
+                    <> from <strong style={{ color: '#e2e8f0' }}>{refreshTotal}</strong> candidates</>
+                  )}
+                </span>
+              </div>
+            )}
+            {(loading && !refreshing && signals.length === 0) ? (
+              <div style={styles.loadingBox}>
+                <div style={styles.spinner} />
+                <span>Loading data...</span>
+              </div>
+            ) : (
+              <SignalTable signals={signals} />
+            )}
           </div>
         </>
       )}
 
       {tab === 'screener' && <ScreenerPanel />}
+      {tab === 'positions' && <PositionsPanel />}
     </div>
   );
 }
@@ -91,6 +115,10 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#7c3aed',
     borderBottomColor: '#7c3aed',
   },
+  tabActivePositions: {
+    color: '#10b981',
+    borderBottomColor: '#10b981',
+  },
   tabCount: {
     background: '#2d2d3d',
     color: '#888',
@@ -114,5 +142,19 @@ const styles: Record<string, React.CSSProperties> = {
     background: '#3b0a0a', border: '1px solid #7f1d1d', color: '#fca5a5',
     padding: '10px 14px', borderRadius: 6, marginBottom: 12, fontSize: 13,
   },
-  loading: { padding: 40, color: '#666', textAlign: 'center' as const },
+  loadingBox: {
+    display: 'flex', alignItems: 'center', gap: 10,
+    padding: '14px 16px', background: '#1e1e2e', border: '1px solid #2d2d3d',
+    borderRadius: 6, marginBottom: 12, color: '#94a3b8', fontSize: 13,
+  },
+  progressBox: {
+    display: 'flex', alignItems: 'center', gap: 10,
+    padding: '10px 14px', background: '#1e1e2e', border: '1px solid #2d2d3d',
+    borderRadius: 6, marginBottom: 12, color: '#94a3b8', fontSize: 13,
+  },
+  spinner: {
+    width: 14, height: 14, borderRadius: '50%',
+    border: '2px solid #3b82f6', borderTopColor: 'transparent',
+    animation: 'spin 0.8s linear infinite', flexShrink: 0,
+  },
 };

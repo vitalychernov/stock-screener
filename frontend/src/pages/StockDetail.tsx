@@ -114,6 +114,27 @@ export function StockDetail() {
           </div>
         )}
 
+        {/* Position Sizing */}
+        {signal && signal.signal === 'BUY' && (
+          <div style={styles.card}>
+            <h3 style={styles.cardTitle}>Position Sizing</h3>
+            <p style={{ margin: '0 0 10px', fontSize: 11, color: '#555' }}>
+              Based on $10,000 portfolio · 1% risk per trade
+            </p>
+            <table style={styles.infoTable}>
+              <tbody>
+                <InfoRow label="Shares to buy" value={String(signal.positionSize.shares)} />
+                <InfoRow label="Position value" value={`$${signal.positionSize.dollarAmount.toLocaleString()}`} />
+                <InfoRow label="Max loss" value={`$${signal.positionSize.riskAmount.toFixed(2)}`} valueColor="#f87171" />
+                <InfoRow label="Portfolio risk" value={`${signal.positionSize.portfolioRiskPct.toFixed(2)}%`} />
+              </tbody>
+            </table>
+            <p style={{ margin: '10px 0 0', fontSize: 11, color: '#555' }}>
+              To adjust for your portfolio: multiply shares by (your portfolio / $10,000)
+            </p>
+          </div>
+        )}
+
         {/* Fundamentals */}
         {fund && (
           <div style={styles.card}>
@@ -121,7 +142,11 @@ export function StockDetail() {
             <table style={styles.infoTable}>
               <tbody>
                 <InfoRow label="Market Cap" value={fmtB(fund.marketCap)} />
-                <InfoRow label="P/E" value={fmt(fund.pe)} />
+                <InfoRow
+                  label="P/E"
+                  value={fund.pe != null ? `${fmt(fund.pe)} (sector median: ${fund.sectorPeMedian})` : '—'}
+                  valueColor={fund.peBelowSectorMedian ? '#86efac' : undefined}
+                />
                 <InfoRow label="P/B" value={fmt(fund.pb)} />
                 <InfoRow label="ROE" value={fund.roe != null ? `${fmt(fund.roe)}%` : '—'} />
                 <InfoRow

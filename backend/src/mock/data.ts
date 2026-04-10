@@ -1,9 +1,12 @@
 import { MacroState, FundamentalData, PriceData } from '../types';
+import { getSectorPeMedian } from '../data/sector-pe-medians';
 
 export const mockMacro: MacroState = {
   vix: 16.4,
   fedRate: 5.33,
+  fedRateChange: 0.0,
   treasury10y: 4.28,
+  treasury10yChange: 0.12,
   cpi: 312.1,
   riskOn: true,
   updatedAt: new Date().toISOString(),
@@ -152,6 +155,9 @@ export function buildMockFundamentals(): FundamentalData[] {
       s.marketCap >= 1_000_000_000 &&
       s.avgVolume >= 500_000;
 
+    const sectorPeMedian = getSectorPeMedian(s.sector);
+    const peBelowSectorMedian = s.pe != null && s.pe < sectorPeMedian;
+
     return {
       ticker: s.ticker,
       companyName: s.companyName,
@@ -163,6 +169,8 @@ export function buildMockFundamentals(): FundamentalData[] {
       revenueGrowth: s.revenueGrowth,
       fcf: s.fcf,
       avgVolume: s.avgVolume,
+      sectorPeMedian,
+      peBelowSectorMedian,
       passesScreen,
     };
   });

@@ -6,6 +6,10 @@ export const cache: AppCache = {
   prices: new Map(),
   signals: [],
   lastRefresh: null,
+  refreshing: false,
+  refreshTotal: 0,
+  refreshProcessed: 0,
+  positions: [],
   screener: {
     status: 'idle',
     tickers: [],

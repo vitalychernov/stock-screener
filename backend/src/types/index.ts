@@ -1,7 +1,9 @@
 export interface MacroState {
   vix: number;
   fedRate: number;
+  fedRateChange: number;      // change vs 3 months ago
   treasury10y: number;
+  treasury10yChange: number;  // change vs 3 months ago
   cpi: number;
   riskOn: boolean;
   updatedAt: string;
@@ -11,13 +13,15 @@ export interface FundamentalData {
   ticker: string;
   companyName: string;
   sector: string;
-  marketCap: number;       // in USD
+  marketCap: number;
   pe: number | null;
   pb: number | null;
-  roe: number | null;       // %
-  revenueGrowth: number | null; // % YoY
-  fcf: number | null;       // free cash flow (positive = good)
+  roe: number | null;
+  revenueGrowth: number | null;
+  fcf: number | null;
   avgVolume: number;
+  sectorPeMedian: number;       // median P/E for the sector
+  peBelowSectorMedian: boolean; // true if P/E < sector median
   passesScreen: boolean;
 }
 
@@ -49,6 +53,13 @@ export interface ScoreBreakdown {
 export type SignalType = 'BUY' | 'HOLD' | 'SKIP';
 export type EntryType = 'BREAKOUT' | 'PULLBACK' | null;
 
+export interface PositionSize {
+  shares: number;
+  dollarAmount: number;
+  riskAmount: number;
+  portfolioRiskPct: number;
+}
+
 export interface Signal {
   ticker: string;
   companyName: string;
@@ -57,9 +68,11 @@ export interface Signal {
   entryType: EntryType;
   score: ScoreBreakdown;
   price: number;
-  stopLoss: number;        // price - 1.5 * ATR  (8–15%)
-  takeProfit: number;      // price + 3 * ATR   (20–50%)
+  stopLoss: number;
+  takeProfit: number;
   riskRewardRatio: number;
+  // Position sizing at default 1% portfolio risk ($10k portfolio)
+  positionSize: PositionSize;
   reasons: string[];
   updatedAt: string;
 }
@@ -88,5 +101,9 @@ export interface AppCache {
   prices: Map<string, PriceData>;
   signals: Signal[];
   lastRefresh: string | null;
+  refreshing: boolean;
+  refreshTotal: number;
+  refreshProcessed: number;
   screener: ScreenerState;
+  positions: import('./positions').OpenPosition[];
 }

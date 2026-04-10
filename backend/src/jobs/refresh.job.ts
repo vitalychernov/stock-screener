@@ -27,7 +27,10 @@ async function runMockRefresh(): Promise<void> {
   const funds = buildMockFundamentals();
   const prices = buildMockPrices();
 
-  const signals = [];
+  cache.refreshTotal = funds.length;
+  cache.refreshProcessed = 0;
+
+  const signals: ReturnType<typeof generateSignal>[] = [];
 
   for (let i = 0; i < funds.length; i++) {
     const fund = funds[i];
@@ -37,10 +40,11 @@ async function runMockRefresh(): Promise<void> {
 
     const signal = generateSignal(fund, price, cache.macro);
     signals.push(signal);
+    cache.refreshProcessed = i + 1;
+    cache.signals = [...signals].sort((a, b) => b.score.total - a.score.total);
     console.log(`[mock] ${fund.ticker}: ${signal.signal} (score=${signal.score.total})`);
   }
 
-  cache.signals = signals.sort((a, b) => b.score.total - a.score.total);
   cache.lastRefresh = new Date().toISOString();
   console.log(`[refresh] Mock done. ${signals.length} signals generated.`);
 }
@@ -67,7 +71,10 @@ async function runRealRefresh(): Promise<void> {
 
   const macro = cache.macro;
   const tickers = config.universe;
-  const signals = [];
+  const signals: ReturnType<typeof generateSignal>[] = [];
+
+  cache.refreshTotal = tickers.length;
+  cache.refreshProcessed = 0;
 
   for (let i = 0; i < tickers.length; i += BATCH_SIZE) {
     const batch = tickers.slice(i, i + BATCH_SIZE);
@@ -85,9 +92,13 @@ async function runRealRefresh(): Promise<void> {
 
           const signal = generateSignal(fund, price, macro);
           signals.push(signal);
+          cache.refreshProcessed += 1;
+          // Update cache progressively so frontend can poll partial results
+          cache.signals = [...signals].sort((a, b) => b.score.total - a.score.total);
 
           console.log(`[refresh] ${ticker}: ${signal.signal} (score=${signal.score.total})`);
         } catch (err: any) {
+          cache.refreshProcessed += 1;
           console.warn(`[refresh] ${ticker} failed: ${err.message}`);
         }
       }),
@@ -98,16 +109,20 @@ async function runRealRefresh(): Promise<void> {
     }
   }
 
-  cache.signals = signals.sort((a, b) => b.score.total - a.score.total);
   cache.lastRefresh = new Date().toISOString();
   console.log(`[refresh] Done. ${signals.length} signals generated.`);
 }
 
 export async function runRefresh(): Promise<void> {
-  if (MOCK) {
-    await runMockRefresh();
-  } else {
-    await runRealRefresh();
+  cache.refreshing = true;
+  try {
+    if (MOCK) {
+      await runMockRefresh();
+    } else {
+      await runRealRefresh();
+    }
+  } finally {
+    cache.refreshing = false;
   }
 }
 

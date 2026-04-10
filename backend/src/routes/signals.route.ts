@@ -30,6 +30,9 @@ signalsRouter.get('/', (req: Request, res: Response) => {
   res.json({
     count: results.length,
     lastRefresh: cache.lastRefresh,
+    refreshing: cache.refreshing,
+    refreshTotal: cache.refreshTotal,
+    refreshProcessed: cache.refreshProcessed,
     signals: results,
   });
 });

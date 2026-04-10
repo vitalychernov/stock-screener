@@ -13,6 +13,9 @@ interface AppStore {
   signals: Signal[];
   lastRefresh: string | null;
   loading: boolean;
+  refreshing: boolean;
+  refreshTotal: number;
+  refreshProcessed: number;
   error: string | null;
   filters: Filters;
 
@@ -21,11 +24,20 @@ interface AppStore {
   refresh: () => Promise<void>;
 }
 
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+function stopPoll() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
 export const useStore = create<AppStore>((set, get) => ({
   macro: null,
   signals: [],
   lastRefresh: null,
   loading: false,
+  refreshing: false,
+  refreshTotal: 0,
+  refreshProcessed: 0,
   error: null,
   filters: {
     signal: '',
@@ -39,6 +51,7 @@ export const useStore = create<AppStore>((set, get) => ({
   },
 
   loadDashboard: async () => {
+    stopPoll();
     const { filters } = get();
     set({ loading: true, error: null });
     try {
@@ -54,14 +67,47 @@ export const useStore = create<AppStore>((set, get) => ({
         macro,
         signals: data.signals,
         lastRefresh: data.lastRefresh,
+        refreshing: data.refreshing ?? false,
+        refreshTotal: data.refreshTotal ?? 0,
+        refreshProcessed: data.refreshProcessed ?? 0,
         loading: false,
       });
+
+      // Poll every 1.5s while backend is refreshing to show live progress
+      if (data.refreshing || data.signals.length === 0) {
+        pollTimer = setInterval(async () => {
+          try {
+            const [freshMacro, freshData] = await Promise.all([
+              fetchMacro(),
+              fetchSignals({
+                signal: filters.signal || undefined,
+                sector: filters.sector || undefined,
+                minScore: filters.minScore > 0 ? filters.minScore : undefined,
+              }),
+            ]);
+            set({
+              macro: freshMacro,
+              signals: freshData.signals,
+              lastRefresh: freshData.lastRefresh,
+              refreshing: freshData.refreshing ?? false,
+              refreshTotal: freshData.refreshTotal ?? 0,
+              refreshProcessed: freshData.refreshProcessed ?? 0,
+            });
+            if (!freshData.refreshing) {
+              stopPoll();
+            }
+          } catch {
+            stopPoll();
+          }
+        }, 1500);
+      }
     } catch (err: any) {
       set({ loading: false, error: err.message });
     }
   },
 
   refresh: async () => {
+    stopPoll();
     set({ loading: true, error: null });
     try {
       await triggerRefresh();

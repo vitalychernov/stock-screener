@@ -1,6 +1,10 @@
 import { FundamentalData, MacroState, PriceData, Signal, SignalType, EntryType } from '../types';
 import { computeScore } from './scoring.service';
+import { calcPositionSize } from './position.service';
 import { config } from '../config';
+
+// Default portfolio for position sizing display ($10k — user can override via API)
+const DEFAULT_PORTFOLIO = 10_000;
 
 function detectBreakout(price: PriceData): boolean {
   return (
@@ -84,6 +88,11 @@ export function generateSignal(
     signal = 'HOLD';
   }
 
+  const positionSize = calcPositionSize(
+    { price: price.price, stopLoss } as Signal,
+    DEFAULT_PORTFOLIO,
+  );
+
   return {
     ticker: fund.ticker,
     companyName: fund.companyName,
@@ -95,6 +104,7 @@ export function generateSignal(
     stopLoss,
     takeProfit,
     riskRewardRatio,
+    positionSize,
     reasons: buildReasons(fund, price, macro, entryType, signal),
     updatedAt: new Date().toISOString(),
   };

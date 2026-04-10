@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { config } from '../config';
 import { FundamentalData } from '../types';
+import { getSectorPeMedian } from '../data/sector-pe-medians';
 
 const FINNHUB_BASE = 'https://finnhub.io/api/v1';
 
@@ -76,8 +77,15 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
     ? m['10DayAverageTradingVolume'] * 1_000_000
     : 0;
 
+  const sector = profile.finnhubIndustry ?? 'Unknown';
+  const sectorPeMedian = getSectorPeMedian(sector);
+  const peBelowSectorMedian = pe != null && pe < sectorPeMedian;
+
+  // P/E passes if below absolute max OR below sector median
+  const peOk = pe === null || pe < config.peMax || peBelowSectorMedian;
+
   const passesScreen =
-    (pe === null || pe < config.peMax) &&
+    peOk &&
     (pb === null || pb < config.pbMax) &&
     (roe === null || roe > config.roeMin) &&
     (revenueGrowth === null || revenueGrowth > config.revenueGrowthMin) &&
@@ -87,8 +95,8 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
 
   const data: FundamentalData = {
     ticker,
-    companyName:    profile.name            ?? ticker,
-    sector:         profile.finnhubIndustry ?? 'Unknown',
+    companyName: profile.name ?? ticker,
+    sector,
     marketCap,
     pe,
     pb,
@@ -96,6 +104,8 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
     revenueGrowth,
     fcf: fcfRaw,
     avgVolume,
+    sectorPeMedian,
+    peBelowSectorMedian,
     passesScreen,
   };
 

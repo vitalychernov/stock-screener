@@ -48,4 +48,22 @@ export async function fetchScreenerStatus(): Promise<ScreenerState> {
   return get<ScreenerState>('/screener/status');
 }
 
-import { ScreenerState } from '../types';
+import { ScreenerState, OpenPosition, PositionWithStatus } from '../types';
+
+export async function fetchPositions(): Promise<{ count: number; positions: PositionWithStatus[] }> {
+  return get('/positions');
+}
+
+export async function addPosition(pos: Omit<OpenPosition, 'entryDate'>): Promise<void> {
+  const res = await fetch('/positions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(pos),
+  });
+  if (!res.ok) throw new Error('Failed to add position');
+}
+
+export async function deletePosition(ticker: string): Promise<void> {
+  const res = await fetch(`/positions/${ticker}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error('Failed to delete position');
+}

@@ -4,24 +4,36 @@ import { MacroState } from '../types';
 
 const FRED_BASE = 'https://api.stlouisfed.org/fred/series/observations';
 
-async function fetchFredSeries(seriesId: string): Promise<number> {
-  const params = {
-    series_id: seriesId,
-    api_key: config.fredApiKey,
-    file_type: 'json',
-    limit: 5,
-    sort_order: 'desc',
-  };
+interface FredObs {
+  date: string;
+  value: string;
+}
 
-  const res = await axios.get(FRED_BASE, { params });
-  const observations = res.data?.observations ?? [];
+// Fetch last N observations for a series, returns array sorted oldest→newest
+async function fetchFredHistory(seriesId: string, limit = 6): Promise<FredObs[]> {
+  const res = await axios.get(FRED_BASE, {
+    params: {
+      series_id: seriesId,
+      api_key: config.fredApiKey,
+      file_type: 'json',
+      limit,
+      sort_order: 'desc',
+    },
+  });
+  const obs: FredObs[] = (res.data?.observations ?? [])
+    .filter((o: FredObs) => !isNaN(parseFloat(o.value)));
+  return obs.reverse(); // oldest first
+}
 
-  for (const obs of observations) {
-    const val = parseFloat(obs.value);
-    if (!isNaN(val)) return val;
-  }
+function latestValue(obs: FredObs[]): number {
+  return parseFloat(obs[obs.length - 1].value);
+}
 
-  throw new Error(`No valid data for FRED series: ${seriesId}`);
+// Value ~3 months ago (quarterly frequency → index 0, monthly → index 2)
+function valueQuarterAgo(obs: FredObs[]): number | null {
+  if (obs.length < 2) return null;
+  // Use oldest available if we don't have 3 months back
+  return parseFloat(obs[0].value);
 }
 
 async function fetchVix(): Promise<number> {
@@ -41,22 +53,39 @@ async function fetchVix(): Promise<number> {
 }
 
 export async function fetchMacroState(): Promise<MacroState> {
-  const [vix, fedRate, treasury10y, cpi] = await Promise.all([
+  const [vix, fedHistory, t10yHistory, cpiHistory] = await Promise.all([
     fetchVix(),
-    fetchFredSeries('FEDFUNDS').catch(() => 5.33),
-    fetchFredSeries('GS10').catch(() => 4.5),
-    fetchFredSeries('CPIAUCSL').catch(() => 310),
+    fetchFredHistory('FEDFUNDS', 6).catch(() => [] as FredObs[]),
+    fetchFredHistory('GS10', 6).catch(() => [] as FredObs[]),
+    fetchFredHistory('CPIAUCSL', 6).catch(() => [] as FredObs[]),
   ]);
 
+  const fedRate    = fedHistory.length    ? latestValue(fedHistory)    : 5.33;
+  const treasury10y = t10yHistory.length  ? latestValue(t10yHistory)   : 4.5;
+  const cpi        = cpiHistory.length    ? latestValue(cpiHistory)    : 310;
+
+  // Trend: change vs 3 months ago
+  const fedRate3mAgo    = valueQuarterAgo(fedHistory);
+  const treasury3mAgo   = valueQuarterAgo(t10yHistory);
+
+  const fedRateChange    = fedRate3mAgo   != null ? fedRate    - fedRate3mAgo   : 0;
+  const treasury10yChange = treasury3mAgo != null ? treasury10y - treasury3mAgo : 0;
+
+  // Risk ON conditions:
+  // 1. VIX < 20
+  // 2. Fed rate not sharply rising (< +0.5% over 3 months)
+  // 3. 10Y yield not sharply rising (< +0.5% over 3 months)
   const riskOn =
     vix < config.vixThreshold &&
-    fedRate <= 5.5 &&
-    treasury10y <= 5.0;
+    fedRateChange <= config.fedRateMaxChange &&
+    treasury10yChange <= config.treasury10yMaxChange;
 
   return {
     vix,
     fedRate,
+    fedRateChange: parseFloat(fedRateChange.toFixed(2)),
     treasury10y,
+    treasury10yChange: parseFloat(treasury10yChange.toFixed(2)),
     cpi,
     riskOn,
     updatedAt: new Date().toISOString(),

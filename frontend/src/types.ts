@@ -1,7 +1,9 @@
 export interface MacroState {
   vix: number;
   fedRate: number;
+  fedRateChange: number;
   treasury10y: number;
+  treasury10yChange: number;
   cpi: number;
   riskOn: boolean;
   updatedAt: string;
@@ -18,6 +20,13 @@ export interface ScoreBreakdown {
 export type SignalType = 'BUY' | 'HOLD' | 'SKIP';
 export type EntryType = 'BREAKOUT' | 'PULLBACK' | null;
 
+export interface PositionSize {
+  shares: number;
+  dollarAmount: number;
+  riskAmount: number;
+  portfolioRiskPct: number;
+}
+
 export interface Signal {
   ticker: string;
   companyName: string;
@@ -29,6 +38,7 @@ export interface Signal {
   stopLoss: number;
   takeProfit: number;
   riskRewardRatio: number;
+  positionSize: PositionSize;
   reasons: string[];
   updatedAt: string;
 }
@@ -44,6 +54,8 @@ export interface FundamentalData {
   revenueGrowth: number | null;
   fcf: number | null;
   avgVolume: number;
+  sectorPeMedian: number;
+  peBelowSectorMedian: boolean;
   passesScreen: boolean;
 }
 
@@ -73,7 +85,36 @@ export interface StockDetail {
 export interface SignalsResponse {
   count: number;
   lastRefresh: string | null;
+  refreshing: boolean;
+  refreshTotal: number;
+  refreshProcessed: number;
   signals: Signal[];
+}
+
+export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'MACRO_RISK_OFF' | 'STRUCTURAL_BREAKDOWN';
+
+export interface OpenPosition {
+  ticker: string;
+  entryPrice: number;
+  entryDate: string;
+  stopLoss: number;
+  takeProfit: number;
+  shares: number;
+}
+
+export interface ExitSignal {
+  ticker: string;
+  exitReason: ExitReason;
+  entryPrice: number;
+  currentPrice: number;
+  pnlPct: number;
+  recommendation: string;
+}
+
+export interface PositionWithStatus extends OpenPosition {
+  currentPrice: number | null;
+  pnlPct: number | null;
+  exitSignal: ExitSignal | null;
 }
 
 export type ScreenerStatus = 'idle' | 'running' | 'done' | 'error';

@@ -25,11 +25,17 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading }: Props) {
             </span>
             <span style={styles.metric}>
               <span style={styles.label}>Fed Rate</span>
-              <span style={styles.value}>{macro.fedRate.toFixed(2)}%</span>
+              <span style={styles.value}>
+                {macro.fedRate.toFixed(2)}%
+                <TrendArrow change={macro.fedRateChange} />
+              </span>
             </span>
             <span style={styles.metric}>
               <span style={styles.label}>10Y</span>
-              <span style={styles.value}>{macro.treasury10y.toFixed(2)}%</span>
+              <span style={styles.value}>
+                {macro.treasury10y.toFixed(2)}%
+                <TrendArrow change={macro.treasury10yChange} />
+              </span>
             </span>
           </>
         )}
@@ -46,6 +52,21 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading }: Props) {
         </button>
       </div>
     </div>
+  );
+}
+
+function TrendArrow({ change }: { change: number }) {
+  if (Math.abs(change) < 0.05) return null;
+  const up = change > 0;
+  const sharp = Math.abs(change) > 0.5;
+  return (
+    <span style={{
+      marginLeft: 3,
+      fontSize: 10,
+      color: up ? (sharp ? '#f87171' : '#fbbf24') : '#86efac',
+    }}>
+      {up ? '▲' : '▼'}{Math.abs(change).toFixed(2)}
+    </span>
   );
 }
 
