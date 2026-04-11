@@ -3,6 +3,31 @@ import { PriceData } from '../types';
 
 const YAHOO_BASE = 'https://query1.finance.yahoo.com/v8/finance/chart';
 
+// SPX cached for 1 hour — fetched once per refresh cycle, shared across all tickers
+let spxCache: { return20d: number; fetchedAt: number } | null = null;
+const SPX_TTL_MS = 60 * 60 * 1000;
+
+async function getSpxReturn20d(): Promise<number> {
+  if (spxCache && Date.now() - spxCache.fetchedAt < SPX_TTL_MS) {
+    return spxCache.return20d;
+  }
+  try {
+    const url = `${YAHOO_BASE}/%5EGSPC`;
+    const res = await axios.get(url, {
+      params: { interval: '1d', range: '3mo' },
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+    });
+    const closes: number[] = res.data?.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? [];
+    const valid = closes.filter((c) => c != null);
+    if (valid.length < 21) return 1;
+    const return20d = valid[valid.length - 1] / valid[valid.length - 21];
+    spxCache = { return20d, fetchedAt: Date.now() };
+    return return20d;
+  } catch {
+    return 1; // neutral fallback
+  }
+}
+
 function sma(data: number[], period: number): number {
   if (data.length < period) return data.reduce((a, b) => a + b, 0) / data.length;
   const slice = data.slice(-period);
@@ -96,7 +121,7 @@ function atr(highs: number[], lows: number[], closes: number[], period = 14): nu
   return last.reduce((a, b) => a + b, 0) / last.length;
 }
 
-export async function fetchPriceData(ticker: string): Promise<PriceData> {
+export async function fetchPriceData(ticker: string, fetchSpx = true): Promise<PriceData> {
   const url = `${YAHOO_BASE}/${encodeURIComponent(ticker)}`;
   const res = await axios.get(url, {
     params: { interval: '1d', range: '1y' },
@@ -149,6 +174,32 @@ export async function fetchPriceData(ticker: string): Promise<PriceData> {
   const volumeRatio = avgVolume20d > 0 ? currentVolume / avgVolume20d : 1;
   const isUptrend = detectUptrend(highs, lows, ma20, ma50);
 
+  // MA20 slope: % change over last 5 bars (positive = rising, confirms uptrend momentum)
+  const ma20_5ago = sma(closes.slice(0, -5), 20);
+  const ma20Slope = ma20_5ago > 0 ? ((ma20 - ma20_5ago) / ma20_5ago) * 100 : 0;
+
+  // Breakout confirmation: last 2 closes both above 20d or 50d high (avoids 1-day false breakouts)
+  const last2closes = closes.slice(-2);
+  const breakoutConfirmed = last2closes.every((c) => c > high20d || c > high50d);
+
+  // Relative strength vs SPX over last 20 days (>1 = outperforming market)
+  const spxReturn20d = fetchSpx ? await getSpxReturn20d() : 1;
+  const stockReturn20d = closes.length >= 21
+    ? closes[closes.length - 1] / closes[closes.length - 21]
+    : 1;
+  const rsVsSpx = spxReturn20d > 0 ? stockReturn20d / spxReturn20d : 1;
+
+  // Recent swing low (wing=3) for structural stop placement
+  let recentSwingLow = lows[lows.length - 1];
+  const swingWing = 3;
+  for (let i = lows.length - swingWing - 1; i >= swingWing; i--) {
+    let isLow = true;
+    for (let j = 1; j <= swingWing; j++) {
+      if (lows[i] >= lows[i - j] || lows[i] >= lows[i + j]) { isLow = false; break; }
+    }
+    if (isLow) { recentSwingLow = lows[i]; break; }
+  }
+
   const priceHistory = valid.slice(-60).map((d) => ({
     date: d.date,
     close: d.close,
@@ -169,6 +220,10 @@ export async function fetchPriceData(ticker: string): Promise<PriceData> {
     currentVolume,
     volumeRatio,
     isUptrend,
+    ma20Slope,
+    recentSwingLow,
+    rsVsSpx,
+    breakoutConfirmed,
     priceHistory,
     updatedAt: new Date().toISOString(),
   };

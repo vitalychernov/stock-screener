@@ -8,9 +8,10 @@ const DEFAULT_PORTFOLIO = 10_000;
 
 function detectBreakout(price: PriceData): boolean {
   return (
-    (price.price > price.high20d || price.price > price.high50d) &&
+    price.breakoutConfirmed &&                       // 2 closes above level (no false breakout)
     price.volumeRatio >= config.volumeSpikeMultiplier &&
-    price.rsi < config.rsiOverbought
+    price.rsi < config.rsiOverbought &&
+    price.rsVsSpx >= 1.0
   );
 }
 
@@ -21,12 +22,21 @@ function detectPullback(price: PriceData): boolean {
   const masAligned = price.ma20 > price.ma50 && price.ma50 > price.ma200;
   // Price was above MA20 recently — confirms pullback from strength, not drift down
   const wasAboveMa20Recently = price.priceHistory.slice(-6, -1).some((d) => d.close > price.ma20);
+  // MA20 slope positive — trend still rising, not flattening out
+  const trendRising = price.ma20Slope > 0;
+  // Volume declining during pullback — sellers exhausting (healthy consolidation)
+  const volumeDecay = price.volumeRatio < 0.9;
+  // Stock outperforming or in-line with SPX — not a sector-wide weakness
+  const relativeStrength = price.rsVsSpx >= 0.97;
 
   return (
     masAligned &&
     price.price > price.ma200 &&
     (nearMa20 || nearMa50) &&
     wasAboveMa20Recently &&
+    trendRising &&
+    volumeDecay &&
+    relativeStrength &&
     price.rsi >= config.rsiPullbackMin &&
     price.rsi <= config.rsiPullbackMax
   );
@@ -66,18 +76,25 @@ export function generateSignal(
 ): Signal {
   const score = computeScore(fund, price, macro);
 
-  const stopLoss = price.price - config.stopLossAtrMultiplier * price.atr;
+  const breakout = detectBreakout(price);
+  const pullback = detectPullback(price);
+
+  // Structural stop placement:
+  // Pullback → below recent swing low with 0.5×ATR buffer (support-based)
+  // Breakout → below prior resistance level with 0.25×ATR buffer
+  // Both floored at 2.0×ATR so stop is never wider than allowed
+  const atrStop = price.price - config.stopLossAtrMultiplier * price.atr;
+  const structuralStop = Math.max(price.recentSwingLow - 0.5 * price.atr, atrStop);
+  const breakoutStop   = Math.max(Math.min(price.high20d, price.high50d) - 0.25 * price.atr, atrStop);
+
+  const stopLoss   = pullback ? structuralStop : breakoutStop;
   const takeProfit = price.price + config.takeProfitAtrMultiplier * price.atr;
-  const riskRewardRatio =
-    price.atr > 0
-      ? (takeProfit - price.price) / (price.price - stopLoss)
-      : 0;
+  const riskRewardRatio = price.atr > 0
+    ? (takeProfit - price.price) / (price.price - stopLoss)
+    : 0;
 
   let signal: SignalType = 'SKIP';
   let entryType: EntryType = null;
-
-  const breakout = detectBreakout(price);
-  const pullback = detectPullback(price);
 
   if (macro.riskOn && fund.passesScreen && score.total >= config.buyScoreMin) {
     if (breakout) {

@@ -73,6 +73,10 @@ export interface PriceData {
   currentVolume: number;
   volumeRatio: number;
   isUptrend: boolean;
+  ma20Slope: number;
+  recentSwingLow: number;
+  rsVsSpx: number;
+  breakoutConfirmed: boolean;
   priceHistory: { date: string; close: number; volume: number }[];
   updatedAt: string;
 }

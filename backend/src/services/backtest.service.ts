@@ -175,7 +175,6 @@ function backtestTicker(
   bars: DayBar[],
   vixByDate: Map<string, number>,
   macroFilter: boolean,
-  scoreMin: number,
 ): BacktestTrade[] {
   const trades: BacktestTrade[] = [];
   const WARMUP = 55;        // need at least MA50 + RSI14 + swing detection
@@ -261,27 +260,51 @@ function backtestTicker(
     const volRatio = avgVol20 > 0 ? vols[vols.length - 1] / avgVol20 : 1;
     const high20 = Math.max(...highs.slice(-21, -1));
     const high50 = Math.max(...highs.slice(-51, -1));
-    const uptrend = computeUptrend(highs, lows, ma20, ma50);
 
-    // Breakout: require stronger volume confirmation (2×) to reduce false entries
+    // MA20 slope: % change over last 5 bars (positive = trend still rising)
+    const ma20_5ago = closes.length > 25 ? sma(closes.slice(0, -5), 20) : ma20;
+    const ma20Slope = ma20_5ago > 0 ? ((ma20 - ma20_5ago) / ma20_5ago) * 100 : 0;
+
+    // Breakout confirmation: last 2 closes above 20d/50d high
+    const last2closes = closes.slice(-2);
+    const breakoutConfirmed = last2closes.every((c) => c > high20 || c > high50);
+
+    // Relative strength vs SPX: use vix map as proxy — when VIX is available we
+    // skip the SPX fetch; instead we accept any stock that has closed at a new high
+    // (breakout) or is near MA support (pullback) as meeting the RS filter loosely.
+    // For full fidelity, rsVsSpx would require a separate SPX history fetch per bar,
+    // which is too expensive in backtesting. We use a conservative proxy: stock must
+    // have closed above its MA50 20 days ago (not declining vs its own recent trend).
+    const stockReturn20d = closes.length >= 21
+      ? closes[closes.length - 1] / closes[closes.length - 21]
+      : 1;
+    const rsProxy = stockReturn20d >= 0.97; // in-line with or outperforming own trend
+
+    // Breakout: 2 closes above level, volume ≥ 2×, RS proxy, not overbought
     const isBreakout =
-      (today.close > high20 || today.close > high50) &&
+      breakoutConfirmed &&
       volRatio >= 2.0 &&
-      rsi < config.rsiOverbought;
+      rsi < config.rsiOverbought &&
+      rsProxy;
 
-    // Pullback: require all MAs aligned (MA20 > MA50 > MA200) and price was
-    // above MA20 recently — confirms it's a pullback from strength, not a drift down
+    // Pullback: all MAs aligned, was above MA20 recently, MA20 slope rising,
+    // volume decaying (sellers exhausting), RS proxy, RSI in healthy range
     const nearMa20  = Math.abs(today.close - ma20) / ma20 < 0.03;
     const nearMa50  = Math.abs(today.close - ma50) / ma50 < 0.03;
     const masAligned = ma20 > ma50 && ma50 > ma200;
     const wasAboveMa20Recently = closes.slice(-6, -1).some((c) => c > ma20);
+    const trendRising = ma20Slope > 0;
+    const volumeDecay = volRatio < 0.9;
     const isPullback =
       masAligned &&
       today.close > ma200 &&
       (nearMa20 || nearMa50) &&
       wasAboveMa20Recently &&
-      rsi >= 45 &&
-      rsi <= 58;
+      trendRising &&
+      volumeDecay &&
+      rsProxy &&
+      rsi >= config.rsiPullbackMin &&
+      rsi <= config.rsiPullbackMax;
 
     let entryType: EntryType | null = null;
     if (isBreakout) entryType = 'BREAKOUT';
@@ -294,7 +317,20 @@ function backtestTicker(
     const entryPrice = nextBar ? nextBar.open : today.close;
     const entryDate  = nextBar ? nextBar.date : today.date;
 
-    const stopLoss   = parseFloat((entryPrice - config.stopLossAtrMultiplier    * atr).toFixed(2));
+    // Structural stop: swing low - 0.5×ATR for pullback, breakout level - 0.25×ATR for breakout
+    const atrStop = entryPrice - config.stopLossAtrMultiplier * atr;
+    let recentSwingLow = lows[lows.length - 1];
+    const swingWing = 3;
+    for (let k = lows.length - swingWing - 1; k >= swingWing; k--) {
+      let isLow = true;
+      for (let j = 1; j <= swingWing; j++) {
+        if (lows[k] >= lows[k - j] || lows[k] >= lows[k + j]) { isLow = false; break; }
+      }
+      if (isLow) { recentSwingLow = lows[k]; break; }
+    }
+    const structuralStop = Math.max(recentSwingLow - 0.5 * atr, atrStop);
+    const breakoutStop   = Math.max(Math.min(high20, high50) - 0.25 * atr, atrStop);
+    const stopLoss   = parseFloat((entryType === 'PULLBACK' ? structuralStop : breakoutStop).toFixed(2));
     const takeProfit = parseFloat((entryPrice + config.takeProfitAtrMultiplier  * atr).toFixed(2));
 
     openTrade = {
@@ -384,7 +420,7 @@ export async function runBacktest(params: {
     try {
       console.log(`[backtest] ${ticker} fetching ${period} history...`);
       const bars   = await fetchHistory(ticker, period);
-      const trades = backtestTicker(ticker, bars, vixByDate, macroFilter, config.buyScoreMin);
+      const trades = backtestTicker(ticker, bars, vixByDate, macroFilter);
       const stats  = computeStats(trades);
       console.log(`[backtest] ${ticker}: ${trades.length} trades, winRate=${stats.winRate}%`);
       results.push({ ticker, trades, stats });

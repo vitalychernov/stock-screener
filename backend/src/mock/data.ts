@@ -233,6 +233,23 @@ export function buildMockPrices(): PriceData[] {
       ? true
       : ma20 > ma50;
 
+    const ma20_5ago = sma(closes.slice(0, -5), 20);
+    const ma20Slope = ma20_5ago > 0 ? ((ma20 - ma20_5ago) / ma20_5ago) * 100 : 0;
+
+    // Recent swing low (wing=3)
+    let recentSwingLow = lows[lows.length - 1];
+    const swingWing = 3;
+    for (let i = lows.length - swingWing - 1; i >= swingWing; i--) {
+      let isLow = true;
+      for (let j = 1; j <= swingWing; j++) {
+        if (lows[i] >= lows[i - j] || lows[i] >= lows[i + j]) { isLow = false; break; }
+      }
+      if (isLow) { recentSwingLow = lows[i]; break; }
+    }
+
+    const last2closes = closes.slice(-2);
+    const breakoutConfirmed = last2closes.every((c) => c > high20d || c > high50d);
+
     return {
       ticker: s.ticker,
       price: parseFloat(price.toFixed(2)),
@@ -247,6 +264,10 @@ export function buildMockPrices(): PriceData[] {
       currentVolume,
       volumeRatio: parseFloat((currentVolume / avgVolume20d).toFixed(2)),
       isUptrend,
+      ma20Slope: parseFloat(ma20Slope.toFixed(4)),
+      recentSwingLow: parseFloat(recentSwingLow.toFixed(2)),
+      rsVsSpx: 1.0,
+      breakoutConfirmed,
       priceHistory: history.map((h) => ({ date: h.date, close: h.close, volume: h.volume })),
       updatedAt: new Date().toISOString(),
     };

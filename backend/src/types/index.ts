@@ -39,6 +39,10 @@ export interface PriceData {
   currentVolume: number;
   volumeRatio: number;      // currentVolume / avgVolume20d
   isUptrend: boolean;       // true if HH/HL structure detected (falls back to MA20>MA50)
+  ma20Slope: number;        // % change of MA20 over last 5 bars (positive = rising trend)
+  recentSwingLow: number;   // most recent swing low for structural stop placement
+  rsVsSpx: number;          // stock return / SPX return over last 20 days (>1 = outperforming)
+  breakoutConfirmed: boolean; // last 2 closes above 20d/50d high (no false breakout)
   priceHistory: { date: string; close: number; volume: number }[];
   updatedAt: string;
 }
