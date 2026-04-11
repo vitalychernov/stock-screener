@@ -14,11 +14,13 @@ export const config = {
   fedRateMaxChange: 0.5,    // max acceptable rise in 3 months
   treasury10yMaxChange: 0.5,
 
-  // Fundamental filters
-  peMax: 20,
-  pbMax: 3,
-  roeMin: 10,               // %
-  revenueGrowthMin: 5,      // %
+  // Fundamental filters (used in passesScreen + backtest)
+  // Note: Finviz pre-filters Forward P/E < 30, EPS/Sales 5Y > 10%, Net Margin > 20%, D/E < 1
+  // These are secondary checks on Finnhub TTM data
+  peMax: 30,                // kept for scoring reference (not used in passesScreen)
+  pbMax: 3,                 // kept for scoring reference (not used in passesScreen)
+  roeMin: 5,                // % — relaxed from 10, Finviz NPM > 20% ensures quality
+  revenueGrowthMin: 5,      // % — TTM revenue growth (Finnhub)
   marketCapMin: 1_000_000_000, // $1B
   avgVolumeMin: 500_000,
 

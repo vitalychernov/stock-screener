@@ -81,14 +81,12 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
   const sectorPeMedian = getSectorPeMedian(sector);
   const peBelowSectorMedian = pe != null && pe < sectorPeMedian;
 
-  // P/E passes if below absolute max OR below sector median
-  const peOk = pe === null || pe < config.peMax || peBelowSectorMedian;
-
+  // passesScreen — Finviz already handles valuation (Forward P/E < 30), growth (EPS/Sales 5Y > 10%),
+  // quality (Net Margin > 20%), and debt (D/E < 1) as pre-filters.
+  // Here we only validate what Finviz cannot: FCF, market cap, and volume from Finnhub data.
+  // ROE check kept as lightweight quality gate (Finnhub TTM data, Finviz may use different period).
   const passesScreen =
-    peOk &&
-    (pb === null || pb < config.pbMax) &&
     (roe === null || roe > config.roeMin) &&
-    (revenueGrowth === null || revenueGrowth > config.revenueGrowthMin) &&
     (fcfRaw === null || fcfRaw > 0) &&
     marketCap >= config.marketCapMin &&
     avgVolume >= config.avgVolumeMin;

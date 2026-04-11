@@ -1,16 +1,27 @@
 import axios from 'axios';
 
-// Finviz screener filters mapped to our strategy criteria
-// These are applied server-side by Finviz before we get the list
+// Finviz screener filters — quality-first approach
+// Forward P/E + 5Y growth + net margin > 20% targets elite businesses only
+// (NVDA, AAPL, MSFT, V, MA, UNH tier — real competitive moat)
 const SCREENER_FILTERS = [
-  'geo_usa',         // US-listed stocks only (FMP free tier doesn't support ADRs)
-  'cap_midover',     // market cap > $2B
-  'fa_pe_u20',       // P/E < 20
-  'fa_pb_u3',        // P/B < 3
-  'fa_roe_o10',      // ROE > 10%
-  'fa_sales5years_pos', // positive revenue growth
-  'sh_avgvol_o500',  // avg volume > 500K
-  'sh_price_o5',     // price > $5 (avoid penny stocks)
+  // Universe
+  'geo_usa',              // US-listed stocks only
+  'cap_midover',          // market cap > $2B (liquidity floor)
+  'sh_avgvol_o500',       // avg volume > 500K
+  'sh_price_o5',          // price > $5 (exclude penny stocks)
+
+  // Valuation — forward P/E preferred over trailing (more relevant for growth)
+  'fa_fpe_u30',           // Forward P/E < 30
+
+  // Growth — 5-year track record, not just last quarter
+  'fa_eps5years_o10',     // EPS Growth 5Y > 10%
+  'fa_sales5years_o10',   // Sales Growth 5Y > 10%
+
+  // Quality — net margin > 20% = real competitive advantage
+  'fa_netmargin_o20',     // Net Profit Margin > 20%
+
+  // Financial health
+  'fa_debteq_u1',         // Debt/Equity < 1
 ].join(',');
 
 const SCREENER_URL = `https://finviz.com/screener.ashx?v=111&f=${SCREENER_FILTERS}&o=-volume&r=`;
