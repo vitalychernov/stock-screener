@@ -1,5 +1,6 @@
 import { MacroState, PriceData } from '../types';
-import { OpenPosition, ExitSignal, ExitReason } from '../types/positions';
+import { config } from '../config';
+import { OpenPosition, ExitSignal, ExitReason, PositionAdvisory } from '../types/positions';
 
 export function checkExitSignal(
   position: OpenPosition,
@@ -36,11 +37,63 @@ export function checkExitSignal(
   if (!exitReason) return null;
 
   return {
-    ticker: position.ticker,
+    ticker:      position.ticker,
     exitReason,
-    entryPrice: position.entryPrice,
+    entryPrice:  position.entryPrice,
     currentPrice,
-    pnlPct: parseFloat(pnlPct.toFixed(2)),
+    pnlPct:      parseFloat(pnlPct.toFixed(2)),
     recommendation,
   };
+}
+
+/**
+ * Compute trailing stop recommendation and partial-exit availability.
+ *
+ * Trailing logic (ATR-based with R milestones):
+ *   oneR   = entryAtr × stopLossAtrMultiplier  (distance from entry to original stop)
+ *   trail  = currentPrice − oneR               (pure ATR trail)
+ *   +1R hit → trail = max(trail, entryPrice)   (raise to breakeven)
+ *   +2R hit → trail = max(trail, entry + oneR) (lock in +1R profit)
+ *
+ * Only recommend if the new stop is meaningfully (>0.5% of entry) above the current stop.
+ */
+export function computeAdvisory(
+  position: OpenPosition,
+  currentPrice: number,
+): PositionAdvisory {
+  const oneR = position.entryAtr * config.stopLossAtrMultiplier;
+
+  // Legacy positions without entryAtr — no trailing available
+  if (oneR <= 0) {
+    return { recommendedStop: null, stopReason: null, partialAvailable: false };
+  }
+
+  const gain = currentPrice - position.entryPrice;
+
+  // Start with pure ATR trail
+  let trailing = currentPrice - oneR;
+  let stopReason: string | null = null;
+
+  if (gain >= 2 * oneR) {
+    // +2R reached: lock in at least +1R
+    trailing = Math.max(trailing, position.entryPrice + oneR);
+    stopReason = `+2R reached — lock in +1R profit`;
+  } else if (gain >= oneR) {
+    // +1R reached: raise to breakeven minimum
+    trailing = Math.max(trailing, position.entryPrice);
+    stopReason = `+1R reached — raise to breakeven`;
+  }
+
+  // Must be above current stop by at least 0.5% of entry price to be worth showing
+  const threshold = position.entryPrice * 0.005;
+  const recommendedStop = trailing > position.stopLoss + threshold
+    ? parseFloat(trailing.toFixed(2))
+    : null;
+
+  if (!recommendedStop) stopReason = null;
+
+  // Partial exit available when price ≥ entry + 1R and there are still shares to split
+  const partialAvailable = gain >= oneR && position.sharesRemaining > 1;
+
+  return { recommendedStop, stopReason, partialAvailable };
 }

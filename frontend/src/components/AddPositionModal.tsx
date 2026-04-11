@@ -41,11 +41,12 @@ export function AddPositionModal({ signal, onClose, onAdded }: Props) {
     setSubmitting(true);
     try {
       await addPosition({
-        ticker: signal.ticker,
+        ticker:     signal.ticker,
         entryPrice: Number(entryPrice),
-        stopLoss: Number(stopLoss),
+        stopLoss:   Number(stopLoss),
         takeProfit: Number(takeProfit),
         shares,
+        entryAtr:   signal.atr,
       });
       onAdded();
       onClose();

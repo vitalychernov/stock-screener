@@ -143,6 +143,7 @@ export async function generateSignal(
     takeProfit,
     riskRewardRatio,
     positionSize,
+    atr: price.atr,
     reasons: buildReasons(fund, price, macro, entryType, signal, earningsDate),
     earningsDate,
     updatedAt: new Date().toISOString(),

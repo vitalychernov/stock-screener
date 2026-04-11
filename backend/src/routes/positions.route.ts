@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { cache } from '../cache/store';
-import { checkExitSignal } from '../services/exit.service';
+import { checkExitSignal, computeAdvisory } from '../services/exit.service';
 import { OpenPosition } from '../types/positions';
 import { loadPositionsFromFile, savePositionsToFile } from '../data/positions-file';
 
@@ -10,7 +10,7 @@ console.log(`[positions] Loaded ${cache.positions.length} positions from file`);
 
 export const positionsRouter = Router();
 
-// GET /positions — list open positions with exit signals if any
+// GET /positions — list open positions with exit signals and trailing advisory
 positionsRouter.get('/', (_req: Request, res: Response) => {
   if (!cache.macro) {
     res.status(503).json({ error: 'Macro data not loaded yet' });
@@ -18,38 +18,48 @@ positionsRouter.get('/', (_req: Request, res: Response) => {
   }
 
   const result = cache.positions.map((pos) => {
-    const price = cache.prices.get(pos.ticker);
+    const price      = cache.prices.get(pos.ticker);
     const exitSignal = price ? checkExitSignal(pos, price, cache.macro!) : null;
     const currentPrice = price?.price ?? null;
     const pnlPct = currentPrice
       ? parseFloat((((currentPrice - pos.entryPrice) / pos.entryPrice) * 100).toFixed(2))
       : null;
 
-    return { ...pos, currentPrice, pnlPct, exitSignal };
+    const advisory = currentPrice ? computeAdvisory(pos, currentPrice) : null;
+
+    return { ...pos, currentPrice, pnlPct, exitSignal, advisory };
   });
 
   res.json({ count: result.length, positions: result });
 });
 
-// POST /positions — add a position
+// POST /positions — add a new position
 positionsRouter.post('/', (req: Request, res: Response) => {
-  const { ticker, entryPrice, entryDate, stopLoss, takeProfit, shares } = req.body as OpenPosition;
+  const body = req.body as Partial<OpenPosition>;
+  const { ticker, entryPrice, entryDate, stopLoss, takeProfit, shares, entryAtr } = body;
 
   if (!ticker || !entryPrice) {
     res.status(400).json({ error: 'ticker and entryPrice are required' });
     return;
   }
 
-  const existing = cache.positions.findIndex((p) => p.ticker === ticker);
+  const sl = Number(stopLoss ?? 0);
+  const sh = Number(shares ?? 0);
+
   const position: OpenPosition = {
-    ticker: ticker.toUpperCase(),
-    entryPrice: Number(entryPrice),
-    entryDate: entryDate ?? new Date().toISOString(),
-    stopLoss: Number(stopLoss ?? 0),
-    takeProfit: Number(takeProfit ?? 0),
-    shares: Number(shares ?? 0),
+    ticker:          ticker.toUpperCase(),
+    entryPrice:      Number(entryPrice),
+    entryDate:       entryDate ?? new Date().toISOString(),
+    stopLoss:        sl,
+    originalStop:    sl,
+    takeProfit:      Number(takeProfit ?? 0),
+    shares:          sh,
+    sharesRemaining: sh,
+    entryAtr:        Number(entryAtr ?? 0),
+    partialExits:    [],
   };
 
+  const existing = cache.positions.findIndex((p) => p.ticker === position.ticker);
   if (existing >= 0) {
     cache.positions[existing] = position;
   } else {
@@ -58,6 +68,65 @@ positionsRouter.post('/', (req: Request, res: Response) => {
 
   savePositionsToFile(cache.positions);
   res.json({ ok: true, position });
+});
+
+// PATCH /positions/:ticker/stop — update trailing stop
+positionsRouter.patch('/:ticker/stop', (req: Request, res: Response) => {
+  const ticker = req.params.ticker.toUpperCase();
+  const { stopLoss } = req.body as { stopLoss: number };
+
+  if (!stopLoss || isNaN(Number(stopLoss))) {
+    res.status(400).json({ error: 'stopLoss is required' });
+    return;
+  }
+
+  const pos = cache.positions.find((p) => p.ticker === ticker);
+  if (!pos) {
+    res.status(404).json({ error: `Position not found: ${ticker}` });
+    return;
+  }
+
+  pos.stopLoss = parseFloat(Number(stopLoss).toFixed(2));
+  savePositionsToFile(cache.positions);
+  res.json({ ok: true, stopLoss: pos.stopLoss });
+});
+
+// POST /positions/:ticker/partial-exit — take 50% off the table
+positionsRouter.post('/:ticker/partial-exit', (req: Request, res: Response) => {
+  const ticker = req.params.ticker.toUpperCase();
+  const { price } = req.body as { price: number };
+
+  if (!price || isNaN(Number(price))) {
+    res.status(400).json({ error: 'price is required' });
+    return;
+  }
+
+  const pos = cache.positions.find((p) => p.ticker === ticker);
+  if (!pos) {
+    res.status(404).json({ error: `Position not found: ${ticker}` });
+    return;
+  }
+
+  if (pos.sharesRemaining <= 1) {
+    res.status(400).json({ error: 'Not enough shares remaining for partial exit' });
+    return;
+  }
+
+  const exitShares = Math.floor(pos.sharesRemaining / 2);
+  pos.partialExits.push({
+    shares: exitShares,
+    price:  parseFloat(Number(price).toFixed(2)),
+    date:   new Date().toISOString(),
+  });
+  pos.sharesRemaining -= exitShares;
+
+  // Move stop to breakeven after partial exit
+  if (pos.stopLoss < pos.entryPrice) {
+    pos.stopLoss = parseFloat(pos.entryPrice.toFixed(2));
+  }
+
+  savePositionsToFile(cache.positions);
+  res.json({ ok: true, exitShares, sharesRemaining: pos.sharesRemaining, newStop: pos.stopLoss });
 });
 
 // DELETE /positions/:ticker — remove a position

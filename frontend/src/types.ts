@@ -39,6 +39,7 @@ export interface Signal {
   takeProfit: number;
   riskRewardRatio: number;
   positionSize: PositionSize;
+  atr: number;
   reasons: string[];
   earningsDate: string | null;
   updatedAt: string;
@@ -100,13 +101,23 @@ export interface SignalsResponse {
 
 export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'MACRO_RISK_OFF' | 'STRUCTURAL_BREAKDOWN';
 
-export interface OpenPosition {
-  ticker: string;
-  entryPrice: number;
-  entryDate: string;
-  stopLoss: number;
-  takeProfit: number;
+export interface PartialExit {
   shares: number;
+  price:  number;
+  date:   string;
+}
+
+export interface OpenPosition {
+  ticker:          string;
+  entryPrice:      number;
+  entryDate:       string;
+  stopLoss:        number;
+  originalStop:    number;
+  takeProfit:      number;
+  shares:          number;
+  sharesRemaining: number;
+  entryAtr:        number;
+  partialExits:    PartialExit[];
 }
 
 export interface ExitSignal {
@@ -118,10 +129,17 @@ export interface ExitSignal {
   recommendation: string;
 }
 
+export interface PositionAdvisory {
+  recommendedStop:  number | null;
+  stopReason:       string | null;
+  partialAvailable: boolean;
+}
+
 export interface PositionWithStatus extends OpenPosition {
   currentPrice: number | null;
-  pnlPct: number | null;
-  exitSignal: ExitSignal | null;
+  pnlPct:       number | null;
+  exitSignal:   ExitSignal | null;
+  advisory:     PositionAdvisory | null;
 }
 
 // ── Backtest ──────────────────────────────────────────────────────────────────

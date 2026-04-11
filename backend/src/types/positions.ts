@@ -1,19 +1,35 @@
+export interface PartialExit {
+  shares:    number;
+  price:     number;
+  date:      string;
+}
+
 export interface OpenPosition {
-  ticker: string;
-  entryPrice: number;
-  entryDate: string;
-  stopLoss: number;
-  takeProfit: number;
-  shares: number;
+  ticker:          string;
+  entryPrice:      number;
+  entryDate:       string;
+  stopLoss:        number;   // current stop (can be updated by user)
+  originalStop:    number;   // locked at entry — never changes
+  takeProfit:      number;
+  shares:          number;   // original share count
+  sharesRemaining: number;   // decreases after partial exits
+  entryAtr:        number;   // ATR at entry — used for trailing stop math
+  partialExits:    PartialExit[];
 }
 
 export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'MACRO_RISK_OFF' | 'STRUCTURAL_BREAKDOWN';
 
 export interface ExitSignal {
-  ticker: string;
-  exitReason: ExitReason;
-  entryPrice: number;
-  currentPrice: number;
-  pnlPct: number;
+  ticker:        string;
+  exitReason:    ExitReason;
+  entryPrice:    number;
+  currentPrice:  number;
+  pnlPct:        number;
   recommendation: string;
+}
+
+export interface PositionAdvisory {
+  recommendedStop:  number | null;   // trailing stop suggestion (null = no change needed)
+  stopReason:       string  | null;  // e.g. "+1R reached — raise to breakeven"
+  partialAvailable: boolean;         // true when price ≥ entry + 1R and shares > 1
 }

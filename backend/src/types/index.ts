@@ -79,6 +79,7 @@ export interface Signal {
   riskRewardRatio: number;
   // Position sizing at default 1% portfolio risk ($10k portfolio)
   positionSize: PositionSize;
+  atr: number;              // ATR at signal time — passed to position for trailing stop math
   reasons: string[];
   earningsDate: string | null;  // nearest upcoming earnings (null = none within 7 days)
   updatedAt: string;
