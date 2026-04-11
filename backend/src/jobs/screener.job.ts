@@ -34,7 +34,7 @@ export async function runScreenerPipeline(): Promise<void> {
   console.log('[screener] Fetching candidates from Finviz...');
   let tickers: string[] = [];
   try {
-    const result = await runFinvizScreener(60);
+    const result = await runFinvizScreener();
     tickers = result.tickers;
     cache.screener.tickers = tickers;
     cache.screener.totalAvailable = result.totalAvailable;

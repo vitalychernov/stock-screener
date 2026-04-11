@@ -5,8 +5,9 @@ import { FilterBar } from '../components/FilterBar';
 import { SignalTable } from '../components/SignalTable';
 import { ScreenerPanel } from '../components/ScreenerPanel';
 import { PositionsPanel } from '../components/PositionsPanel';
+import { BacktestPanel } from '../components/BacktestPanel';
 
-type Tab = 'watchlist' | 'screener' | 'positions';
+type Tab = 'watchlist' | 'screener' | 'positions' | 'backtest';
 
 export function Dashboard() {
   const { macro, signals, lastRefresh, loading, refreshing, refreshTotal, error, loadDashboard, refresh } = useStore();
@@ -40,6 +41,12 @@ export function Dashboard() {
           onClick={() => setTab('positions')}
         >
           Positions
+        </button>
+        <button
+          style={{ ...styles.tab, ...(tab === 'backtest' ? styles.tabActiveBacktest : {}) }}
+          onClick={() => setTab('backtest')}
+        >
+          Backtest
         </button>
       </div>
 
@@ -80,6 +87,7 @@ export function Dashboard() {
 
       {tab === 'screener' && <ScreenerPanel />}
       {tab === 'positions' && <PositionsPanel />}
+      {tab === 'backtest'  && <BacktestPanel />}
     </div>
   );
 }
@@ -118,6 +126,10 @@ const styles: Record<string, React.CSSProperties> = {
   tabActivePositions: {
     color: '#10b981',
     borderBottomColor: '#10b981',
+  },
+  tabActiveBacktest: {
+    color: '#f59e0b',
+    borderBottomColor: '#f59e0b',
   },
   tabCount: {
     background: '#2d2d3d',

@@ -12,6 +12,7 @@ export default defineConfig({
       '/refresh-data': 'http://localhost:3001',
       '/screener': 'http://localhost:3001',
       '/positions': 'http://localhost:3001',
+      '/backtest':  'http://localhost:3001',
     },
   },
 });

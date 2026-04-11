@@ -67,3 +67,20 @@ export async function deletePosition(ticker: string): Promise<void> {
   const res = await fetch(`/positions/${ticker}`, { method: 'DELETE' });
   if (!res.ok) throw new Error('Failed to delete position');
 }
+
+export async function runBacktest(params: {
+  tickers: string[];
+  period: '1y' | '2y';
+  macroFilter: boolean;
+}): Promise<import('../types').BacktestResult> {
+  const res = await fetch('/backtest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as any).error ?? 'Backtest failed');
+  }
+  return res.json();
+}

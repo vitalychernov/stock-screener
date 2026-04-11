@@ -24,22 +24,21 @@ export const config = {
 
   // Technical thresholds
   rsiOverbought: 70,
-  rsiPullbackMin: 40,
-  rsiPullbackMax: 55,
-  volumeSpikeMultiplier: 1.5,
+  rsiPullbackMin: 45,  // tightened per backtest: 40-55 → 45-58
+  rsiPullbackMax: 58,
+  volumeSpikeMultiplier: 2.0,  // raised per backtest: 1.5× gave too many false breakouts
 
   // Signal score threshold
   buyScoreMin: 70,
 
-  // Risk/reward
-  stopLossAtrMultiplier: 1.5,
-  takeProfitAtrMultiplier: 3.0,
+  // Risk/reward (2:1 R:R — 2.0×ATR stop gives room beyond normal noise)
+  stopLossAtrMultiplier: 2.0,
+  takeProfitAtrMultiplier: 4.0,
 
   // Cron schedule (every day at 6:00 AM)
   refreshCron: '0 6 * * *',
 
-  // 60 tickers — fits FMP free tier (250 req/day ÷ 4 req/ticker = 62 max)
-  universe: [
+  universe: ([
     // Mega cap tech
     'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'AVGO',
     // Financials
@@ -60,5 +59,5 @@ export const config = {
     'LIN', 'NEE',
     // Custom watchlist
     'SMCI', 'TMC', 'NVTS', 'NRGV', 'IONQ',
-  ],
+  ] as string[]),
 };

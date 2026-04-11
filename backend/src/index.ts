@@ -6,6 +6,7 @@ import { stockRouter } from './routes/stock.route';
 import { macroRouter } from './routes/macro.route';
 import { screenerRouter } from './routes/screener.route';
 import { positionsRouter } from './routes/positions.route';
+import { backtestRouter } from './routes/backtest.route';
 import { startRefreshJob } from './jobs/refresh.job';
 
 dotenv.config();
@@ -21,6 +22,7 @@ app.use('/stock', stockRouter);
 app.use('/macro', macroRouter);
 app.use('/screener', screenerRouter);
 app.use('/positions', positionsRouter);
+app.use('/backtest', backtestRouter);
 
 app.post('/refresh-data', async (_req, res) => {
   const { runRefresh } = await import('./jobs/refresh.job');

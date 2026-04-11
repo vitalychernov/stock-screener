@@ -17,11 +17,16 @@ function detectBreakout(price: PriceData): boolean {
 function detectPullback(price: PriceData): boolean {
   const nearMa20 = Math.abs(price.price - price.ma20) / price.ma20 < 0.03;
   const nearMa50 = Math.abs(price.price - price.ma50) / price.ma50 < 0.03;
-  const uptrend = price.ma20 > price.ma50 && price.price > price.ma200;
+  // All MAs aligned upward — confirmed structural uptrend (per backtest)
+  const masAligned = price.ma20 > price.ma50 && price.ma50 > price.ma200;
+  // Price was above MA20 recently — confirms pullback from strength, not drift down
+  const wasAboveMa20Recently = price.priceHistory.slice(-6, -1).some((d) => d.close > price.ma20);
 
   return (
-    uptrend &&
+    masAligned &&
+    price.price > price.ma200 &&
     (nearMa20 || nearMa50) &&
+    wasAboveMa20Recently &&
     price.rsi >= config.rsiPullbackMin &&
     price.rsi <= config.rsiPullbackMax
   );

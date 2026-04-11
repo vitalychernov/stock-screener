@@ -59,13 +59,13 @@ export interface FinvizScreenerResult {
   pages: number;
 }
 
-export async function runFinvizScreener(maxTickers = 60): Promise<FinvizScreenerResult> {
+export async function runFinvizScreener(): Promise<FinvizScreenerResult> {
   const tickers: string[] = [];
   const rowsPerPage = 20;
-  const maxPages = Math.ceil(maxTickers / rowsPerPage);
   let totalAvailable: number | null = null;
+  let page = 0;
 
-  for (let page = 0; page < maxPages; page++) {
+  while (true) {
     const row = page * rowsPerPage + 1;
     const url = `${SCREENER_URL}${row}`;
 
@@ -73,7 +73,7 @@ export async function runFinvizScreener(maxTickers = 60): Promise<FinvizScreener
       const res = await axios.get(url, { headers: HEADERS, timeout: 15_000 });
       const html = res.data as string;
 
-      // Parse total on first page
+      // Parse total on first page — determines how many pages to fetch
       if (page === 0) {
         totalAvailable = parseTotalFromHtml(html);
         if (totalAvailable !== null) {
@@ -88,11 +88,13 @@ export async function runFinvizScreener(maxTickers = 60): Promise<FinvizScreener
         if (!tickers.includes(t)) tickers.push(t);
       }
 
-      console.log(`[finviz] page ${page + 1}: found ${pageTickers.length} tickers`);
+      console.log(`[finviz] page ${page + 1}: found ${pageTickers.length} tickers (total so far: ${tickers.length})`);
 
+      // Stop if this was the last page
       if (pageTickers.length < rowsPerPage) break;
-      if (tickers.length >= maxTickers) break;
+      if (totalAvailable !== null && tickers.length >= totalAvailable) break;
 
+      page++;
       await new Promise((r) => setTimeout(r, 500));
     } catch (err: any) {
       console.warn(`[finviz] page ${page + 1} failed: ${err.message}`);
@@ -101,10 +103,10 @@ export async function runFinvizScreener(maxTickers = 60): Promise<FinvizScreener
   }
 
   return {
-    tickers: tickers.slice(0, maxTickers),
+    tickers,
     fetchedAt: new Date().toISOString(),
     totalFound: tickers.length,
     totalAvailable,
-    pages: maxPages,
+    pages: page + 1,
   };
 }

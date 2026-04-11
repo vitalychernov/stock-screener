@@ -29,6 +29,56 @@ function rsi(closes: number[], period = 14): number {
   return 100 - 100 / (1 + rs);
 }
 
+/**
+ * Detect uptrend using Higher Highs / Higher Lows structure.
+ * A swing high is a bar whose high is greater than `wing` bars on each side.
+ * A swing low is a bar whose low is less than `wing` bars on each side.
+ * Returns true if last 2+ swing highs are ascending AND last 2+ swing lows are ascending.
+ * Falls back to MA20 > MA50 if insufficient swing points found.
+ */
+function detectUptrend(
+  highs: number[],
+  lows: number[],
+  ma20: number,
+  ma50: number,
+  wing = 3,
+  lookback = 90,
+): boolean {
+  const slice = Math.min(lookback, highs.length);
+  const h = highs.slice(-slice);
+  const l = lows.slice(-slice);
+  const n = h.length;
+
+  const swingHighs: number[] = [];
+  const swingLows: number[] = [];
+
+  // Only check bars that have `wing` bars after them (exclude last `wing` bars)
+  for (let i = wing; i < n - wing; i++) {
+    let isHigh = true;
+    let isLow = true;
+    for (let j = 1; j <= wing; j++) {
+      if (h[i] <= h[i - j] || h[i] <= h[i + j]) isHigh = false;
+      if (l[i] >= l[i - j] || l[i] >= l[i + j]) isLow = false;
+    }
+    if (isHigh) swingHighs.push(h[i]);
+    if (isLow) swingLows.push(l[i]);
+  }
+
+  // Need at least 2 of each to determine trend
+  if (swingHighs.length < 2 || swingLows.length < 2) {
+    return ma20 > ma50; // fallback
+  }
+
+  // Check last 2 swing highs and lows
+  const lastTwoHighs = swingHighs.slice(-2);
+  const lastTwoLows = swingLows.slice(-2);
+
+  const higherHighs = lastTwoHighs[1] > lastTwoHighs[0];
+  const higherLows = lastTwoLows[1] > lastTwoLows[0];
+
+  return higherHighs && higherLows;
+}
+
 function atr(highs: number[], lows: number[], closes: number[], period = 14): number {
   if (highs.length < 2) return 0;
   const trs: number[] = [];
@@ -97,6 +147,7 @@ export async function fetchPriceData(ticker: string): Promise<PriceData> {
   const atrValue = atr(highs, lows, closes);
   const avgVolume20d = sma(volumes, 20);
   const volumeRatio = avgVolume20d > 0 ? currentVolume / avgVolume20d : 1;
+  const isUptrend = detectUptrend(highs, lows, ma20, ma50);
 
   const priceHistory = valid.slice(-60).map((d) => ({
     date: d.date,
@@ -117,6 +168,7 @@ export async function fetchPriceData(ticker: string): Promise<PriceData> {
     avgVolume20d,
     currentVolume,
     volumeRatio,
+    isUptrend,
     priceHistory,
     updatedAt: new Date().toISOString(),
   };

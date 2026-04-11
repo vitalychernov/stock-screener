@@ -38,6 +38,7 @@ export interface PriceData {
   avgVolume20d: number;
   currentVolume: number;
   volumeRatio: number;      // currentVolume / avgVolume20d
+  isUptrend: boolean;       // true if HH/HL structure detected (falls back to MA20>MA50)
   priceHistory: { date: string; close: number; volume: number }[];
   updatedAt: string;
 }

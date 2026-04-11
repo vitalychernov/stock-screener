@@ -1,0 +1,10 @@
+[
+  {
+    "ticker": "JPM",
+    "entryPrice": 309.87,
+    "entryDate": "2026-04-10T23:51:20.089Z",
+    "stopLoss": 299.17,
+    "takeProfit": 331.26,
+    "shares": 9
+  }
+]

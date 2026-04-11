@@ -226,6 +226,13 @@ export function buildMockPrices(): PriceData[] {
     }
     const atr = parseFloat((atrSum / atrPeriod).toFixed(2));
 
+    // HH/HL uptrend detection (simplified for mock: pullback pattern = uptrend)
+    const isUptrend = s.pattern === 'pullback'
+      ? true
+      : s.pattern === 'breakout'
+      ? true
+      : ma20 > ma50;
+
     return {
       ticker: s.ticker,
       price: parseFloat(price.toFixed(2)),
@@ -239,6 +246,7 @@ export function buildMockPrices(): PriceData[] {
       avgVolume20d,
       currentVolume,
       volumeRatio: parseFloat((currentVolume / avgVolume20d).toFixed(2)),
+      isUptrend,
       priceHistory: history.map((h) => ({ date: h.date, close: h.close, volume: h.volume })),
       updatedAt: new Date().toISOString(),
     };

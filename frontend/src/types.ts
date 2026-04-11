@@ -72,6 +72,7 @@ export interface PriceData {
   avgVolume20d: number;
   currentVolume: number;
   volumeRatio: number;
+  isUptrend: boolean;
   priceHistory: { date: string; close: number; volume: number }[];
   updatedAt: string;
 }
@@ -115,6 +116,57 @@ export interface PositionWithStatus extends OpenPosition {
   currentPrice: number | null;
   pnlPct: number | null;
   exitSignal: ExitSignal | null;
+}
+
+// ── Backtest ──────────────────────────────────────────────────────────────────
+
+export type BacktestExitReason = 'STOP_LOSS' | 'TAKE_PROFIT' | 'STRUCTURAL_BREAKDOWN' | 'END_OF_DATA';
+export type BacktestEntryType  = 'BREAKOUT'  | 'PULLBACK';
+
+export interface BacktestTrade {
+  ticker:      string;
+  entryDate:   string;
+  entryPrice:  number;
+  exitDate:    string;
+  exitPrice:   number;
+  exitReason:  BacktestExitReason;
+  entryType:   BacktestEntryType;
+  stopLoss:    number;
+  takeProfit:  number;
+  pnlPct:      number;
+  holdingDays: number;
+}
+
+export interface BacktestStats {
+  totalTrades:     number;
+  wins:            number;
+  losses:          number;
+  winRate:         number;
+  avgWinPct:       number;
+  avgLossPct:      number;
+  profitFactor:    number;
+  totalReturnPct:  number;
+  maxDrawdownPct:  number;
+  breakoutTrades:  number;
+  pullbackTrades:  number;
+  breakoutWinRate: number;
+  pullbackWinRate: number;
+}
+
+export interface TickerBacktestResult {
+  ticker:      string;
+  trades:      BacktestTrade[];
+  stats:       BacktestStats;
+  skipped?:    boolean;
+  skipReason?: string;
+}
+
+export interface BacktestResult {
+  tickers:     TickerBacktestResult[];
+  combined:    BacktestStats;
+  period:      string;
+  macroFilter: boolean;
+  ranAt:       string;
 }
 
 export type ScreenerStatus = 'idle' | 'running' | 'done' | 'error';
