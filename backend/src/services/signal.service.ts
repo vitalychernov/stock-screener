@@ -88,12 +88,17 @@ export async function generateSignal(
   const pullback = detectPullback(price);
 
   // Structural stop placement:
-  // Pullback → below recent swing low with 0.5×ATR buffer (support-based)
-  // Breakout → below prior resistance level with 0.25×ATR buffer
-  // Both floored at 2.0×ATR so stop is never wider than allowed
+  // Pullback  → below recent swing low with 0.5×ATR buffer (support-based)
+  // Breakout  → below prior resistance level with 0.25×ATR buffer
+  //             only valid when price is above the breakout level; otherwise fall back to atrStop
+  // HOLD/SKIP → atrStop (2×ATR below price) — breakout level is above current price, nonsensical as stop
+  // Both structural stops floored at 2.0×ATR so stop is never wider than allowed
   const atrStop = price.price - config.stopLossAtrMultiplier * price.atr;
   const structuralStop = Math.max(price.recentSwingLow - 0.5 * price.atr, atrStop);
-  const breakoutStop   = Math.max(Math.min(price.high20d, price.high50d) - 0.25 * price.atr, atrStop);
+  const breakoutLevel  = Math.min(price.high20d, price.high50d) - 0.25 * price.atr;
+  const breakoutStop   = breakoutLevel < price.price
+    ? Math.max(breakoutLevel, atrStop) // price above breakout level — stop under it
+    : atrStop;                          // price below breakout level — use ATR stop
 
   const stopLoss   = pullback ? structuralStop : breakoutStop;
   const takeProfit = price.price + config.takeProfitAtrMultiplier * price.atr;
