@@ -21,6 +21,20 @@ const HEADERS = {
   'Accept-Language': 'en-US,en;q=0.9',
 };
 
+function parseTotalFromHtml(html: string): number | null {
+  // Finviz shows total as e.g. "#1 - 20 / 234" or "Total: <b>234</b>"
+  const patterns = [
+    /\/ (\d+)\b/,           // "1 - 20 / 234"
+    /Total:\s*<b>(\d+)<\/b>/i,
+    /screener_cnt[^>]*>(\d+)/i,
+  ];
+  for (const re of patterns) {
+    const m = re.exec(html);
+    if (m) return parseInt(m[1], 10);
+  }
+  return null;
+}
+
 function parseTickersFromHtml(html: string): string[] {
   const tickers: string[] = [];
   // Finviz renders tickers as: href="quote.ashx?t=TICKER&..."
@@ -41,6 +55,7 @@ export interface FinvizScreenerResult {
   tickers: string[];
   fetchedAt: string;
   totalFound: number;
+  totalAvailable: number | null;
   pages: number;
 }
 
@@ -48,6 +63,7 @@ export async function runFinvizScreener(maxTickers = 60): Promise<FinvizScreener
   const tickers: string[] = [];
   const rowsPerPage = 20;
   const maxPages = Math.ceil(maxTickers / rowsPerPage);
+  let totalAvailable: number | null = null;
 
   for (let page = 0; page < maxPages; page++) {
     const row = page * rowsPerPage + 1;
@@ -55,9 +71,18 @@ export async function runFinvizScreener(maxTickers = 60): Promise<FinvizScreener
 
     try {
       const res = await axios.get(url, { headers: HEADERS, timeout: 15_000 });
-      const pageTickers = parseTickersFromHtml(res.data as string);
+      const html = res.data as string;
 
-      if (pageTickers.length === 0) break; // no more results
+      // Parse total on first page
+      if (page === 0) {
+        totalAvailable = parseTotalFromHtml(html);
+        if (totalAvailable !== null) {
+          console.log(`[finviz] total available: ${totalAvailable}`);
+        }
+      }
+
+      const pageTickers = parseTickersFromHtml(html);
+      if (pageTickers.length === 0) break;
 
       for (const t of pageTickers) {
         if (!tickers.includes(t)) tickers.push(t);
@@ -65,10 +90,9 @@ export async function runFinvizScreener(maxTickers = 60): Promise<FinvizScreener
 
       console.log(`[finviz] page ${page + 1}: found ${pageTickers.length} tickers`);
 
-      if (pageTickers.length < rowsPerPage) break; // last page
+      if (pageTickers.length < rowsPerPage) break;
       if (tickers.length >= maxTickers) break;
 
-      // Small delay between pages
       await new Promise((r) => setTimeout(r, 500));
     } catch (err: any) {
       console.warn(`[finviz] page ${page + 1} failed: ${err.message}`);
@@ -80,6 +104,7 @@ export async function runFinvizScreener(maxTickers = 60): Promise<FinvizScreener
     tickers: tickers.slice(0, maxTickers),
     fetchedAt: new Date().toISOString(),
     totalFound: tickers.length,
+    totalAvailable,
     pages: maxPages,
   };
 }

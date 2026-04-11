@@ -17,6 +17,9 @@ const EXIT_LABEL: Record<ExitReason, string> = {
 };
 
 function fmt(n: number, d = 2) { return n.toFixed(d); }
+function fmtMoney(n: number) {
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 
 export function PositionsPanel() {
   const [positions, setPositions] = useState<PositionWithStatus[]>([]);
@@ -57,6 +60,21 @@ export function PositionsPanel() {
   };
 
   const exits = positions.filter((p) => p.exitSignal);
+
+  // Compute per-row derived values
+  const rows = positions.map((p) => {
+    const totalCost = p.shares * p.entryPrice;
+    const marketValue = p.currentPrice != null ? p.shares * p.currentPrice : null;
+    const gainDollar = marketValue != null ? marketValue - totalCost : null;
+    const gainPct = p.pnlPct;
+    return { ...p, totalCost, marketValue, gainDollar, gainPct };
+  });
+
+  // Summary totals
+  const totalCostAll = rows.reduce((s, r) => s + r.totalCost, 0);
+  const totalMarketAll = rows.reduce((s, r) => s + (r.marketValue ?? r.totalCost), 0);
+  const totalGainAll = totalMarketAll - totalCostAll;
+  const totalGainPctAll = totalCostAll > 0 ? (totalGainAll / totalCostAll) * 100 : 0;
 
   return (
     <div style={styles.container}>
@@ -116,24 +134,47 @@ export function PositionsPanel() {
           <table style={styles.table}>
             <thead>
               <tr style={styles.headerRow}>
-                {['Ticker', 'Entry', 'Current', 'P&L %', 'Shares', 'Stop', 'Target', 'Exit Signal', ''].map((h) => (
-                  <th key={h} style={styles.th}>{h}</th>
-                ))}
+                <th style={styles.th}>#</th>
+                <th style={styles.th}>Ticker</th>
+                <th style={styles.th}>Date</th>
+                <th style={styles.th}>Shares</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Cost/Share</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Current</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Total Cost</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Market Value</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Total Gain $</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Total Gain %</th>
+                <th style={styles.th}>Stop</th>
+                <th style={styles.th}>Target</th>
+                <th style={styles.th}>Signal</th>
+                <th style={styles.th}></th>
               </tr>
             </thead>
             <tbody>
-              {positions.map((p) => {
-                const pnlColor = !p.pnlPct ? '#888' : p.pnlPct > 0 ? '#86efac' : '#f87171';
+              {rows.map((p, i) => {
+                const gainColor = p.gainDollar == null ? '#888' : p.gainDollar >= 0 ? '#86efac' : '#f87171';
                 const hasExit = !!p.exitSignal;
+                const entryDate = p.entryDate ? new Date(p.entryDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }) : '—';
                 return (
                   <tr key={p.ticker} style={{ ...styles.row, background: hasExit ? '#1a1210' : undefined }}>
-                    <td style={{ ...styles.td, fontWeight: 700, color: '#e2e8f0' }}>{p.ticker}</td>
-                    <td style={styles.td}>${fmt(p.entryPrice)}</td>
-                    <td style={styles.td}>{p.currentPrice ? `$${fmt(p.currentPrice)}` : '—'}</td>
-                    <td style={{ ...styles.td, color: pnlColor, fontWeight: 600 }}>
-                      {p.pnlPct != null ? `${p.pnlPct > 0 ? '+' : ''}${fmt(p.pnlPct)}%` : '—'}
+                    <td style={{ ...styles.td, color: '#555', fontSize: 12 }}>{i + 1}</td>
+                    <td style={styles.td}>
+                      <div style={{ fontWeight: 700, color: '#e2e8f0' }}>{p.ticker}</div>
                     </td>
+                    <td style={{ ...styles.td, color: '#888', fontSize: 12 }}>{entryDate}</td>
                     <td style={styles.td}>{p.shares}</td>
+                    <td style={{ ...styles.td, textAlign: 'right' }}>${fmt(p.entryPrice)}</td>
+                    <td style={{ ...styles.td, textAlign: 'right' }}>{p.currentPrice ? `$${fmt(p.currentPrice)}` : '—'}</td>
+                    <td style={{ ...styles.td, textAlign: 'right' }}>${fmtMoney(p.totalCost)}</td>
+                    <td style={{ ...styles.td, textAlign: 'right' }}>
+                      {p.marketValue != null ? `$${fmtMoney(p.marketValue)}` : '—'}
+                    </td>
+                    <td style={{ ...styles.td, textAlign: 'right', color: gainColor, fontWeight: 600 }}>
+                      {p.gainDollar != null ? `${p.gainDollar >= 0 ? '+' : ''}$${fmtMoney(p.gainDollar)}` : '—'}
+                    </td>
+                    <td style={{ ...styles.td, textAlign: 'right', color: gainColor, fontWeight: 600 }}>
+                      {p.gainPct != null ? `${p.gainPct >= 0 ? '+' : ''}${fmt(p.gainPct)}%` : '—'}
+                    </td>
                     <td style={{ ...styles.td, color: '#f87171' }}>${fmt(p.stopLoss)}</td>
                     <td style={{ ...styles.td, color: '#86efac' }}>${fmt(p.takeProfit)}</td>
                     <td style={styles.td}>
@@ -150,6 +191,28 @@ export function PositionsPanel() {
                 );
               })}
             </tbody>
+            <tfoot>
+              <tr style={styles.summaryRow}>
+                <td colSpan={6} style={styles.summaryLabel}>
+                  Summary: {positions.length} position{positions.length !== 1 ? 's' : ''}
+                </td>
+                <td style={{ ...styles.summaryCell, textAlign: 'right' }}>${fmtMoney(totalCostAll)}</td>
+                <td style={{ ...styles.summaryCell, textAlign: 'right' }}>${fmtMoney(totalMarketAll)}</td>
+                <td style={{
+                  ...styles.summaryCell, textAlign: 'right', fontWeight: 700,
+                  color: totalGainAll >= 0 ? '#86efac' : '#f87171',
+                }}>
+                  {totalGainAll >= 0 ? '+' : ''}${fmtMoney(totalGainAll)}
+                </td>
+                <td style={{
+                  ...styles.summaryCell, textAlign: 'right', fontWeight: 700,
+                  color: totalGainPctAll >= 0 ? '#86efac' : '#f87171',
+                }}>
+                  {totalGainPctAll >= 0 ? '+' : ''}{fmt(totalGainPctAll)}%
+                </td>
+                <td colSpan={4} />
+              </tr>
+            </tfoot>
           </table>
         </div>
       )}
@@ -175,9 +238,12 @@ const styles: Record<string, React.CSSProperties> = {
   exitBadge: { padding: '2px 8px', borderRadius: 3, fontSize: 11, fontWeight: 700, color: '#fff' },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
   headerRow: { borderBottom: '1px solid #2d2d3d' },
-  th: { padding: '8px 12px', textAlign: 'left', color: '#888', fontSize: 11, textTransform: 'uppercase', fontWeight: 600 },
+  th: { padding: '8px 12px', textAlign: 'left', color: '#888', fontSize: 11, textTransform: 'uppercase', fontWeight: 600, whiteSpace: 'nowrap' },
   row: { borderBottom: '1px solid #1e1e2e' },
-  td: { padding: '10px 12px', color: '#cbd5e1', verticalAlign: 'middle' },
+  td: { padding: '10px 12px', color: '#cbd5e1', verticalAlign: 'middle', whiteSpace: 'nowrap' },
+  summaryRow: { borderTop: '2px solid #2d2d3d', background: '#161626' },
+  summaryLabel: { padding: '10px 12px', color: '#888', fontSize: 12, fontWeight: 600 },
+  summaryCell: { padding: '10px 12px', color: '#cbd5e1', fontSize: 13 },
   deleteBtn: { background: 'transparent', border: '1px solid #3d1515', color: '#f87171', borderRadius: 4, cursor: 'pointer', padding: '2px 7px', fontSize: 12 },
   empty: { padding: 40, color: '#555', textAlign: 'center' as const, fontSize: 14 },
 };

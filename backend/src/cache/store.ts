@@ -13,6 +13,7 @@ export const cache: AppCache = {
   screener: {
     status: 'idle',
     tickers: [],
+    totalAvailable: null,
     signals: [],
     startedAt: null,
     finishedAt: null,

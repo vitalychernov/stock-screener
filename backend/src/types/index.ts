@@ -88,6 +88,7 @@ export type ScreenerStatus = 'idle' | 'running' | 'done' | 'error';
 export interface ScreenerState {
   status: ScreenerStatus;
   tickers: string[];
+  totalAvailable: number | null;
   signals: Signal[];
   startedAt: string | null;
   finishedAt: string | null;

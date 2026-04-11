@@ -6,6 +6,7 @@ import { fetchFundamentals } from '../services/fundamentals.service';
 import { fetchPriceData } from '../services/price.service';
 import { generateSignal } from '../services/signal.service';
 import { mockMacro, buildMockFundamentals, buildMockPrices } from '../mock/data';
+import { runScreenerPipeline } from './screener.job';
 
 const MOCK = process.env.MOCK_DATA === 'true';
 
@@ -61,7 +62,9 @@ async function runRealRefresh(): Promise<void> {
       cache.macro = {
         vix: 25,
         fedRate: 5.33,
+        fedRateChange: 0,
         treasury10y: 4.5,
+        treasury10yChange: 0,
         cpi: 310,
         riskOn: false,
         updatedAt: new Date().toISOString(),
@@ -69,7 +72,7 @@ async function runRealRefresh(): Promise<void> {
     }
   }
 
-  const macro = cache.macro;
+  const macro = cache.macro!;
   const tickers = config.universe;
   const signals: ReturnType<typeof generateSignal>[] = [];
 
@@ -126,6 +129,17 @@ export async function runRefresh(): Promise<void> {
   }
 }
 
+function runRefreshThenScreener(): void {
+  runRefresh()
+    .then(() => {
+      if (!MOCK) {
+        console.log('[refresh] Watchlist done — starting market screener automatically');
+        runScreenerPipeline().catch((err) => console.error('[screener] Auto-run error:', err));
+      }
+    })
+    .catch((err) => console.error('[refresh] Run error:', err));
+}
+
 export function startRefreshJob(): void {
   if (MOCK) {
     console.log('[refresh] MOCK_DATA=true — cron disabled, running mock once');
@@ -134,8 +148,6 @@ export function startRefreshJob(): void {
   }
 
   console.log(`[refresh] Cron scheduled: ${config.refreshCron}`);
-  cron.schedule(config.refreshCron, () => {
-    runRefresh().catch((err) => console.error('[refresh] Cron error:', err));
-  });
-  runRefresh().catch((err) => console.error('[refresh] Initial run error:', err));
+  cron.schedule(config.refreshCron, runRefreshThenScreener);
+  runRefreshThenScreener();
 }

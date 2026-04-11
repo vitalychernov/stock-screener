@@ -19,6 +19,7 @@ export async function runScreenerPipeline(): Promise<void> {
   cache.screener.finishedAt = null;
   cache.screener.error = null;
   cache.screener.tickers = [];
+  cache.screener.totalAvailable = null;
   cache.screener.signals = [];
   cache.screener.source = 'finviz';
 
@@ -36,7 +37,8 @@ export async function runScreenerPipeline(): Promise<void> {
     const result = await runFinvizScreener(60);
     tickers = result.tickers;
     cache.screener.tickers = tickers;
-    console.log(`[screener] Finviz returned ${tickers.length} candidates`);
+    cache.screener.totalAvailable = result.totalAvailable;
+    console.log(`[screener] Finviz returned ${tickers.length} candidates (${result.totalAvailable ?? '?'} total available)`);
   } catch (err: any) {
     cache.screener.status = 'error';
     cache.screener.error = `Finviz fetch failed: ${err.message}`;

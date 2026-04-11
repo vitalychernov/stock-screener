@@ -2,6 +2,11 @@ import { Router, Request, Response } from 'express';
 import { cache } from '../cache/store';
 import { checkExitSignal } from '../services/exit.service';
 import { OpenPosition } from '../types/positions';
+import { loadPositionsFromFile, savePositionsToFile } from '../data/positions-file';
+
+// Load persisted positions into cache on startup
+cache.positions = loadPositionsFromFile();
+console.log(`[positions] Loaded ${cache.positions.length} positions from file`);
 
 export const positionsRouter = Router();
 
@@ -51,6 +56,7 @@ positionsRouter.post('/', (req: Request, res: Response) => {
     cache.positions.push(position);
   }
 
+  savePositionsToFile(cache.positions);
   res.json({ ok: true, position });
 });
 
@@ -65,5 +71,6 @@ positionsRouter.delete('/:ticker', (req: Request, res: Response) => {
     return;
   }
 
+  savePositionsToFile(cache.positions);
   res.json({ ok: true, message: `Position ${ticker} removed` });
 });
