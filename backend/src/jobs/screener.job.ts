@@ -56,16 +56,14 @@ export async function runScreenerPipeline(): Promise<void> {
 
   for (const ticker of tickers) {
     try {
-      const [fund, price] = await Promise.all([
-        fetchFundamentals(ticker, config.fmpApiKey2),
-        fetchPriceData(ticker),
-      ]);
+      const fund = await fetchFundamentals(ticker, config.fmpApiKey2);
+      const price = await fetchPriceData(ticker, true, fund.sector);
 
       // Update shared caches so /stock/:ticker works for screener results too
       cache.fundamentals.set(ticker, fund);
       cache.prices.set(ticker, price);
 
-      const signal = generateSignal(fund, price, macro);
+      const signal = await generateSignal(fund, price, macro);
       signals.push(signal);
 
       // Update screener signals in real time so UI can show progress

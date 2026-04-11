@@ -74,6 +74,15 @@ function scoreMomentum(price: PriceData): number {
   else if (price.volumeRatio > 1.5) score += 3;
   else if (price.volumeRatio > 1) score += 1;
 
+  // Relative strength vs SPX over 20 days (max 3 pts — pool > cap for extra discrimination)
+  if (price.rsVsSpx >= 1.1) score += 3;       // strongly outperforming market
+  else if (price.rsVsSpx >= 1.0) score += 2;  // outperforming market
+  else if (price.rsVsSpx >= 0.97) score += 1; // in-line with market
+
+  // Relative strength vs sector ETF (max 2 pts — sector leader bonus)
+  if (price.rsVsSector >= 1.05) score += 2;   // clearly beating sector
+  else if (price.rsVsSector >= 1.0) score += 1; // beating sector
+
   return clamp(score, 0, 20);
 }
 

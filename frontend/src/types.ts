@@ -40,6 +40,7 @@ export interface Signal {
   riskRewardRatio: number;
   positionSize: PositionSize;
   reasons: string[];
+  earningsDate: string | null;
   updatedAt: string;
 }
 
@@ -76,6 +77,7 @@ export interface PriceData {
   ma20Slope: number;
   recentSwingLow: number;
   rsVsSpx: number;
+  rsVsSector: number;
   breakoutConfirmed: boolean;
   priceHistory: { date: string; close: number; volume: number }[];
   updatedAt: string;

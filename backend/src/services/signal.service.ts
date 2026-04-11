@@ -2,6 +2,7 @@ import { FundamentalData, MacroState, PriceData, Signal, SignalType, EntryType }
 import { computeScore } from './scoring.service';
 import { calcPositionSize } from './position.service';
 import { config } from '../config';
+import { isNearEarnings } from './earnings.service';
 
 // Default portfolio for position sizing display ($10k — user can override via API)
 const DEFAULT_PORTFOLIO = 10_000;
@@ -20,6 +21,8 @@ function detectPullback(price: PriceData): boolean {
   const nearMa50 = Math.abs(price.price - price.ma50) / price.ma50 < 0.03;
   // All MAs aligned upward — confirmed structural uptrend (per backtest)
   const masAligned = price.ma20 > price.ma50 && price.ma50 > price.ma200;
+  // HH/HL uptrend structure confirmed (falls back to MA20>MA50 if insufficient swing points)
+  const inUptrend = price.isUptrend;
   // Price was above MA20 recently — confirms pullback from strength, not drift down
   const wasAboveMa20Recently = price.priceHistory.slice(-6, -1).some((d) => d.close > price.ma20);
   // MA20 slope positive — trend still rising, not flattening out
@@ -31,6 +34,7 @@ function detectPullback(price: PriceData): boolean {
 
   return (
     masAligned &&
+    inUptrend &&
     price.price > price.ma200 &&
     (nearMa20 || nearMa50) &&
     wasAboveMa20Recently &&
@@ -48,6 +52,7 @@ function buildReasons(
   macro: MacroState,
   entryType: EntryType,
   signal: SignalType,
+  earningsDate: string | null,
 ): string[] {
   const reasons: string[] = [];
 
@@ -60,20 +65,23 @@ function buildReasons(
 
   reasons.push(`RSI: ${price.rsi.toFixed(0)}`);
   reasons.push(`Price vs MA50: ${((price.price / price.ma50 - 1) * 100).toFixed(1)}%`);
+  reasons.push(`RS vs SPX: ${price.rsVsSpx.toFixed(2)}x`);
+  if (price.rsVsSector !== 1.0) reasons.push(`RS vs Sector: ${price.rsVsSector.toFixed(2)}x`);
 
   if (entryType === 'BREAKOUT') reasons.push(`Volume spike: ${price.volumeRatio.toFixed(1)}x avg`);
   if (entryType === 'PULLBACK') reasons.push(`Near MA support`);
 
+  if (earningsDate) reasons.push(`Earnings ${earningsDate} — no new entry`);
   if (signal === 'SKIP') reasons.push('Does not meet entry criteria');
 
   return reasons;
 }
 
-export function generateSignal(
+export async function generateSignal(
   fund: FundamentalData,
   price: PriceData,
   macro: MacroState,
-): Signal {
+): Promise<Signal> {
   const score = computeScore(fund, price, macro);
 
   const breakout = detectBreakout(price);
@@ -93,11 +101,19 @@ export function generateSignal(
     ? (takeProfit - price.price) / (price.price - stopLoss)
     : 0;
 
+  // Earnings check: don't open new entries within 7 days of report
+  const { nearEarnings, earningsDate } = await isNearEarnings(
+    fund.ticker, config.fmpApiKey, 7,
+  );
+
   let signal: SignalType = 'SKIP';
   let entryType: EntryType = null;
 
   if (macro.riskOn && fund.passesScreen && score.total >= config.buyScoreMin) {
-    if (breakout) {
+    if (nearEarnings) {
+      // Downgrade to HOLD — setup may be valid but entering before earnings is gambling
+      signal = 'HOLD';
+    } else if (breakout) {
       signal = 'BUY';
       entryType = 'BREAKOUT';
     } else if (pullback) {
@@ -127,7 +143,8 @@ export function generateSignal(
     takeProfit,
     riskRewardRatio,
     positionSize,
-    reasons: buildReasons(fund, price, macro, entryType, signal),
+    reasons: buildReasons(fund, price, macro, entryType, signal, earningsDate),
+    earningsDate,
     updatedAt: new Date().toISOString(),
   };
 }

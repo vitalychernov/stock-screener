@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import { config } from '../config';
 import { cache } from '../cache/store';
+import type { Signal } from '../types';
 import { fetchMacroState } from '../services/macro.service';
 import { fetchFundamentals } from '../services/fundamentals.service';
 import { fetchPriceData } from '../services/price.service';
@@ -31,7 +32,7 @@ async function runMockRefresh(): Promise<void> {
   cache.refreshTotal = funds.length;
   cache.refreshProcessed = 0;
 
-  const signals: ReturnType<typeof generateSignal>[] = [];
+  const signals: Signal[] = [];
 
   for (let i = 0; i < funds.length; i++) {
     const fund = funds[i];
@@ -39,7 +40,7 @@ async function runMockRefresh(): Promise<void> {
     cache.fundamentals.set(fund.ticker, fund);
     cache.prices.set(price.ticker, price);
 
-    const signal = generateSignal(fund, price, cache.macro);
+    const signal = await generateSignal(fund, price, cache.macro);
     signals.push(signal);
     cache.refreshProcessed = i + 1;
     cache.signals = [...signals].sort((a, b) => b.score.total - a.score.total);
@@ -74,7 +75,7 @@ async function runRealRefresh(): Promise<void> {
 
   const macro = cache.macro!;
   const tickers = config.universe;
-  const signals: ReturnType<typeof generateSignal>[] = [];
+  const signals: Signal[] = [];
 
   cache.refreshTotal = tickers.length;
   cache.refreshProcessed = 0;
@@ -85,15 +86,13 @@ async function runRealRefresh(): Promise<void> {
     await Promise.allSettled(
       batch.map(async (ticker) => {
         try {
-          const [fund, price] = await Promise.all([
-            fetchFundamentals(ticker),
-            fetchPriceData(ticker),
-          ]);
+          const fund = await fetchFundamentals(ticker);
+          const price = await fetchPriceData(ticker, true, fund.sector);
 
           cache.fundamentals.set(ticker, fund);
           cache.prices.set(ticker, price);
 
-          const signal = generateSignal(fund, price, macro);
+          const signal = await generateSignal(fund, price, macro);
           signals.push(signal);
           cache.refreshProcessed += 1;
           // Update cache progressively so frontend can poll partial results

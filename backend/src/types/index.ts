@@ -42,6 +42,7 @@ export interface PriceData {
   ma20Slope: number;        // % change of MA20 over last 5 bars (positive = rising trend)
   recentSwingLow: number;   // most recent swing low for structural stop placement
   rsVsSpx: number;          // stock return / SPX return over last 20 days (>1 = outperforming)
+  rsVsSector: number;       // stock return / sector ETF return over last 20 days (>1 = sector leader)
   breakoutConfirmed: boolean; // last 2 closes above 20d/50d high (no false breakout)
   priceHistory: { date: string; close: number; volume: number }[];
   updatedAt: string;
@@ -79,6 +80,7 @@ export interface Signal {
   // Position sizing at default 1% portfolio risk ($10k portfolio)
   positionSize: PositionSize;
   reasons: string[];
+  earningsDate: string | null;  // nearest upcoming earnings (null = none within 7 days)
   updatedAt: string;
 }
 

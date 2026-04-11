@@ -3,16 +3,32 @@ import { PriceData } from '../types';
 
 const YAHOO_BASE = 'https://query1.finance.yahoo.com/v8/finance/chart';
 
-// SPX cached for 1 hour — fetched once per refresh cycle, shared across all tickers
+// SPX and sector ETF returns cached for 1 hour
+const CACHE_TTL_MS = 60 * 60 * 1000;
 let spxCache: { return20d: number; fetchedAt: number } | null = null;
-const SPX_TTL_MS = 60 * 60 * 1000;
+const sectorCache = new Map<string, { return20d: number; fetchedAt: number }>();
 
-async function getSpxReturn20d(): Promise<number> {
-  if (spxCache && Date.now() - spxCache.fetchedAt < SPX_TTL_MS) {
-    return spxCache.return20d;
-  }
+// GICS sector → ETF ticker mapping
+const SECTOR_ETF: Record<string, string> = {
+  'Technology':             'XLK',
+  'Information Technology': 'XLK',
+  'Financials':             'XLF',
+  'Health Care':            'XLV',
+  'Healthcare':             'XLV',
+  'Consumer Discretionary': 'XLY',
+  'Consumer Staples':       'XLP',
+  'Industrials':            'XLI',
+  'Energy':                 'XLE',
+  'Materials':              'XLB',
+  'Utilities':              'XLU',
+  'Real Estate':            'XLRE',
+  'Communication Services': 'XLC',
+  'Communications':         'XLC',
+};
+
+async function getReturn20d(symbol: string): Promise<number> {
   try {
-    const url = `${YAHOO_BASE}/%5EGSPC`;
+    const url = `${YAHOO_BASE}/${encodeURIComponent(symbol)}`;
     const res = await axios.get(url, {
       params: { interval: '1d', range: '3mo' },
       headers: { 'User-Agent': 'Mozilla/5.0' },
@@ -20,12 +36,32 @@ async function getSpxReturn20d(): Promise<number> {
     const closes: number[] = res.data?.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? [];
     const valid = closes.filter((c) => c != null);
     if (valid.length < 21) return 1;
-    const return20d = valid[valid.length - 1] / valid[valid.length - 21];
-    spxCache = { return20d, fetchedAt: Date.now() };
-    return return20d;
+    return valid[valid.length - 1] / valid[valid.length - 21];
   } catch {
-    return 1; // neutral fallback
+    return 1;
   }
+}
+
+async function getSpxReturn20d(): Promise<number> {
+  if (spxCache && Date.now() - spxCache.fetchedAt < CACHE_TTL_MS) {
+    return spxCache.return20d;
+  }
+  const return20d = await getReturn20d('%5EGSPC');
+  spxCache = { return20d, fetchedAt: Date.now() };
+  return return20d;
+}
+
+async function getSectorReturn20d(sector: string): Promise<number> {
+  const etf = SECTOR_ETF[sector];
+  if (!etf) return 1; // unknown sector — neutral
+
+  const cached = sectorCache.get(etf);
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+    return cached.return20d;
+  }
+  const return20d = await getReturn20d(etf);
+  sectorCache.set(etf, { return20d, fetchedAt: Date.now() });
+  return return20d;
 }
 
 function sma(data: number[], period: number): number {
@@ -121,7 +157,7 @@ function atr(highs: number[], lows: number[], closes: number[], period = 14): nu
   return last.reduce((a, b) => a + b, 0) / last.length;
 }
 
-export async function fetchPriceData(ticker: string, fetchSpx = true): Promise<PriceData> {
+export async function fetchPriceData(ticker: string, fetchSpx = true, sector = ''): Promise<PriceData> {
   const url = `${YAHOO_BASE}/${encodeURIComponent(ticker)}`;
   const res = await axios.get(url, {
     params: { interval: '1d', range: '1y' },
@@ -182,12 +218,15 @@ export async function fetchPriceData(ticker: string, fetchSpx = true): Promise<P
   const last2closes = closes.slice(-2);
   const breakoutConfirmed = last2closes.every((c) => c > high20d || c > high50d);
 
-  // Relative strength vs SPX over last 20 days (>1 = outperforming market)
-  const spxReturn20d = fetchSpx ? await getSpxReturn20d() : 1;
+  // Relative strength vs SPX and sector ETF over last 20 days
   const stockReturn20d = closes.length >= 21
     ? closes[closes.length - 1] / closes[closes.length - 21]
     : 1;
-  const rsVsSpx = spxReturn20d > 0 ? stockReturn20d / spxReturn20d : 1;
+  const [spxReturn20d, sectorReturn20d] = fetchSpx
+    ? await Promise.all([getSpxReturn20d(), getSectorReturn20d(sector)])
+    : [1, 1];
+  const rsVsSpx    = spxReturn20d    > 0 ? stockReturn20d / spxReturn20d    : 1;
+  const rsVsSector = sectorReturn20d > 0 ? stockReturn20d / sectorReturn20d : 1;
 
   // Recent swing low (wing=3) for structural stop placement
   let recentSwingLow = lows[lows.length - 1];
@@ -223,6 +262,7 @@ export async function fetchPriceData(ticker: string, fetchSpx = true): Promise<P
     ma20Slope,
     recentSwingLow,
     rsVsSpx,
+    rsVsSector,
     breakoutConfirmed,
     priceHistory,
     updatedAt: new Date().toISOString(),

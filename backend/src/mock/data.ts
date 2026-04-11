@@ -267,6 +267,7 @@ export function buildMockPrices(): PriceData[] {
       ma20Slope: parseFloat(ma20Slope.toFixed(4)),
       recentSwingLow: parseFloat(recentSwingLow.toFixed(2)),
       rsVsSpx: 1.0,
+      rsVsSector: 1.0,
       breakoutConfirmed,
       priceHistory: history.map((h) => ({ date: h.date, close: h.close, volume: h.volume })),
       updatedAt: new Date().toISOString(),
