@@ -4,10 +4,12 @@ dotenv.config();
 export const config = {
   port: parseInt(process.env.PORT || '3001'),
 
-  fredApiKey: process.env.FRED_API_KEY || '',
+  fredApiKey:    process.env.FRED_API_KEY    || '',
   // Finnhub: 60 req/min free, no daily limit — replaces FMP
-  fmpApiKey:  process.env.FINNHUB_API_KEY  || '',
-  fmpApiKey2: process.env.FINNHUB_API_KEY_2 || process.env.FINNHUB_API_KEY || '',
+  fmpApiKey:     process.env.FINNHUB_API_KEY   || '',
+  fmpApiKey2:    process.env.FINNHUB_API_KEY_2 || process.env.FINNHUB_API_KEY || '',
+  // Groq: free tier, fast inference — https://console.groq.com
+  groqApiKey:    process.env.GROQ_API_KEY    || '',
 
   // Macro thresholds
   vixThreshold: 20,

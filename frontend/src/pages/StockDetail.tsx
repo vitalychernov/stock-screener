@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { fetchStock } from '../api/client';
+import ReactMarkdown from 'react-markdown';
+import { fetchStock, fetchAiAnalysis } from '../api/client';
 import { StockDetail as StockDetailType, SignalType } from '../types';
 import { ScoreBreakdown } from '../components/ScoreBreakdown';
 import { StockChart } from '../components/StockChart';
@@ -23,12 +24,43 @@ function fmtB(n: number): string {
   return `$${n}`;
 }
 
+// Inject spinner keyframes once
+if (typeof document !== 'undefined' && !document.getElementById('ai-spinner-style')) {
+  const s = document.createElement('style');
+  s.id = 'ai-spinner-style';
+  s.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
+  document.head.appendChild(s);
+}
+
 export function StockDetail() {
   const { ticker } = useParams<{ ticker: string }>();
   const navigate = useNavigate();
   const [data, setData] = useState<StockDetailType | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // AI analysis — loaded only on demand
+  const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiGeneratedAt, setAiGeneratedAt] = useState<string | null>(null);
+  const [aiCached, setAiCached] = useState(false);
+
+  const handleAiAnalysis = async () => {
+    if (!ticker) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const result = await fetchAiAnalysis(ticker);
+      setAiAnalysis(result.analysis);
+      setAiGeneratedAt(result.generatedAt);
+      setAiCached(result.cached);
+    } catch (e: any) {
+      setAiError(e.message);
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!ticker) return;
@@ -188,13 +220,66 @@ export function StockDetail() {
                 <InfoRow label="RSI" value={fmt(price.rsi)} />
                 <InfoRow label="ATR" value={`$${fmt(price.atr)}`} />
                 <InfoRow label="Volume Ratio" value={`${fmt(price.volumeRatio, 1)}x`} />
+                <InfoRow label="RS vs SPX" value={`${fmt(price.rsVsSpx, 2)}x`} valueColor={price.rsVsSpx >= 1 ? '#86efac' : '#f87171'} />
+                <InfoRow label="RS vs Sector" value={`${fmt(price.rsVsSector, 2)}x`} valueColor={price.rsVsSector >= 1 ? '#86efac' : '#f87171'} />
+                <InfoRow label="MA20 Slope" value={`${fmt(price.ma20Slope, 2)}%`} valueColor={price.ma20Slope > 0 ? '#86efac' : '#f87171'} />
+                <InfoRow label="Uptrend (HH/HL)" value={price.isUptrend ? 'Yes' : 'No'} valueColor={price.isUptrend ? '#86efac' : '#888'} />
                 <InfoRow label="Stop Loss" value={`$${fmt(signal.stopLoss)}`} valueColor="#f87171" />
                 <InfoRow label="Take Profit" value={`$${fmt(signal.takeProfit)}`} valueColor="#86efac" />
                 <InfoRow label="Risk/Reward" value={`${fmt(signal.riskRewardRatio, 1)}x`} />
+                {signal.earningsDate && (
+                  <InfoRow label="Next Earnings" value={signal.earningsDate} valueColor="#f59e0b" />
+                )}
               </tbody>
             </table>
           </div>
         )}
+
+        {/* AI Analysis — full width, on-demand */}
+        <div style={{ ...styles.card, gridColumn: '1 / -1' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+            <h3 style={styles.cardTitle}>AI Analysis · Llama 3.3 70B</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {aiGeneratedAt && (
+                <span style={{ fontSize: 11, color: '#555' }}>
+                  {aiCached ? '⚡ cached · ' : ''}
+                  {new Date(aiGeneratedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+              <button
+                style={{ ...styles.aiBtn, opacity: aiLoading ? 0.6 : 1 }}
+                onClick={handleAiAnalysis}
+                disabled={aiLoading}
+              >
+                {aiLoading ? '⏳ Analyzing...' : aiAnalysis ? '↺ Refresh' : '✦ Get AI Analysis'}
+              </button>
+            </div>
+          </div>
+
+          {aiError && (
+            <div style={styles.aiError}>{aiError}</div>
+          )}
+
+          {!aiAnalysis && !aiLoading && !aiError && (
+            <div style={styles.aiPlaceholder}>
+              Click <strong>✦ Get AI Analysis</strong> to get a detailed fundamental analysis from Gemini AI —
+              fair value, buybacks, insider activity, competitor comparison, risks, 1–3 year outlook and portfolio sizing.
+            </div>
+          )}
+
+          {aiLoading && (
+            <div style={styles.aiLoading}>
+              <div style={styles.aiSpinner} />
+              Requesting Gemini analysis for {ticker}... (~15–30 seconds)
+            </div>
+          )}
+
+          {aiAnalysis && (
+            <div style={styles.aiContent}>
+              <ReactMarkdown>{aiAnalysis}</ReactMarkdown>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -270,4 +355,50 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: 0.5,
   },
   infoTable: { width: '100%', borderCollapse: 'collapse' },
+  aiBtn: {
+    background: '#6366f1',
+    border: 'none',
+    color: '#fff',
+    padding: '6px 14px',
+    borderRadius: 5,
+    cursor: 'pointer',
+    fontSize: 13,
+    fontWeight: 600,
+    letterSpacing: 0.3,
+  },
+  aiError: {
+    color: '#f87171',
+    fontSize: 13,
+    padding: '8px 12px',
+    background: '#1f1f2e',
+    borderRadius: 4,
+    marginBottom: 8,
+  },
+  aiPlaceholder: {
+    color: '#555',
+    fontSize: 13,
+    lineHeight: 1.6,
+    padding: '16px 0',
+  },
+  aiLoading: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    color: '#94a3b8',
+    fontSize: 13,
+    padding: '16px 0',
+  },
+  aiSpinner: {
+    width: 16,
+    height: 16,
+    borderRadius: '50%',
+    border: '2px solid #6366f1',
+    borderTopColor: 'transparent',
+    animation: 'spin 0.8s linear infinite',
+  },
+  aiContent: {
+    color: '#cbd5e1',
+    fontSize: 14,
+    lineHeight: 1.7,
+  },
 };

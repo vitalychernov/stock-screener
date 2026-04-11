@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { cache } from '../cache/store';
+import { getAiAnalysis } from '../services/ai.service';
 
 export const stockRouter = Router();
 
@@ -16,4 +17,32 @@ stockRouter.get('/:ticker', (req: Request, res: Response) => {
   }
 
   res.json({ fundamental, price, signal });
+});
+
+// POST /stock/:ticker/ai-analysis — on-demand AI analysis (Gemini 1.5 Flash)
+// Only runs when user explicitly requests it; result cached 30 min per ticker
+stockRouter.post('/:ticker/ai-analysis', async (req: Request, res: Response) => {
+  const ticker = req.params.ticker.toUpperCase();
+
+  const fund   = cache.fundamentals.get(ticker);
+  const price  = cache.prices.get(ticker);
+  const signal = cache.signals.find((s) => s.ticker === ticker);
+
+  if (!fund || !price || !signal) {
+    res.status(404).json({ error: `No cached data for ${ticker} — run a refresh first` });
+    return;
+  }
+
+  if (!cache.macro) {
+    res.status(503).json({ error: 'Macro data not loaded yet' });
+    return;
+  }
+
+  try {
+    const result = await getAiAnalysis(fund, price, signal, cache.macro);
+    res.json(result);
+  } catch (err: any) {
+    console.error(`[ai] ${ticker} analysis failed:`, err.message);
+    res.status(500).json({ error: err.message });
+  }
 });

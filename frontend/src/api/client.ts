@@ -31,6 +31,15 @@ export async function fetchStock(ticker: string): Promise<StockDetail> {
   return get<StockDetail>(`/stock/${ticker}`);
 }
 
+export async function fetchAiAnalysis(ticker: string): Promise<{ analysis: string; generatedAt: string; cached: boolean }> {
+  const res = await fetch(`/stock/${ticker}/ai-analysis`, { method: 'POST' });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as any).error ?? `AI analysis failed for ${ticker}`);
+  }
+  return res.json();
+}
+
 export async function triggerRefresh(): Promise<void> {
   const res = await fetch('/refresh-data', { method: 'POST' });
   if (!res.ok) throw new Error('Refresh failed');
