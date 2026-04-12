@@ -160,7 +160,7 @@ async function callLlm(
     },
     {
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      timeout: 60_000,
+      timeout: 90_000,
     },
   );
   return res.data?.choices?.[0]?.message?.content ?? 'Нет ответа от AI';
@@ -201,9 +201,14 @@ export async function getAiAnalysis(
       provider = 'Grok 3 Mini';
     } catch (err: any) {
       const status = err.response?.status;
+      const isTimeout = err.code === 'ECONNABORTED' || err.message?.includes('timeout');
       if (status === 429 || status === 402 || status === 403) {
         console.warn(`[ai] Grok quota exhausted (${status}), falling back to Groq`);
         grokQuotaExhausted = true;
+        text = await callGroqFallback(prompt);
+        provider = 'Groq Llama 3.3';
+      } else if (isTimeout) {
+        console.warn('[ai] Grok timeout, falling back to Groq');
         text = await callGroqFallback(prompt);
         provider = 'Groq Llama 3.3';
       } else {
