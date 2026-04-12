@@ -5,7 +5,6 @@ import { getSectorPeMedian } from '../data/sector-pe-medians';
 
 const FINNHUB_BASE = 'https://finnhub.io/api/v1';
 
-// Cache fundamentals for 24h (data changes quarterly, not daily)
 const fundamentalCache = new Map<string, { data: FundamentalData; expiresAt: number }>();
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -20,19 +19,28 @@ async function finnhubGet<T>(path: string, apiKey: string, params: Record<string
 interface FinnhubProfile {
   name: string;
   finnhubIndustry: string;
-  marketCapitalization: number; // in millions USD
-  shareOutstanding: number;     // in millions
+  marketCapitalization: number; // millions USD
+  shareOutstanding: number;     // millions
 }
 
 interface FinnhubMetric {
-  metric: {
-    peBasicExclExtraTTM: number | null;
-    pbAnnual: number | null;
-    roeTTM: number | null;
-    revenueGrowthTTMYoy: number | null;
-    cashFlowPerShareTTM: number | null;
-    '10DayAverageTradingVolume': number | null; // in millions shares
-  };
+  metric: Record<string, number | null>;
+}
+
+interface FinnhubPriceTarget {
+  targetHigh: number | null;
+  targetLow: number | null;
+  targetMean: number | null;
+  targetMedian: number | null;
+}
+
+interface FinnhubRecommendation {
+  buy: number;
+  hold: number;
+  sell: number;
+  strongBuy: number;
+  strongSell: number;
+  period: string;
 }
 
 export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKey): Promise<FundamentalData> {
@@ -42,7 +50,9 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
   }
 
   let profile: FinnhubProfile = {} as FinnhubProfile;
-  let metrics: FinnhubMetric = { metric: {} } as FinnhubMetric;
+  let metrics: FinnhubMetric = { metric: {} };
+  let priceTarget: FinnhubPriceTarget = { targetHigh: null, targetLow: null, targetMean: null, targetMedian: null };
+  let recommendations: FinnhubRecommendation[] = [];
 
   try {
     [profile, metrics] = await Promise.all([
@@ -58,33 +68,50 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
     throw err;
   }
 
+  // Fetch analyst data — fail-open (not critical)
+  try {
+    [priceTarget, recommendations] = await Promise.all([
+      finnhubGet<FinnhubPriceTarget>('/stock/price-target', apiKey, { symbol: ticker }),
+      finnhubGet<FinnhubRecommendation[]>('/stock/recommendation', apiKey, { symbol: ticker }),
+    ]);
+  } catch {
+    // analyst data unavailable — leave defaults
+  }
+
   const m = metrics.metric ?? {};
   const marketCap = (profile.marketCapitalization ?? 0) * 1_000_000;
   const shares    = profile.shareOutstanding ?? 0;
 
-  const pe  = m.peBasicExclExtraTTM  ?? null;
-  const pb  = m.pbAnnual              ?? null;
-  const roe = m.roeTTM                ?? null;
-  const revenueGrowth = m.revenueGrowthTTMYoy ?? null;
+  const pe             = (m['peBasicExclExtraTTM']      ?? null) as number | null;
+  const pb             = (m['pbAnnual']                 ?? null) as number | null;
+  const roe            = (m['roeTTM']                   ?? null) as number | null;
+  const revenueGrowth  = (m['revenueGrowthTTMYoy']      ?? null) as number | null;
+  const revenueGrowthQoQ = (m['revenueGrowthQuarterlyYoy'] ?? null) as number | null;
+  const netMargin      = (m['netProfitMarginTTM']        ?? null) as number | null;
+  const grossMargin    = (m['grossMarginTTM']            ?? null) as number | null;
+  const debtToEquity   = (m['totalDebt/equityAnnual']   ?? null) as number | null;
 
-  // FCF = cashFlowPerShare × sharesOutstanding (both in millions → result in millions)
-  const fcfRaw = m.cashFlowPerShareTTM != null && shares > 0
-    ? m.cashFlowPerShareTTM * shares * 1_000_000
+  const fcfPerShare = (m['cashFlowPerShareTTM'] ?? null) as number | null;
+  const fcfRaw = fcfPerShare != null && shares > 0
+    ? fcfPerShare * shares * 1_000_000
     : null;
 
-  // avgVolume: Finnhub gives millions of shares → convert to shares
   const avgVolume = m['10DayAverageTradingVolume'] != null
-    ? m['10DayAverageTradingVolume'] * 1_000_000
+    ? (m['10DayAverageTradingVolume'] as number) * 1_000_000
     : 0;
+
+  // Analyst data — most recent recommendation period
+  const latestRec = Array.isArray(recommendations) && recommendations.length > 0
+    ? recommendations[0]
+    : null;
+  const analystBuy  = latestRec ? (latestRec.strongBuy + latestRec.buy)         : 0;
+  const analystHold = latestRec ? latestRec.hold                                 : 0;
+  const analystSell = latestRec ? (latestRec.sell + latestRec.strongSell)        : 0;
 
   const sector = profile.finnhubIndustry ?? 'Unknown';
   const sectorPeMedian = getSectorPeMedian(sector);
   const peBelowSectorMedian = pe != null && pe < sectorPeMedian;
 
-  // passesScreen — Finviz already handles valuation (Forward P/E < 30), growth (EPS/Sales 5Y > 10%),
-  // quality (Net Margin > 20%), and debt (D/E < 1) as pre-filters.
-  // Here we only validate what Finviz cannot: FCF, market cap, and volume from Finnhub data.
-  // ROE check kept as lightweight quality gate (Finnhub TTM data, Finviz may use different period).
   const passesScreen =
     (roe === null || roe > config.roeMin) &&
     (fcfRaw === null || fcfRaw > 0) &&
@@ -93,18 +120,28 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
 
   const data: FundamentalData = {
     ticker,
-    companyName: profile.name ?? ticker,
+    companyName:       profile.name ?? ticker,
     sector,
     marketCap,
     pe,
     pb,
     roe,
     revenueGrowth,
-    fcf: fcfRaw,
+    revenueGrowthQoQ,
+    fcf:               fcfRaw,
     avgVolume,
     sectorPeMedian,
     peBelowSectorMedian,
     passesScreen,
+    netMargin,
+    grossMargin,
+    debtToEquity,
+    analystTargetMean: priceTarget.targetMean   ?? null,
+    analystTargetHigh: priceTarget.targetHigh   ?? null,
+    analystTargetLow:  priceTarget.targetLow    ?? null,
+    analystBuy,
+    analystHold,
+    analystSell,
   };
 
   fundamentalCache.set(ticker, { data, expiresAt: Date.now() + CACHE_TTL_MS });

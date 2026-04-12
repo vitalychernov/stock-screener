@@ -193,12 +193,19 @@ export function StockDetail() {
                 <InfoRow label="Market Cap" value={fmtB(fund.marketCap)} />
                 <InfoRow
                   label="P/E"
-                  value={fund.pe != null ? `${fmt(fund.pe)} (sector median: ${fund.sectorPeMedian})` : '—'}
+                  value={fund.pe != null ? `${fmt(fund.pe)} (sector: ${fund.sectorPeMedian})` : '—'}
                   valueColor={fund.peBelowSectorMedian ? '#86efac' : undefined}
                 />
                 <InfoRow label="P/B" value={fmt(fund.pb)} />
                 <InfoRow label="ROE" value={fund.roe != null ? `${fmt(fund.roe)}%` : '—'} />
-                <InfoRow label="Revenue Growth" value={fund.revenueGrowth != null ? `${fmt(fund.revenueGrowth)}%` : '—'} />
+                <InfoRow label="Rev Growth (TTM)" value={fund.revenueGrowth != null ? `${fmt(fund.revenueGrowth)}%` : '—'} />
+                <InfoRow label="Rev Growth (QoQ)" value={fund.revenueGrowthQoQ != null ? `${fmt(fund.revenueGrowthQoQ)}%` : '—'}
+                  valueColor={fund.revenueGrowthQoQ != null && fund.revenueGrowthQoQ > 0 ? '#86efac' : undefined} />
+                <InfoRow label="Net Margin" value={fund.netMargin != null ? `${fmt(fund.netMargin)}%` : '—'}
+                  valueColor={fund.netMargin != null && fund.netMargin > 0 ? '#86efac' : '#f87171'} />
+                <InfoRow label="Gross Margin" value={fund.grossMargin != null ? `${fmt(fund.grossMargin)}%` : '—'} />
+                <InfoRow label="Debt/Equity" value={fund.debtToEquity != null ? fmt(fund.debtToEquity) : '—'}
+                  valueColor={fund.debtToEquity != null && fund.debtToEquity > 2 ? '#f87171' : undefined} />
                 <InfoRow label="Free Cash Flow" value={fund.fcf != null ? fmtB(fund.fcf) : '—'} />
                 <InfoRow
                   label="Avg Volume"
@@ -206,13 +213,30 @@ export function StockDetail() {
                     ? `${(fund.avgVolume / 1e6).toFixed(1)}M`
                     : `${(fund.avgVolume / 1e3).toFixed(0)}K`}
                 />
-                <InfoRow
-                  label="Passes Screen"
-                  value={fund.passesScreen ? 'Yes' : 'No'}
-                  valueColor={fund.passesScreen ? '#86efac' : '#f87171'}
-                />
               </tbody>
             </table>
+            {(fund.analystBuy + fund.analystHold + fund.analystSell > 0 || fund.analystTargetMean) && (
+              <>
+                <h4 style={{ ...styles.cardTitle, marginTop: 14, marginBottom: 8 }}>Analyst Consensus</h4>
+                <table style={styles.infoTable}>
+                  <tbody>
+                    {fund.analystTargetMean != null && (
+                      <InfoRow
+                        label="Price Target"
+                        value={`$${fmt(fund.analystTargetMean)} (${fund.analystTargetLow != null ? '$' + fmt(fund.analystTargetLow, 0) : '?'} – $${fund.analystTargetHigh != null ? fmt(fund.analystTargetHigh, 0) : '?'})`}
+                      />
+                    )}
+                    {fund.analystBuy + fund.analystHold + fund.analystSell > 0 && (
+                      <InfoRow
+                        label="Ratings"
+                        value={`Buy ${fund.analystBuy} · Hold ${fund.analystHold} · Sell ${fund.analystSell}`}
+                        valueColor={fund.analystBuy > fund.analystSell ? '#86efac' : '#f87171'}
+                      />
+                    )}
+                  </tbody>
+                </table>
+              </>
+            )}
           </div>
         )}
 

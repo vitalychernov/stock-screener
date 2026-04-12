@@ -50,8 +50,16 @@ export function buildPrompt(
   P/E (TTM):       ${fund.pe != null ? fund.pe.toFixed(1) : '—'} (сектор медиана: ${fund.sectorPeMedian})
   P/B:             ${fund.pb != null ? fund.pb.toFixed(1) : '—'}
   ROE:             ${fund.roe != null ? fund.roe.toFixed(1) + '%' : '—'}
-  Revenue Growth:  ${fund.revenueGrowth != null ? fund.revenueGrowth.toFixed(1) + '%' : '—'}
+  Revenue Growth:  ${fund.revenueGrowth != null ? fund.revenueGrowth.toFixed(1) + '%' : '—'} (TTM YoY)
+  Rev Growth QoQ:  ${fund.revenueGrowthQoQ != null ? fund.revenueGrowthQoQ.toFixed(1) + '%' : '—'} (последний квартал YoY)
+  Net Margin:      ${fund.netMargin != null ? fund.netMargin.toFixed(1) + '%' : '—'}
+  Gross Margin:    ${fund.grossMargin != null ? fund.grossMargin.toFixed(1) + '%' : '—'}
+  Debt/Equity:     ${fund.debtToEquity != null ? fund.debtToEquity.toFixed(2) : '—'}
   Free Cash Flow:  ${fund.fcf != null ? fmtB(fund.fcf) : '—'}
+
+АНАЛИТИКИ (консенсус):
+  Price Target:    Mean ${fund.analystTargetMean != null ? '$' + fund.analystTargetMean.toFixed(1) : '—'} | High ${fund.analystTargetHigh != null ? '$' + fund.analystTargetHigh.toFixed(1) : '—'} | Low ${fund.analystTargetLow != null ? '$' + fund.analystTargetLow.toFixed(1) : '—'}
+  Recommendations: Buy ${fund.analystBuy} | Hold ${fund.analystHold} | Sell ${fund.analystSell}
 
 ТЕХНИЧЕСКИЙ АНАЛИЗ:
   Цена:            $${price.price.toFixed(2)}

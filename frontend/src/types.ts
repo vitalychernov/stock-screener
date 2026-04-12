@@ -53,12 +53,24 @@ export interface FundamentalData {
   pe: number | null;
   pb: number | null;
   roe: number | null;
-  revenueGrowth: number | null;
+  revenueGrowth: number | null;      // TTM YoY
+  revenueGrowthQoQ: number | null;   // latest quarter YoY
   fcf: number | null;
   avgVolume: number;
   sectorPeMedian: number;
   peBelowSectorMedian: boolean;
   passesScreen: boolean;
+  // Extended metrics
+  netMargin: number | null;
+  grossMargin: number | null;
+  debtToEquity: number | null;
+  // Analyst data
+  analystTargetMean: number | null;
+  analystTargetHigh: number | null;
+  analystTargetLow: number | null;
+  analystBuy: number;
+  analystHold: number;
+  analystSell: number;
 }
 
 export interface PriceData {

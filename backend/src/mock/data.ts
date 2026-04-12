@@ -167,11 +167,21 @@ export function buildMockFundamentals(): FundamentalData[] {
       pb: s.pb,
       roe: s.roe,
       revenueGrowth: s.revenueGrowth,
+      revenueGrowthQoQ: null,
+      netMargin: null,
+      grossMargin: null,
+      debtToEquity: null,
       fcf: s.fcf,
       avgVolume: s.avgVolume,
       sectorPeMedian,
       peBelowSectorMedian,
       passesScreen,
+      analystTargetMean: null,
+      analystTargetHigh: null,
+      analystTargetLow: null,
+      analystBuy: 0,
+      analystHold: 0,
+      analystSell: 0,
     };
   });
 }

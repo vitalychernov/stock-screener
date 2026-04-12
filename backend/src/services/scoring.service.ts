@@ -8,51 +8,81 @@ function clamp(value: number, min: number, max: number): number {
 function scoreFundamentals(fund: FundamentalData): number {
   let score = 0;
 
-  // ROE (max 15 pts)
+  // ROE (max 12 pts)
   if (fund.roe != null) {
-    if (fund.roe > 25) score += 15;
-    else if (fund.roe > 15) score += 10;
-    else if (fund.roe > config.roeMin) score += 5;
+    if (fund.roe > 25) score += 12;
+    else if (fund.roe > 15) score += 8;
+    else if (fund.roe > config.roeMin) score += 4;
   }
 
-  // Revenue growth (max 15 pts)
+  // Revenue growth TTM YoY (max 10 pts)
   if (fund.revenueGrowth != null) {
-    if (fund.revenueGrowth > 20) score += 15;
-    else if (fund.revenueGrowth > 10) score += 10;
-    else if (fund.revenueGrowth > config.revenueGrowthMin) score += 5;
+    if (fund.revenueGrowth > 20) score += 10;
+    else if (fund.revenueGrowth > 10) score += 7;
+    else if (fund.revenueGrowth > config.revenueGrowthMin) score += 3;
   }
 
-  // Free cash flow (max 10 pts)
+  // Revenue growth QoQ — more recent quarter, signals acceleration (max 5 pts)
+  if (fund.revenueGrowthQoQ != null) {
+    if (fund.revenueGrowthQoQ > 20) score += 5;
+    else if (fund.revenueGrowthQoQ > 10) score += 3;
+    else if (fund.revenueGrowthQoQ > 5) score += 1;
+  }
+
+  // Net margin — profitability quality (max 8 pts)
+  if (fund.netMargin != null) {
+    if (fund.netMargin > 25) score += 8;
+    else if (fund.netMargin > 15) score += 5;
+    else if (fund.netMargin > 5) score += 2;
+  }
+
+  // Free cash flow (max 8 pts)
   if (fund.fcf != null) {
-    if (fund.fcf > 5_000_000_000) score += 10;
-    else if (fund.fcf > 1_000_000_000) score += 7;
-    else if (fund.fcf > 0) score += 4;
+    if (fund.fcf > 5_000_000_000) score += 8;
+    else if (fund.fcf > 1_000_000_000) score += 5;
+    else if (fund.fcf > 0) score += 3;
+  }
+
+  // Debt/Equity — reward low leverage (max 5 pts)
+  if (fund.debtToEquity != null) {
+    if (fund.debtToEquity < 0.5) score += 5;
+    else if (fund.debtToEquity < 1.0) score += 3;
+    else if (fund.debtToEquity < 2.0) score += 1;
+    // > 2.0 → no points (high leverage)
   }
 
   return clamp(score, 0, 40);
 }
 
-function scoreValuation(fund: FundamentalData): number {
+function scoreValuation(fund: FundamentalData, price?: number): number {
   let score = 0;
 
-  // P/E (max 15 pts)
+  // P/E (max 12 pts)
   if (fund.pe != null && fund.pe > 0) {
-    if (fund.pe < 10) score += 15;
-    else if (fund.pe < 15) score += 12;
-    else if (fund.pe < config.peMax) score += 8;
-    else if (fund.pe < 30) score += 3;
+    if (fund.pe < 10) score += 12;
+    else if (fund.pe < 15) score += 9;
+    else if (fund.pe < config.peMax) score += 6;
+    else if (fund.pe < 30) score += 2;
   } else {
-    score += 5; // no P/E data = neutral
+    score += 4; // no P/E data = neutral
   }
 
-  // P/B (max 15 pts)
+  // P/B (max 12 pts)
   if (fund.pb != null && fund.pb > 0) {
-    if (fund.pb < 1) score += 15;
-    else if (fund.pb < 2) score += 12;
-    else if (fund.pb < config.pbMax) score += 8;
-    else score += 3;
+    if (fund.pb < 1) score += 12;
+    else if (fund.pb < 2) score += 9;
+    else if (fund.pb < config.pbMax) score += 6;
+    else score += 2;
   } else {
-    score += 5;
+    score += 4;
+  }
+
+  // Analyst price target upside vs current price (max 6 pts)
+  if (fund.analystTargetMean != null && price != null && price > 0) {
+    const upside = (fund.analystTargetMean - price) / price;
+    if (upside > 0.3) score += 6;        // >30% upside
+    else if (upside > 0.2) score += 4;   // >20% upside
+    else if (upside > 0.1) score += 2;   // >10% upside
   }
 
   return clamp(score, 0, 30);
@@ -100,7 +130,7 @@ export function computeScore(
   macro: MacroState,
 ): ScoreBreakdown {
   const fundamentals = scoreFundamentals(fund);
-  const valuation = scoreValuation(fund);
+  const valuation = scoreValuation(fund, price.price);
   const momentum = scoreMomentum(price);
   const macroScore = scoreMacro(macro);
   const total = fundamentals + valuation + momentum + macroScore;

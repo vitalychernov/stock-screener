@@ -17,12 +17,24 @@ export interface FundamentalData {
   pe: number | null;
   pb: number | null;
   roe: number | null;
-  revenueGrowth: number | null;
+  revenueGrowth: number | null;     // TTM YoY
+  revenueGrowthQoQ: number | null;  // latest quarter YoY (more current)
   fcf: number | null;
   avgVolume: number;
-  sectorPeMedian: number;       // median P/E for the sector
-  peBelowSectorMedian: boolean; // true if P/E < sector median
+  sectorPeMedian: number;
+  peBelowSectorMedian: boolean;
   passesScreen: boolean;
+  // Extended metrics
+  netMargin: number | null;         // net profit margin TTM %
+  grossMargin: number | null;       // gross margin TTM %
+  debtToEquity: number | null;      // total debt / equity
+  // Analyst data
+  analystTargetMean: number | null; // consensus price target
+  analystTargetHigh: number | null;
+  analystTargetLow: number | null;
+  analystBuy: number;               // strong buy + buy count
+  analystHold: number;
+  analystSell: number;              // sell + strong sell count
 }
 
 export interface PriceData {
