@@ -83,13 +83,15 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
   const shares    = profile.shareOutstanding ?? 0;
 
   const pe             = (m['peBasicExclExtraTTM']      ?? null) as number | null;
-  const pb             = (m['pbAnnual']                 ?? null) as number | null;
+  const pb             = (m['pb']                       ?? null) as number | null; // current P/B (most recent)
   const roe            = (m['roeTTM']                   ?? null) as number | null;
   const revenueGrowth  = (m['revenueGrowthTTMYoy']      ?? null) as number | null;
   const revenueGrowthQoQ = (m['revenueGrowthQuarterlyYoy'] ?? null) as number | null;
   const netMargin      = (m['netProfitMarginTTM']        ?? null) as number | null;
   const grossMargin    = (m['grossMarginTTM']            ?? null) as number | null;
-  const debtToEquity   = (m['totalDebt/equityAnnual']   ?? null) as number | null;
+  const debtToEquity   = (m['totalDebt/totalEquityAnnual'] ?? null) as number | null;
+  const ps             = (m['psTTM']                    ?? null) as number | null;
+  const epsGrowth5Y    = (m['epsGrowth5Y']              ?? null) as number | null;
 
   const fcfPerShare = (m['cashFlowPerShareTTM'] ?? null) as number | null;
   const fcfRaw = fcfPerShare != null && shares > 0
@@ -136,6 +138,8 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
     netMargin,
     grossMargin,
     debtToEquity,
+    ps,
+    epsGrowth5Y,
     analystTargetMean: priceTarget.targetMean   ?? null,
     analystTargetHigh: priceTarget.targetHigh   ?? null,
     analystTargetLow:  priceTarget.targetLow    ?? null,

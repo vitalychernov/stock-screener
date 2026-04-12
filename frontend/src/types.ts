@@ -64,6 +64,8 @@ export interface FundamentalData {
   netMargin: number | null;
   grossMargin: number | null;
   debtToEquity: number | null;
+  ps: number | null;
+  epsGrowth5Y: number | null;
   // Analyst data
   analystTargetMean: number | null;
   analystTargetHigh: number | null;

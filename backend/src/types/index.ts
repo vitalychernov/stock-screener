@@ -28,6 +28,8 @@ export interface FundamentalData {
   netMargin: number | null;         // net profit margin TTM %
   grossMargin: number | null;       // gross margin TTM %
   debtToEquity: number | null;      // total debt / equity
+  ps: number | null;                // price/sales TTM (more relevant than P/B for growth stocks)
+  epsGrowth5Y: number | null;       // EPS CAGR 5Y %
   // Analyst data
   analystTargetMean: number | null; // consensus price target
   analystTargetHigh: number | null;

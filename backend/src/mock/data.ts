@@ -171,6 +171,8 @@ export function buildMockFundamentals(): FundamentalData[] {
       netMargin: null,
       grossMargin: null,
       debtToEquity: null,
+      ps: null,
+      epsGrowth5Y: null,
       fcf: s.fcf,
       avgVolume: s.avgVolume,
       sectorPeMedian,
