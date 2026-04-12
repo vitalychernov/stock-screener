@@ -63,9 +63,16 @@ export interface FundamentalData {
   // Extended metrics
   netMargin: number | null;
   grossMargin: number | null;
+  operatingMargin: number | null;
   debtToEquity: number | null;
   ps: number | null;
+  epsGrowth3Y: number | null;
   epsGrowth5Y: number | null;
+  revenueGrowth3Y: number | null;
+  revenueGrowth5Y: number | null;
+  beta: number | null;
+  roa: number | null;
+  cash: number | null;
   // Analyst data
   analystTargetMean: number | null;
   analystTargetHigh: number | null;

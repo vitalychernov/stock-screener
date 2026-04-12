@@ -191,18 +191,33 @@ export function StockDetail() {
             <table style={styles.infoTable}>
               <tbody>
                 <InfoRow label="Market Cap" value={fmtB(fund.marketCap)} />
+                {fund.cash != null && <InfoRow label="Cash" value={fmtB(fund.cash)} />}
+                {fund.beta != null && <InfoRow label="Beta" value={fmt(fund.beta)} valueColor={fund.beta > 1.5 ? '#f59e0b' : undefined} />}
                 <InfoRow
-                  label="P/E"
+                  label="P/E (TTM)"
                   value={fund.pe != null ? `${fmt(fund.pe)} (sector: ${fund.sectorPeMedian})` : '—'}
                   valueColor={fund.peBelowSectorMedian ? '#86efac' : undefined}
                 />
                 <InfoRow label="P/B" value={fmt(fund.pb)} />
+                {fund.ps != null && <InfoRow label="P/S (TTM)" value={fmt(fund.ps)} valueColor={fund.ps < 2 ? '#86efac' : undefined} />}
                 <InfoRow label="ROE" value={fund.roe != null ? `${fmt(fund.roe)}%` : '—'} />
+                {fund.roa != null && <InfoRow label="ROA" value={`${fmt(fund.roa)}%`} />}
                 <InfoRow label="Rev Growth (TTM)" value={fund.revenueGrowth != null ? `${fmt(fund.revenueGrowth)}%` : '—'} />
-                <InfoRow label="Rev Growth (QoQ)" value={fund.revenueGrowthQoQ != null ? `${fmt(fund.revenueGrowthQoQ)}%` : '—'}
-                  valueColor={fund.revenueGrowthQoQ != null && fund.revenueGrowthQoQ > 0 ? '#86efac' : undefined} />
+                {fund.revenueGrowthQoQ != null && (
+                  <InfoRow label="Rev Growth (QoQ)" value={`${fmt(fund.revenueGrowthQoQ)}%`}
+                    valueColor={fund.revenueGrowthQoQ > 0 ? '#86efac' : undefined} />
+                )}
+                {(fund.revenueGrowth3Y != null || fund.revenueGrowth5Y != null) && (
+                  <InfoRow label="Rev CAGR 3Y/5Y"
+                    value={`${fund.revenueGrowth3Y != null ? fmt(fund.revenueGrowth3Y) + '%' : '—'} / ${fund.revenueGrowth5Y != null ? fmt(fund.revenueGrowth5Y) + '%' : '—'}`} />
+                )}
+                {(fund.epsGrowth3Y != null || fund.epsGrowth5Y != null) && (
+                  <InfoRow label="EPS CAGR 3Y/5Y"
+                    value={`${fund.epsGrowth3Y != null ? fmt(fund.epsGrowth3Y) + '%' : '—'} / ${fund.epsGrowth5Y != null ? fmt(fund.epsGrowth5Y) + '%' : '—'}`} />
+                )}
                 <InfoRow label="Net Margin" value={fund.netMargin != null ? `${fmt(fund.netMargin)}%` : '—'}
                   valueColor={fund.netMargin != null && fund.netMargin > 0 ? '#86efac' : '#f87171'} />
+                {fund.operatingMargin != null && <InfoRow label="Operating Margin" value={`${fmt(fund.operatingMargin)}%`} />}
                 <InfoRow label="Gross Margin" value={fund.grossMargin != null ? `${fmt(fund.grossMargin)}%` : '—'} />
                 <InfoRow label="Debt/Equity" value={fund.debtToEquity != null ? fmt(fund.debtToEquity) : '—'}
                   valueColor={fund.debtToEquity != null && fund.debtToEquity > 2 ? '#f87171' : undefined} />

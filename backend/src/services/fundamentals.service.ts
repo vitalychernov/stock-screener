@@ -82,21 +82,40 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
   const marketCap = (profile.marketCapitalization ?? 0) * 1_000_000;
   const shares    = profile.shareOutstanding ?? 0;
 
-  const pe             = (m['peBasicExclExtraTTM']      ?? null) as number | null;
-  const pb             = (m['pb']                       ?? null) as number | null; // current P/B (most recent)
-  const roe            = (m['roeTTM']                   ?? null) as number | null;
-  const revenueGrowth  = (m['revenueGrowthTTMYoy']      ?? null) as number | null;
-  const revenueGrowthQoQ = (m['revenueGrowthQuarterlyYoy'] ?? null) as number | null;
-  const netMargin      = (m['netProfitMarginTTM']        ?? null) as number | null;
-  const grossMargin    = (m['grossMarginTTM']            ?? null) as number | null;
-  const debtToEquity   = (m['totalDebt/totalEquityAnnual'] ?? null) as number | null;
-  const ps             = (m['psTTM']                    ?? null) as number | null;
-  const epsGrowth5Y    = (m['epsGrowth5Y']              ?? null) as number | null;
+  const pe               = (m['peBasicExclExtraTTM']          ?? null) as number | null;
+  const pb               = (m['pb']                           ?? null) as number | null; // current P/B
+  const roe              = (m['roeTTM']                       ?? null) as number | null;
+  const roa              = (m['roaTTM']                       ?? null) as number | null;
+  const revenueGrowth    = (m['revenueGrowthTTMYoy']          ?? null) as number | null;
+  const revenueGrowthQoQ = (m['revenueGrowthQuarterlyYoy']    ?? null) as number | null;
+  const revenueGrowth3Y  = (m['revenueGrowth3Y']              ?? null) as number | null;
+  const revenueGrowth5Y  = (m['revenueGrowth5Y']              ?? null) as number | null;
+  const netMargin        = (m['netProfitMarginTTM']            ?? null) as number | null;
+  const grossMargin      = (m['grossMarginTTM']                ?? null) as number | null;
+  const operatingMargin  = (m['operatingMarginTTM']            ?? null) as number | null;
+  const debtToEquity     = (m['totalDebt/totalEquityAnnual']   ?? null) as number | null;
+  const ps               = (m['psTTM']                         ?? null) as number | null;
+  const epsGrowth3Y      = (m['epsGrowth3Y']                   ?? null) as number | null;
+  const epsGrowth5Y      = (m['epsGrowth5Y']                   ?? null) as number | null;
+  const beta             = (m['beta']                          ?? null) as number | null;
 
-  const fcfPerShare = (m['cashFlowPerShareTTM'] ?? null) as number | null;
-  const fcfRaw = fcfPerShare != null && shares > 0
-    ? fcfPerShare * shares * 1_000_000
+  // Cash — cashPerSharePerShareAnnual × shares
+  const cashPerShare = (m['cashPerSharePerShareAnnual'] ?? null) as number | null;
+  const cash = cashPerShare != null && shares > 0
+    ? cashPerShare * shares * 1_000_000
     : null;
+
+  // FCF — derived from EV/FCF ratio (more accurate than cashFlowPerShareTTM which is operating CF)
+  // EV = marketCap + totalDebt − cash; totalDebt ≈ D/E × bookEquity; bookEquity ≈ marketCap / P/B
+  const evFcfRatio = (m['currentEv/freeCashFlowTTM'] ?? null) as number | null;
+  let fcfRaw: number | null = null;
+  if (evFcfRatio != null && evFcfRatio > 0 && pb != null && pb > 0 && marketCap > 0) {
+    const bookEquity = marketCap / pb;
+    const totalDebt  = debtToEquity != null ? debtToEquity * bookEquity : 0;
+    const cashAmt    = cash ?? 0;
+    const ev         = marketCap + totalDebt - cashAmt;
+    fcfRaw = ev / evFcfRatio;
+  }
 
   const avgVolume = m['10DayAverageTradingVolume'] != null
     ? (m['10DayAverageTradingVolume'] as number) * 1_000_000
@@ -137,9 +156,16 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
     passesScreen,
     netMargin,
     grossMargin,
+    operatingMargin,
     debtToEquity,
     ps,
+    epsGrowth3Y,
     epsGrowth5Y,
+    revenueGrowth3Y,
+    revenueGrowth5Y,
+    beta,
+    roa,
+    cash,
     analystTargetMean: priceTarget.targetMean   ?? null,
     analystTargetHigh: priceTarget.targetHigh   ?? null,
     analystTargetLow:  priceTarget.targetLow    ?? null,

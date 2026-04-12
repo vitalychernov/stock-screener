@@ -45,15 +45,15 @@ export function buildPrompt(
   · Momentum:     ${signal.score.momentum}/20
   · Macro:        ${signal.score.macro}/10
 
-ФУНДАМЕНТАЛ (Finnhub TTM):
-  Market Cap:      ${fmtB(fund.marketCap)}
+ФУНДАМЕНТАЛ (Finnhub):
+  Market Cap:      ${fmtB(fund.marketCap)}${fund.cash != null ? ' | Cash: ' + fmtB(fund.cash) : ''}
+  Beta:            ${fund.beta != null ? fund.beta.toFixed(2) : '—'}
   P/E (TTM):       ${fund.pe != null ? fund.pe.toFixed(1) : '—'} (сектор медиана: ${fund.sectorPeMedian})
-  P/B:             ${fund.pb != null ? fund.pb.toFixed(1) : '—'}
-  ROE:             ${fund.roe != null ? fund.roe.toFixed(1) + '%' : '—'}
-  Revenue Growth:  ${fund.revenueGrowth != null ? fund.revenueGrowth.toFixed(1) + '%' : '—'} (TTM YoY)
-  Rev Growth QoQ:  ${fund.revenueGrowthQoQ != null ? fund.revenueGrowthQoQ.toFixed(1) + '%' : '—'} (последний квартал YoY)
-  Net Margin:      ${fund.netMargin != null ? fund.netMargin.toFixed(1) + '%' : '—'}
-  Gross Margin:    ${fund.grossMargin != null ? fund.grossMargin.toFixed(1) + '%' : '—'}
+  P/B:             ${fund.pb != null ? fund.pb.toFixed(1) : '—'} | P/S (TTM): ${fund.ps != null ? fund.ps.toFixed(2) : '—'}
+  ROE:             ${fund.roe != null ? fund.roe.toFixed(1) + '%' : '—'} | ROA: ${fund.roa != null ? fund.roa.toFixed(1) + '%' : '—'}
+  Revenue Growth:  ${fund.revenueGrowth != null ? fund.revenueGrowth.toFixed(1) + '%' : '—'} TTM | ${fund.revenueGrowthQoQ != null ? fund.revenueGrowthQoQ.toFixed(1) + '%' : '—'} QoQ | 3Y CAGR: ${fund.revenueGrowth3Y != null ? fund.revenueGrowth3Y.toFixed(1) + '%' : '—'} | 5Y CAGR: ${fund.revenueGrowth5Y != null ? fund.revenueGrowth5Y.toFixed(1) + '%' : '—'}
+  EPS Growth:      3Y CAGR: ${fund.epsGrowth3Y != null ? fund.epsGrowth3Y.toFixed(1) + '%' : '—'} | 5Y CAGR: ${fund.epsGrowth5Y != null ? fund.epsGrowth5Y.toFixed(1) + '%' : '—'}
+  Net Margin:      ${fund.netMargin != null ? fund.netMargin.toFixed(1) + '%' : '—'} | Operating Margin: ${fund.operatingMargin != null ? fund.operatingMargin.toFixed(1) + '%' : '—'} | Gross Margin: ${fund.grossMargin != null ? fund.grossMargin.toFixed(1) + '%' : '—'}
   Debt/Equity:     ${fund.debtToEquity != null ? fund.debtToEquity.toFixed(2) : '—'}
   Free Cash Flow:  ${fund.fcf != null ? fmtB(fund.fcf) : '—'}
 
@@ -132,13 +132,13 @@ function parseVerdict(text: string): { verdict: AiVerdict; analysis: string } {
   const sepIdx = text.indexOf('\n---');
   let analysis = sepIdx !== -1 ? text.slice(sepIdx + 4).trimStart() : text;
 
-  // Remove repeated verdict block lines AI sometimes echoes
+  // Remove all echoed verdict block lines (AI sometimes repeats them in the body)
   analysis = analysis
-    .replace(/^VERDICT:.*\n?/m, '')
-    .replace(/^CONFIDENCE:.*\n?/m, '')
-    .replace(/^FAIR_VALUE:.*\n?/m, '')
-    .replace(/^SHORT_REASON:.*\n?/m, '')
-    .replace(/^---\s*\n?/m, '')
+    .replace(/^VERDICT:.*\r?\n?/gm, '')
+    .replace(/^CONFIDENCE:.*\r?\n?/gm, '')
+    .replace(/^FAIR_VALUE:.*\r?\n?/gm, '')
+    .replace(/^SHORT_REASON:.*\r?\n?/gm, '')
+    .replace(/^---\s*\r?\n?/gm, '')
     .trimStart();
 
   return { verdict, analysis };

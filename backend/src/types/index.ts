@@ -27,9 +27,16 @@ export interface FundamentalData {
   // Extended metrics
   netMargin: number | null;         // net profit margin TTM %
   grossMargin: number | null;       // gross margin TTM %
+  operatingMargin: number | null;   // operating margin TTM %
   debtToEquity: number | null;      // total debt / equity
-  ps: number | null;                // price/sales TTM (more relevant than P/B for growth stocks)
+  ps: number | null;                // price/sales TTM
+  epsGrowth3Y: number | null;       // EPS CAGR 3Y %
   epsGrowth5Y: number | null;       // EPS CAGR 5Y %
+  revenueGrowth3Y: number | null;   // revenue CAGR 3Y %
+  revenueGrowth5Y: number | null;   // revenue CAGR 5Y %
+  beta: number | null;              // market beta (volatility vs S&P500)
+  roa: number | null;               // return on assets TTM %
+  cash: number | null;              // total cash ($)
   // Analyst data
   analystTargetMean: number | null; // consensus price target
   analystTargetHigh: number | null;
