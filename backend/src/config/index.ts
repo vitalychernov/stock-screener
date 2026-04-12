@@ -8,7 +8,9 @@ export const config = {
   // Finnhub: 60 req/min free, no daily limit — replaces FMP
   fmpApiKey:     process.env.FINNHUB_API_KEY   || '',
   fmpApiKey2:    process.env.FINNHUB_API_KEY_2 || process.env.FINNHUB_API_KEY || '',
-  // Groq: free tier, fast inference — https://console.groq.com
+  // xAI Grok (primary) — https://console.x.ai
+  grokApiKey:    process.env.GROK_API_KEY    || '',
+  // Groq (fallback when Grok quota exhausted) — https://console.groq.com
   groqApiKey:    process.env.GROQ_API_KEY    || '',
 
   // Macro thresholds

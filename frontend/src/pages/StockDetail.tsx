@@ -1,14 +1,26 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
-import { fetchStock, fetchAiAnalysis } from '../api/client';
-import { StockDetail as StockDetailType, SignalType } from '../types';
+import { fetchStock, fetchAiAnalysis, fetchAiPrompt } from '../api/client';
+import { AiVerdict, StockDetail as StockDetailType, SignalType } from '../types';
 import { ScoreBreakdown } from '../components/ScoreBreakdown';
 
 const SIGNAL_COLOR: Record<SignalType, string> = {
   BUY: '#16a34a',
   HOLD: '#ca8a04',
   SKIP: '#6b7280',
+};
+
+const VERDICT_COLOR: Record<AiVerdict['verdict'], string> = {
+  BUY:   '#16a34a',
+  WATCH: '#ca8a04',
+  AVOID: '#dc2626',
+};
+
+const CONFIDENCE_COLOR: Record<AiVerdict['confidence'], string> = {
+  HIGH:   '#86efac',
+  MEDIUM: '#fde68a',
+  LOW:    '#f87171',
 };
 
 function fmt(n: number | null | undefined, decimals = 2): string {
@@ -39,11 +51,27 @@ export function StockDetail() {
   const [error, setError] = useState<string | null>(null);
 
   // AI analysis — loaded only on demand
+  const [aiVerdict, setAiVerdict] = useState<AiVerdict | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiGeneratedAt, setAiGeneratedAt] = useState<string | null>(null);
   const [aiCached, setAiCached] = useState(false);
+  const [aiProvider, setAiProvider] = useState<string>('');
+  const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied'>('idle');
+
+  const handleCopyPrompt = async () => {
+    if (!ticker) return;
+    setCopyState('copying');
+    try {
+      const prompt = await fetchAiPrompt(ticker);
+      await navigator.clipboard.writeText(prompt);
+      setCopyState('copied');
+      setTimeout(() => setCopyState('idle'), 2500);
+    } catch {
+      setCopyState('idle');
+    }
+  };
 
   const handleAiAnalysis = async () => {
     if (!ticker) return;
@@ -51,9 +79,11 @@ export function StockDetail() {
     setAiError(null);
     try {
       const result = await fetchAiAnalysis(ticker);
+      setAiVerdict(result.verdict);
       setAiAnalysis(result.analysis);
       setAiGeneratedAt(result.generatedAt);
       setAiCached(result.cached);
+      setAiProvider(result.provider ?? '');
     } catch (e: any) {
       setAiError(e.message);
     } finally {
@@ -98,17 +128,22 @@ export function StockDetail() {
             </span>
           )}
         </div>
-        {signal && (
-          <span
-            style={{
-              ...styles.badge,
-              background: SIGNAL_COLOR[signal.signal],
-            }}
-          >
-            {signal.signal}
-            {signal.entryType ? ` · ${signal.entryType}` : ''}
-          </span>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {signal && (
+            <span style={{ ...styles.badge, background: SIGNAL_COLOR[signal.signal] }}>
+              {signal.signal}
+              {signal.entryType ? ` · ${signal.entryType}` : ''}
+            </span>
+          )}
+          {aiVerdict && (
+            <span style={{ ...styles.badge, background: VERDICT_COLOR[aiVerdict.verdict], opacity: 0.9 }}>
+              AI: {aiVerdict.verdict}
+              <span style={{ marginLeft: 6, fontSize: 11, color: CONFIDENCE_COLOR[aiVerdict.confidence] }}>
+                {aiVerdict.confidence}
+              </span>
+            </span>
+          )}
+        </div>
       </div>
 
       <div style={styles.grid}>
@@ -121,9 +156,7 @@ export function StockDetail() {
               <h4 style={{ ...styles.cardTitle, marginBottom: 6 }}>Signal Reasons</h4>
               <ul style={{ margin: 0, paddingLeft: 18, color: '#94a3b8', fontSize: 13 }}>
                 {signal.reasons.map((r, i) => (
-                  <li key={i} style={{ marginBottom: 4 }}>
-                    {r}
-                  </li>
+                  <li key={i} style={{ marginBottom: 4 }}>{r}</li>
                 ))}
               </ul>
             </div>
@@ -165,21 +198,13 @@ export function StockDetail() {
                 />
                 <InfoRow label="P/B" value={fmt(fund.pb)} />
                 <InfoRow label="ROE" value={fund.roe != null ? `${fmt(fund.roe)}%` : '—'} />
-                <InfoRow
-                  label="Revenue Growth"
-                  value={fund.revenueGrowth != null ? `${fmt(fund.revenueGrowth)}%` : '—'}
-                />
-                <InfoRow
-                  label="Free Cash Flow"
-                  value={fund.fcf != null ? fmtB(fund.fcf) : '—'}
-                />
+                <InfoRow label="Revenue Growth" value={fund.revenueGrowth != null ? `${fmt(fund.revenueGrowth)}%` : '—'} />
+                <InfoRow label="Free Cash Flow" value={fund.fcf != null ? fmtB(fund.fcf) : '—'} />
                 <InfoRow
                   label="Avg Volume"
-                  value={
-                    fund.avgVolume >= 1e6
-                      ? `${(fund.avgVolume / 1e6).toFixed(1)}M`
-                      : `${(fund.avgVolume / 1e3).toFixed(0)}K`
-                  }
+                  value={fund.avgVolume >= 1e6
+                    ? `${(fund.avgVolume / 1e6).toFixed(1)}M`
+                    : `${(fund.avgVolume / 1e3).toFixed(0)}K`}
                 />
                 <InfoRow
                   label="Passes Screen"
@@ -222,7 +247,9 @@ export function StockDetail() {
         {/* AI Analysis — full width, on-demand */}
         <div style={{ ...styles.card, gridColumn: '1 / -1' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-            <h3 style={styles.cardTitle}>AI Analysis · Llama 3.3 70B</h3>
+            <h3 style={styles.cardTitle}>
+              AI Analysis · {aiProvider || 'Grok 3 Mini'}
+            </h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {aiGeneratedAt && (
                 <span style={{ fontSize: 11, color: '#555' }}>
@@ -230,6 +257,14 @@ export function StockDetail() {
                   {new Date(aiGeneratedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               )}
+              <button
+                style={{ ...styles.copyBtn, opacity: copyState === 'copying' ? 0.6 : 1 }}
+                onClick={handleCopyPrompt}
+                disabled={copyState === 'copying'}
+                title="Copy prompt to clipboard for use in any AI chat"
+              >
+                {copyState === 'copied' ? '✓ Copied' : copyState === 'copying' ? '...' : '⎘ Copy Prompt'}
+              </button>
               <button
                 style={{ ...styles.aiBtn, opacity: aiLoading ? 0.6 : 1 }}
                 onClick={handleAiAnalysis}
@@ -240,21 +275,55 @@ export function StockDetail() {
             </div>
           </div>
 
-          {aiError && (
-            <div style={styles.aiError}>{aiError}</div>
-          )}
+          {aiError && <div style={styles.aiError}>{aiError}</div>}
 
           {!aiAnalysis && !aiLoading && !aiError && (
             <div style={styles.aiPlaceholder}>
-              Click <strong>✦ Get AI Analysis</strong> to get a detailed fundamental analysis from Gemini AI —
-              fair value, buybacks, insider activity, competitor comparison, risks, 1–3 year outlook and portfolio sizing.
+              Click <strong>✦ Get AI Analysis</strong> to get a detailed analysis —
+              AI verdict, fair value, insider activity, competitor comparison, risks and 1–3 year outlook.
             </div>
           )}
 
           {aiLoading && (
             <div style={styles.aiLoading}>
               <div style={styles.aiSpinner} />
-              Requesting Gemini analysis for {ticker}... (~15–30 seconds)
+              Analyzing {ticker} with Grok 3 Mini... (~10–20 seconds)
+            </div>
+          )}
+
+          {aiVerdict && (
+            <div style={styles.verdictCard}>
+              <div style={styles.verdictRow}>
+                <div style={styles.verdictItem}>
+                  <span style={styles.verdictLabel}>AI Verdict</span>
+                  <span style={{ ...styles.verdictValue, color: VERDICT_COLOR[aiVerdict.verdict], fontSize: 20 }}>
+                    {aiVerdict.verdict}
+                  </span>
+                </div>
+                <div style={styles.verdictItem}>
+                  <span style={styles.verdictLabel}>Confidence</span>
+                  <span style={{ ...styles.verdictValue, color: CONFIDENCE_COLOR[aiVerdict.confidence] }}>
+                    {aiVerdict.confidence}
+                  </span>
+                </div>
+                {aiVerdict.fairValue && (
+                  <div style={styles.verdictItem}>
+                    <span style={styles.verdictLabel}>Fair Value</span>
+                    <span style={{ ...styles.verdictValue, color: '#e2e8f0' }}>{aiVerdict.fairValue}</span>
+                  </div>
+                )}
+                {signal && (
+                  <div style={styles.verdictItem}>
+                    <span style={styles.verdictLabel}>Our Signal</span>
+                    <span style={{ ...styles.verdictValue, color: SIGNAL_COLOR[signal.signal] }}>
+                      {signal.signal} · {signal.score.total}/100
+                    </span>
+                  </div>
+                )}
+              </div>
+              {aiVerdict.shortReason !== '—' && (
+                <div style={styles.verdictReason}>{aiVerdict.shortReason}</div>
+              )}
             </div>
           )}
 
@@ -269,15 +338,7 @@ export function StockDetail() {
   );
 }
 
-function InfoRow({
-  label,
-  value,
-  valueColor,
-}: {
-  label: string;
-  value: string;
-  valueColor?: string;
-}) {
+function InfoRow({ label, value, valueColor }: { label: string; value: string; valueColor?: string }) {
   return (
     <tr>
       <td style={{ padding: '5px 0', color: '#888', fontSize: 13, paddingRight: 16 }}>{label}</td>
@@ -339,6 +400,16 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: 0.5,
   },
   infoTable: { width: '100%', borderCollapse: 'collapse' },
+  copyBtn: {
+    background: 'transparent',
+    border: '1px solid #2d2d3d',
+    color: '#94a3b8',
+    padding: '6px 12px',
+    borderRadius: 5,
+    cursor: 'pointer',
+    fontSize: 12,
+    fontWeight: 600,
+  },
   aiBtn: {
     background: '#6366f1',
     border: 'none',
@@ -379,6 +450,43 @@ const styles: Record<string, React.CSSProperties> = {
     border: '2px solid #6366f1',
     borderTopColor: 'transparent',
     animation: 'spin 0.8s linear infinite',
+  },
+  verdictCard: {
+    background: '#13131f',
+    border: '1px solid #2d2d3d',
+    borderRadius: 6,
+    padding: '14px 16px',
+    marginBottom: 16,
+  },
+  verdictRow: {
+    display: 'flex',
+    gap: 32,
+    flexWrap: 'wrap' as const,
+  },
+  verdictItem: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: 4,
+  },
+  verdictLabel: {
+    fontSize: 11,
+    color: '#555',
+    textTransform: 'uppercase' as const,
+    letterSpacing: 0.5,
+    fontWeight: 600,
+  },
+  verdictValue: {
+    fontSize: 16,
+    fontWeight: 800,
+    letterSpacing: 0.5,
+  },
+  verdictReason: {
+    marginTop: 10,
+    fontSize: 13,
+    color: '#94a3b8',
+    lineHeight: 1.5,
+    borderTop: '1px solid #2d2d3d',
+    paddingTop: 10,
   },
   aiContent: {
     color: '#cbd5e1',

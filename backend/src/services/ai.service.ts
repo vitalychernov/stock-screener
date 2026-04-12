@@ -2,8 +2,18 @@ import axios from 'axios';
 import { config } from '../config';
 import { FundamentalData, MacroState, PriceData, Signal } from '../types';
 
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROK_URL  = 'https://api.x.ai/v1/chat/completions';
+const GROK_MODEL = 'grok-3-mini';
+
+const GROQ_URL  = 'https://api.groq.com/openai/v1/chat/completions';
 const GROQ_MODEL = 'llama-3.3-70b-versatile';
+
+export interface AiVerdict {
+  verdict: 'BUY' | 'WATCH' | 'AVOID';
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+  fairValue: string | null;
+  shortReason: string;
+}
 
 function fmtB(n: number): string {
   if (n >= 1e12) return `$${(n / 1e12).toFixed(1)}T`;
@@ -12,7 +22,7 @@ function fmtB(n: number): string {
   return `$${n}`;
 }
 
-function buildPrompt(
+export function buildPrompt(
   fund: FundamentalData,
   price: PriceData,
   signal: Signal,
@@ -23,9 +33,6 @@ function buildPrompt(
     : signal.signal;
 
   return `Ты — опытный фундаментальный аналитик акций с доступом к актуальным данным (финансовые отчеты, Yahoo Finance, Gurufocus, Seeking Alpha, Bloomberg, SEC filings, FINRA, Finbox и т.д.).
-
-С этого момента все вопросы в этой беседе касаются акции с тикером: ${fund.ticker}.
-Если я не укажу другой тикер явно, всегда анализируй именно эту компанию.
 
 Отвечай структурировано, используй последние доступные данные (по состоянию на 2026 год или самые свежие). Если нужны предположения — указывай их явно. Всегда старайся подкреплять цифры источниками или логикой.
 
@@ -72,7 +79,15 @@ function buildPrompt(
 
 ---
 
-Проанализируй акцию ${fund.ticker} по следующим пунктам:
+ВАЖНО: Начни ответ строго с блока вердикта в следующем формате (без отступов, без markdown):
+
+VERDICT: BUY|WATCH|AVOID
+CONFIDENCE: HIGH|MEDIUM|LOW
+FAIR_VALUE: $XXX или N/A
+SHORT_REASON: одно предложение на русском — ключевой аргумент за или против
+---
+
+После блока вердикта проанализируй акцию ${fund.ticker} по следующим пунктам:
 1. Справедливая стоимость (DCF / multiples — покажи ключевые шаги и предположения)
 2. Байбэки и их влияние на EPS и стоимость
 3. Крупные объёмы и необычная рыночная активность
@@ -84,59 +99,139 @@ function buildPrompt(
 9. Рекомендуемая доля в портфеле с учётом бета, волатильности и концентрации риска
 10. Итоговое заключение: покупать / держать / избегать и почему
 
-Отвечай максимально подробно, объективно и data-driven. Начинай прямо сейчас, отвечай на русском.`;
+Отвечай максимально подробно, объективно и data-driven. Отвечай на русском.`;
 }
 
-// Per-ticker cache — avoid re-querying on page refresh (TTL 30 min)
-const aiCache = new Map<string, { analysis: string; generatedAt: string; expiresAt: number }>();
+function parseVerdict(text: string): { verdict: AiVerdict; analysis: string } {
+  const lines = text.split('\n');
+  const get = (key: string) => {
+    const line = lines.find((l) => l.startsWith(`${key}:`));
+    return line ? line.slice(key.length + 1).trim() : '';
+  };
+
+  const rawVerdict  = get('VERDICT').toUpperCase();
+  const rawConf     = get('CONFIDENCE').toUpperCase();
+  const rawFv       = get('FAIR_VALUE');
+  const shortReason = get('SHORT_REASON');
+
+  const verdict: AiVerdict = {
+    verdict:     (['BUY', 'WATCH', 'AVOID'].includes(rawVerdict) ? rawVerdict : 'WATCH') as AiVerdict['verdict'],
+    confidence:  (['HIGH', 'MEDIUM', 'LOW'].includes(rawConf)    ? rawConf    : 'MEDIUM') as AiVerdict['confidence'],
+    fairValue:   rawFv && rawFv !== 'N/A' ? rawFv : null,
+    shortReason: shortReason || '—',
+  };
+
+  const sepIdx = text.indexOf('\n---');
+  let analysis = sepIdx !== -1 ? text.slice(sepIdx + 4).trimStart() : text;
+
+  // Remove repeated verdict block lines AI sometimes echoes
+  analysis = analysis
+    .replace(/^VERDICT:.*\n?/m, '')
+    .replace(/^CONFIDENCE:.*\n?/m, '')
+    .replace(/^FAIR_VALUE:.*\n?/m, '')
+    .replace(/^SHORT_REASON:.*\n?/m, '')
+    .replace(/^---\s*\n?/m, '')
+    .trimStart();
+
+  return { verdict, analysis };
+}
+
+async function callLlm(
+  url: string,
+  model: string,
+  apiKey: string,
+  prompt: string,
+): Promise<string> {
+  const res = await axios.post(
+    url,
+    {
+      model,
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.4,
+      max_tokens: 4096,
+    },
+    {
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      timeout: 60_000,
+    },
+  );
+  return res.data?.choices?.[0]?.message?.content ?? 'Нет ответа от AI';
+}
+
+// Per-ticker cache (TTL 30 min)
+const aiCache = new Map<string, {
+  verdict: AiVerdict;
+  analysis: string;
+  generatedAt: string;
+  provider: string;
+  expiresAt: number;
+}>();
 const AI_CACHE_TTL = 30 * 60 * 1000;
+
+// Whether Grok quota is known to be exhausted (reset on process restart)
+let grokQuotaExhausted = false;
 
 export async function getAiAnalysis(
   fund: FundamentalData,
   price: PriceData,
   signal: Signal,
   macro: MacroState,
-): Promise<{ analysis: string; generatedAt: string; cached: boolean }> {
+): Promise<{ verdict: AiVerdict; analysis: string; generatedAt: string; cached: boolean; provider: string }> {
   const cached = aiCache.get(fund.ticker);
   if (cached && Date.now() < cached.expiresAt) {
-    return { analysis: cached.analysis, generatedAt: cached.generatedAt, cached: true };
-  }
-
-  if (!config.groqApiKey) {
-    throw new Error('GROQ_API_KEY not configured — add it to .env');
+    return { verdict: cached.verdict, analysis: cached.analysis, generatedAt: cached.generatedAt, cached: true, provider: cached.provider };
   }
 
   const prompt = buildPrompt(fund, price, signal, macro);
+  let text: string;
+  let provider: string;
 
-  let res;
-  try {
-    res = await axios.post(
-      GROQ_URL,
-      {
-        model: GROQ_MODEL,
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.4,
-        max_tokens: 4096,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${config.groqApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        timeout: 60_000,
-      },
-    );
-  } catch (axiosErr: any) {
-    const errMsg = axiosErr.response?.data?.error?.message ?? axiosErr.message;
-    const status = axiosErr.response?.status ?? '?';
-    throw new Error(`Groq API error ${status}: ${errMsg}`);
+  // Try Grok first (unless quota already known exhausted)
+  if (config.grokApiKey && !grokQuotaExhausted) {
+    try {
+      text = await callLlm(GROK_URL, GROK_MODEL, config.grokApiKey, prompt);
+      provider = 'Grok 3 Mini';
+    } catch (err: any) {
+      const status = err.response?.status;
+      if (status === 429 || status === 402 || status === 403) {
+        console.warn(`[ai] Grok quota exhausted (${status}), falling back to Groq`);
+        grokQuotaExhausted = true;
+        text = await callGroqFallback(prompt);
+        provider = 'Groq Llama 3.3';
+      } else {
+        const msg = err.response?.data?.error?.message ?? err.message;
+        throw new Error(`Grok API error ${status ?? '?'}: ${msg}`);
+      }
+    }
+  } else {
+    text = await callGroqFallback(prompt);
+    provider = 'Groq Llama 3.3';
   }
 
-  const text: string =
-    res.data?.choices?.[0]?.message?.content ?? 'Нет ответа от AI';
-
+  const { verdict, analysis } = parseVerdict(text);
   const generatedAt = new Date().toISOString();
-  aiCache.set(fund.ticker, { analysis: text, generatedAt, expiresAt: Date.now() + AI_CACHE_TTL });
 
-  return { analysis: text, generatedAt, cached: false };
+  aiCache.set(fund.ticker, { verdict, analysis, generatedAt, provider, expiresAt: Date.now() + AI_CACHE_TTL });
+  return { verdict, analysis, generatedAt, cached: false, provider };
+}
+
+async function callGroqFallback(prompt: string): Promise<string> {
+  if (!config.groqApiKey) {
+    throw new Error('Both Grok and Groq API keys exhausted or not configured');
+  }
+  try {
+    return await callLlm(GROQ_URL, GROQ_MODEL, config.groqApiKey, prompt);
+  } catch (err: any) {
+    const msg = err.response?.data?.error?.message ?? err.message;
+    throw new Error(`Groq fallback error: ${msg}`);
+  }
+}
+
+export function getPromptForTicker(
+  fund: FundamentalData,
+  price: PriceData,
+  signal: Signal,
+  macro: MacroState,
+): string {
+  return buildPrompt(fund, price, signal, macro);
 }

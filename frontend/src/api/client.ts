@@ -1,4 +1,4 @@
-import { MacroState, SignalsResponse, StockDetail } from '../types';
+import { AiVerdict, MacroState, SignalsResponse, StockDetail } from '../types';
 
 const BASE = '';
 
@@ -31,7 +31,12 @@ export async function fetchStock(ticker: string): Promise<StockDetail> {
   return get<StockDetail>(`/stock/${ticker}`);
 }
 
-export async function fetchAiAnalysis(ticker: string): Promise<{ analysis: string; generatedAt: string; cached: boolean }> {
+export async function fetchAiPrompt(ticker: string): Promise<string> {
+  const data = await get<{ prompt: string }>(`/stock/${ticker}/ai-prompt`);
+  return data.prompt;
+}
+
+export async function fetchAiAnalysis(ticker: string): Promise<{ verdict: AiVerdict; analysis: string; generatedAt: string; cached: boolean; provider: string }> {
   const res = await fetch(`/stock/${ticker}/ai-analysis`, { method: 'POST' });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));

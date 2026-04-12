@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { cache } from '../cache/store';
-import { getAiAnalysis } from '../services/ai.service';
+import { getAiAnalysis, getPromptForTicker } from '../services/ai.service';
 
 export const stockRouter = Router();
 
@@ -9,7 +9,9 @@ stockRouter.get('/:ticker', (req: Request, res: Response) => {
 
   const fundamental = cache.fundamentals.get(ticker);
   const price = cache.prices.get(ticker);
-  const signal = cache.signals.find((s) => s.ticker === ticker);
+  const signal =
+    cache.signals.find((s) => s.ticker === ticker) ??
+    cache.screener.signals.find((s) => s.ticker === ticker);
 
   if (!fundamental && !price) {
     res.status(404).json({ error: `No data for ticker: ${ticker}` });
@@ -19,14 +21,39 @@ stockRouter.get('/:ticker', (req: Request, res: Response) => {
   res.json({ fundamental, price, signal });
 });
 
-// POST /stock/:ticker/ai-analysis — on-demand AI analysis (Gemini 1.5 Flash)
+// GET /stock/:ticker/ai-prompt — returns the raw prompt for manual use in any AI chat
+stockRouter.get('/:ticker/ai-prompt', (req: Request, res: Response) => {
+  const ticker = req.params.ticker.toUpperCase();
+
+  const fund   = cache.fundamentals.get(ticker);
+  const price  = cache.prices.get(ticker);
+  const signal =
+    cache.signals.find((s) => s.ticker === ticker) ??
+    cache.screener.signals.find((s) => s.ticker === ticker);
+
+  if (!fund || !price || !signal) {
+    res.status(404).json({ error: `No cached data for ${ticker}` });
+    return;
+  }
+
+  if (!cache.macro) {
+    res.status(503).json({ error: 'Macro data not loaded yet' });
+    return;
+  }
+
+  res.json({ prompt: getPromptForTicker(fund, price, signal, cache.macro) });
+});
+
+// POST /stock/:ticker/ai-analysis — on-demand AI analysis
 // Only runs when user explicitly requests it; result cached 30 min per ticker
 stockRouter.post('/:ticker/ai-analysis', async (req: Request, res: Response) => {
   const ticker = req.params.ticker.toUpperCase();
 
   const fund   = cache.fundamentals.get(ticker);
   const price  = cache.prices.get(ticker);
-  const signal = cache.signals.find((s) => s.ticker === ticker);
+  const signal =
+    cache.signals.find((s) => s.ticker === ticker) ??
+    cache.screener.signals.find((s) => s.ticker === ticker);
 
   if (!fund || !price || !signal) {
     res.status(404).json({ error: `No cached data for ${ticker} — run a refresh first` });

@@ -90,6 +90,13 @@ export interface StockDetail {
   signal?: Signal;
 }
 
+export interface AiVerdict {
+  verdict: 'BUY' | 'WATCH' | 'AVOID';
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+  fairValue: string | null;
+  shortReason: string;
+}
+
 export interface SignalsResponse {
   count: number;
   lastRefresh: string | null;
