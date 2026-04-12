@@ -68,8 +68,6 @@ export async function runScreenerPipeline(): Promise<void> {
 
       // Update screener signals in real time so UI can show progress
       cache.screener.signals = [...signals].sort((a, b) => b.score.total - a.score.total);
-
-      console.log(`[screener] ${ticker}: ${signal.signal} (score=${signal.score.total})`);
     } catch (err: any) {
       console.warn(`[screener] ${ticker} failed: ${err.message}`);
     }

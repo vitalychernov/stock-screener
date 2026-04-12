@@ -99,7 +99,6 @@ export async function runFinvizScreener(): Promise<FinvizScreenerResult> {
         if (!tickers.includes(t)) tickers.push(t);
       }
 
-      console.log(`[finviz] page ${page + 1}: found ${pageTickers.length} tickers (total so far: ${tickers.length})`);
 
       // Stop if this was the last page
       if (pageTickers.length < rowsPerPage) break;

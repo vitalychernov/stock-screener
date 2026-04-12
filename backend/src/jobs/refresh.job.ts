@@ -44,7 +44,6 @@ async function runMockRefresh(): Promise<void> {
     signals.push(signal);
     cache.refreshProcessed = i + 1;
     cache.signals = [...signals].sort((a, b) => b.score.total - a.score.total);
-    console.log(`[mock] ${fund.ticker}: ${signal.signal} (score=${signal.score.total})`);
   }
 
   cache.lastRefresh = new Date().toISOString();
@@ -97,8 +96,6 @@ async function runRealRefresh(): Promise<void> {
           cache.refreshProcessed += 1;
           // Update cache progressively so frontend can poll partial results
           cache.signals = [...signals].sort((a, b) => b.score.total - a.score.total);
-
-          console.log(`[refresh] ${ticker}: ${signal.signal} (score=${signal.score.total})`);
         } catch (err: any) {
           cache.refreshProcessed += 1;
           console.warn(`[refresh] ${ticker} failed: ${err.message}`);

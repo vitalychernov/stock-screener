@@ -408,7 +408,7 @@ export async function runBacktest(params: {
             && `RevGrowth=${fund.revenueGrowth}% < ${config.revenueGrowthMin}%`,
           (fund.marketCap ?? 0) < config.marketCapMin && `MarketCap too small`,
         ].filter(Boolean).join(', ');
-        console.log(`[backtest] ${ticker} skipped — ${reason}`);
+        // skipped — no log (too noisy)
         results.push({ ticker, trades: [], stats: computeStats([]), skipped: true, skipReason: reason });
         continue;
       }
@@ -418,11 +418,9 @@ export async function runBacktest(params: {
 
     // ── Price history + backtest ───────────────────────────────────────────
     try {
-      console.log(`[backtest] ${ticker} fetching ${period} history...`);
       const bars   = await fetchHistory(ticker, period);
       const trades = backtestTicker(ticker, bars, vixByDate, macroFilter);
       const stats  = computeStats(trades);
-      console.log(`[backtest] ${ticker}: ${trades.length} trades, winRate=${stats.winRate}%`);
       results.push({ ticker, trades, stats });
     } catch (err: any) {
       console.warn(`[backtest] ${ticker} failed: ${err.message}`);
