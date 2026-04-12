@@ -4,7 +4,6 @@ import ReactMarkdown from 'react-markdown';
 import { fetchStock, fetchAiAnalysis } from '../api/client';
 import { StockDetail as StockDetailType, SignalType } from '../types';
 import { ScoreBreakdown } from '../components/ScoreBreakdown';
-import { StockChart } from '../components/StockChart';
 
 const SIGNAL_COLOR: Record<SignalType, string> = {
   BUY: '#16a34a',
@@ -113,21 +112,6 @@ export function StockDetail() {
       </div>
 
       <div style={styles.grid}>
-        {/* Chart */}
-        {price && signal && (
-          <div style={{ ...styles.card, gridColumn: '1 / -1' }}>
-            <h3 style={styles.cardTitle}>Price Chart (60d)</h3>
-            <StockChart
-              data={price.priceHistory}
-              ma20={price.ma20}
-              ma50={price.ma50}
-              price={price.price}
-              stopLoss={signal.stopLoss}
-              takeProfit={signal.takeProfit}
-            />
-          </div>
-        )}
-
         {/* Score */}
         {signal && (
           <div style={styles.card}>

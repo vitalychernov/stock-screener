@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BacktestResult, BacktestStats, BacktestTrade, TickerBacktestResult } from '../types';
 import { runBacktest } from '../api/client';
 
-const DEFAULT_TICKERS = ['AAPL', 'MSFT', 'NVDA', 'JPM', 'GOOGL'];
+const DEFAULT_TICKERS = ['SMCI', 'TMC', 'NVTS', 'NRGV', 'IONQ'];
 
 const FULL_UNIVERSE = [
   'AAPL','MSFT','GOOGL','AMZN','NVDA','META','TSLA','AVGO',

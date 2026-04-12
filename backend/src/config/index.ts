@@ -44,23 +44,23 @@ export const config = {
 
   universe: ([
     // Mega cap tech
-    'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'AVGO',
+    // 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'AVGO',
     // Financials
-    'JPM', 'BAC', 'WFC', 'GS', 'MS', 'V', 'MA', 'AXP', 'C',
+    // 'JPM', 'BAC', 'WFC', 'GS', 'MS', 'V', 'MA', 'AXP', 'C',
     // Healthcare
-    'UNH', 'JNJ', 'LLY', 'ABBV', 'MRK', 'TMO', 'ABT', 'AMGN', 'GILD', 'BMY',
+    // 'UNH', 'JNJ', 'LLY', 'ABBV', 'MRK', 'TMO', 'ABT', 'AMGN', 'GILD', 'BMY',
     // Consumer
-    'WMT', 'HD', 'COST', 'PG', 'KO', 'PEP', 'MCD', 'NKE', 'SBUX',
+    // 'WMT', 'HD', 'COST', 'PG', 'KO', 'PEP', 'MCD', 'NKE', 'SBUX',
     // Energy
-    'XOM', 'CVX', 'COP',
+    // 'XOM', 'CVX', 'COP',
     // Industrials
-    'CAT', 'HON', 'UPS', 'BA', 'GE',
+    // 'CAT', 'HON', 'UPS', 'BA', 'GE',
     // Technology (non-mega)
-    'CSCO', 'INTC', 'AMD', 'QCOM', 'TXN', 'IBM', 'ADBE', 'CRM', 'NOW', 'INTU',
+    // 'CSCO', 'INTC', 'AMD', 'QCOM', 'TXN', 'IBM', 'ADBE', 'CRM', 'NOW', 'INTU',
     // Communication
-    'NFLX', 'DIS', 'T', 'VZ',
+    // 'NFLX', 'DIS', 'T', 'VZ',
     // Materials / Utilities
-    'LIN', 'NEE',
+    // 'LIN', 'NEE',
     // Custom watchlist
     'SMCI', 'TMC', 'NVTS', 'NRGV', 'IONQ',
   ] as string[]),
