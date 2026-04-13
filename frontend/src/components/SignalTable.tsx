@@ -47,7 +47,6 @@ export function SignalTable({ signals }: Props) {
               <th style={styles.th}>Price</th>
               <th style={styles.th}>Stop</th>
               <th style={styles.th}>Target</th>
-              <th style={styles.th}>R/R</th>
               <th style={styles.th}>Sector</th>
               <th style={styles.th}></th>
             </tr>
@@ -68,8 +67,13 @@ export function SignalTable({ signals }: Props) {
                     {s.signal}
                   </span>
                 </td>
-                <td style={{ ...styles.td, color: '#94a3b8', fontSize: 12 }}>
-                  {s.entryType ?? '—'}
+                <td style={{ ...styles.td, fontSize: 12, maxWidth: 220 }}>
+                  {s.entryType
+                    ? <span style={{ color: '#86efac', fontWeight: 600 }}>{s.entryType}</span>
+                    : s.waitFor
+                      ? <span style={{ color: '#f59e0b', fontSize: 11, lineHeight: 1.4, display: 'block' }}>⏳ {s.waitFor}</span>
+                      : <span style={{ color: '#555' }}>—</span>
+                  }
                 </td>
                 <td style={styles.td}>
                   <ScoreMini score={s.score.total} />
@@ -77,7 +81,6 @@ export function SignalTable({ signals }: Props) {
                 <td style={styles.td}>${fmt(s.price)}</td>
                 <td style={{ ...styles.td, color: '#f87171' }}>${fmt(s.stopLoss)}</td>
                 <td style={{ ...styles.td, color: '#86efac' }}>${fmt(s.takeProfit)}</td>
-                <td style={styles.td}>{fmt(s.riskRewardRatio, 1)}x</td>
                 <td style={{ ...styles.td, color: '#94a3b8', fontSize: 12 }}>{s.sector}</td>
                 <td style={styles.td} onClick={(e) => e.stopPropagation()}>
                   {added.has(s.ticker) ? (

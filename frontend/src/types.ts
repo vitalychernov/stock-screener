@@ -42,6 +42,7 @@ export interface Signal {
   atr: number;
   reasons: string[];
   earningsDate: string | null;
+  waitFor: string | null;
   updatedAt: string;
 }
 

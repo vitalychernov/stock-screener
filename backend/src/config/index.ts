@@ -41,8 +41,9 @@ export const config = {
   stopLossAtrMultiplier: 2.0,
   takeProfitAtrMultiplier: 4.0,
 
-  // Cron schedule (every day at 6:00 AM)
-  refreshCron: '0 6 * * *',
+  // Cron schedule: 5:30 PM EST = 22:30 UTC, weekdays only (Mon–Fri)
+  // Runs ~90 min after market close so Yahoo Finance has final EOD data
+  refreshCron: process.env.REFRESH_CRON || '30 22 * * 1-5',
 
   universe: ([
     // Mega cap tech

@@ -46,6 +46,68 @@ function detectPullback(price: PriceData): boolean {
   );
 }
 
+function buildWaitFor(price: PriceData, earningsDate: string | null): string | null {
+  if (earningsDate) return `Отчёт ${earningsDate} — смотрим реакцию рынка после публикации`;
+
+  const nearMa20    = Math.abs(price.price - price.ma20) / price.ma20 < 0.03;
+  const nearMa50    = Math.abs(price.price - price.ma50) / price.ma50 < 0.03;
+  const masAligned  = price.ma20 > price.ma50 && price.ma50 > price.ma200;
+  const trendRising = price.ma20Slope > 0;
+  const volumeDecay = price.volumeRatio < 0.9;
+  const rsOk        = price.rsVsSpx >= 0.97;
+
+  // — Что мешает входу по откату —
+  const pbMissing: string[] = [];
+  if (!masAligned) {
+    if (price.ma20 < price.ma50)
+      pbMissing.push(`МА20 < МА50 — тренд не выровнен`);
+    else
+      pbMissing.push(`МА50 < МА200 — долгосрочный тренд вниз`);
+  }
+  if (price.price <= price.ma200)
+    pbMissing.push(`Цена под МА200 ($${price.ma200.toFixed(2)})`);
+  if (!price.isUptrend)
+    pbMissing.push('Тренд не подтверждён (нет роста максимумов и минимумов)');
+  if (!nearMa20 && !nearMa50) {
+    const distMa20 = Math.abs((price.price - price.ma20) / price.price * 100).toFixed(1);
+    const distMa50 = Math.abs((price.price - price.ma50) / price.price * 100).toFixed(1);
+    if (price.price > price.ma20)
+      pbMissing.push(`Ждём отката к МА20 $${price.ma20.toFixed(2)} (−${distMa20}%) или МА50 $${price.ma50.toFixed(2)} (−${distMa50}%)`);
+    else
+      pbMissing.push(`Цена ниже МА20 — ждём восстановления к МА20 $${price.ma20.toFixed(2)}`);
+  }
+  if (!trendRising)
+    pbMissing.push('МА20 падает — тренд теряет силу');
+  if (!volumeDecay)
+    pbMissing.push(`Объём активный (${price.volumeRatio.toFixed(1)}x) — нужна тихая консолидация`);
+  if (!rsOk)
+    pbMissing.push(`Акция слабее рынка (RS ${price.rsVsSpx.toFixed(2)}x)`);
+  if (price.rsi > config.rsiPullbackMax)
+    pbMissing.push(`RSI ${price.rsi.toFixed(0)} — перегрет, ждём снижения до ${config.rsiPullbackMax}`);
+  if (price.rsi < config.rsiPullbackMin)
+    pbMissing.push(`RSI ${price.rsi.toFixed(0)} — слишком низкий, ждём отскока`);
+
+  // — Что мешает входу по пробою —
+  const bkMissing: string[] = [];
+  const breakoutLevel = Math.max(price.high20d, price.high50d);
+  if (!price.breakoutConfirmed)
+    bkMissing.push(`Нужен пробой $${breakoutLevel.toFixed(2)} и закрытие выше 2 дня`);
+  if (price.volumeRatio < config.volumeSpikeMultiplier)
+    bkMissing.push(`Объём слабый (${price.volumeRatio.toFixed(1)}x) — нужен всплеск до ${config.volumeSpikeMultiplier}x`);
+  if (price.rsi >= config.rsiOverbought)
+    bkMissing.push(`RSI ${price.rsi.toFixed(0)} — перекуплен`);
+  if (price.rsVsSpx < 1.0)
+    bkMissing.push(`Акция слабее рынка (RS ${price.rsVsSpx.toFixed(2)}x)`);
+
+  // Выбираем ближайший сетап (меньше условий не выполнено)
+  const usePullback = pbMissing.length <= bkMissing.length;
+  const chosen = usePullback ? pbMissing : bkMissing;
+  const label  = usePullback ? 'Откат' : 'Пробой';
+
+  if (chosen.length === 0) return null;
+  return `${label}: ${chosen.slice(0, 2).join(' · ')}`;
+}
+
 function buildReasons(
   fund: FundamentalData,
   price: PriceData,
@@ -136,6 +198,10 @@ export async function generateSignal(
     DEFAULT_PORTFOLIO,
   );
 
+  const waitFor = signal === 'HOLD' && entryType === null
+    ? buildWaitFor(price, earningsDate)
+    : null;
+
   return {
     ticker: fund.ticker,
     companyName: fund.companyName,
@@ -151,6 +217,7 @@ export async function generateSignal(
     atr: price.atr,
     reasons: buildReasons(fund, price, macro, entryType, signal, earningsDate),
     earningsDate,
+    waitFor,
     updatedAt: new Date().toISOString(),
   };
 }

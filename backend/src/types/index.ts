@@ -103,6 +103,7 @@ export interface Signal {
   atr: number;              // ATR at signal time — passed to position for trailing stop math
   reasons: string[];
   earningsDate: string | null;  // nearest upcoming earnings (null = none within 7 days)
+  waitFor: string | null;       // what to wait for before entering (HOLD signals)
   updatedAt: string;
 }
 

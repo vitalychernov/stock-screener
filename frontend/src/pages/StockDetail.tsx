@@ -152,6 +152,20 @@ export function StockDetail() {
           <div style={styles.card}>
             <h3 style={styles.cardTitle}>Score Breakdown</h3>
             <ScoreBreakdown score={signal.score} />
+            {signal.waitFor && (
+              <div style={{
+                margin: '12px 0 0',
+                padding: '8px 12px',
+                background: '#1a1500',
+                border: '1px solid #854d0e',
+                borderRadius: 5,
+                color: '#fbbf24',
+                fontSize: 12,
+                lineHeight: 1.5,
+              }}>
+                ⏳ <strong>Wait for:</strong> {signal.waitFor}
+              </div>
+            )}
             <div style={{ marginTop: 12 }}>
               <h4 style={{ ...styles.cardTitle, marginBottom: 6 }}>Signal Reasons</h4>
               <ul style={{ margin: 0, paddingLeft: 18, color: '#94a3b8', fontSize: 13 }}>
