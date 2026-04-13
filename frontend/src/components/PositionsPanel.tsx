@@ -349,7 +349,7 @@ const styles: Record<string, React.CSSProperties> = {
   headerRow:  { borderBottom: '1px solid #2d2d3d' },
   th:         { padding: '8px 12px', textAlign: 'left', color: '#888', fontSize: 11, textTransform: 'uppercase', fontWeight: 600, whiteSpace: 'nowrap' },
   row:        { borderBottom: '1px solid #1e1e2e' },
-  td:         { padding: '10px 12px', color: '#cbd5e1', verticalAlign: 'middle', whiteSpace: 'nowrap' },
+  td:         { padding: '10px 12px', color: '#cbd5e1', verticalAlign: 'top', whiteSpace: 'nowrap' },
   summaryRow: { borderTop: '2px solid #2d2d3d', background: '#161626' },
   summaryLabel: { padding: '10px 12px', color: '#888', fontSize: 12, fontWeight: 600 },
   summaryCell:  { padding: '10px 12px', color: '#cbd5e1', fontSize: 13 },
