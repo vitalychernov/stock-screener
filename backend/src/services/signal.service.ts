@@ -47,7 +47,7 @@ function detectPullback(price: PriceData): boolean {
 }
 
 function buildWaitFor(price: PriceData, earningsDate: string | null): string | null {
-  if (earningsDate) return `Отчёт ${earningsDate} — смотрим реакцию рынка после публикации`;
+  if (earningsDate) return `Ждём отчёт ${earningsDate}`;
 
   const nearMa20    = Math.abs(price.price - price.ma20) / price.ma20 < 0.03;
   const nearMa50    = Math.abs(price.price - price.ma50) / price.ma50 < 0.03;
@@ -93,7 +93,7 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
   if (!price.breakoutConfirmed)
     bkMissing.push(`Нужен пробой $${breakoutLevel.toFixed(2)} и закрытие выше 2 дня`);
   if (price.volumeRatio < config.volumeSpikeMultiplier)
-    bkMissing.push(`Объём слабый (${price.volumeRatio.toFixed(1)}x) — нужен всплеск до ${config.volumeSpikeMultiplier}x`);
+    bkMissing.push('Низкие объёмы — нужен всплеск на пробое');
   if (price.rsi >= config.rsiOverbought)
     bkMissing.push(`RSI ${price.rsi.toFixed(0)} — перекуплен`);
   if (price.rsVsSpx < 1.0)

@@ -117,7 +117,7 @@ export function StockDetail() {
   return (
     <div style={styles.page}>
       <div style={styles.topBar}>
-        <button onClick={() => navigate('/')} style={styles.back}>
+        <button onClick={() => navigate(-1)} style={styles.back}>
           ← Back
         </button>
         <div>

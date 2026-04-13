@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import { MacroBar } from '../components/MacroBar';
 import { FilterBar } from '../components/FilterBar';
@@ -8,10 +9,17 @@ import { PositionsPanel } from '../components/PositionsPanel';
 import { BacktestPanel } from '../components/BacktestPanel';
 
 type Tab = 'watchlist' | 'screener' | 'positions' | 'backtest';
+const VALID_TABS: Tab[] = ['watchlist', 'screener', 'positions', 'backtest'];
 
 export function Dashboard() {
   const { macro, signals, lastRefresh, loading, refreshing, refreshTotal, error, loadDashboard, refresh } = useStore();
-  const [tab, setTab] = useState<Tab>('watchlist');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab') ?? 'watchlist';
+  const tab: Tab = VALID_TABS.includes(rawTab as Tab) ? (rawTab as Tab) : 'watchlist';
+
+  function setTab(t: Tab) {
+    setSearchParams(t === 'watchlist' ? {} : { tab: t }, { replace: true });
+  }
 
   useEffect(() => {
     loadDashboard();
