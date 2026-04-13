@@ -89,9 +89,9 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
 
   // — Что мешает входу по пробою —
   const bkMissing: string[] = [];
-  const breakoutLevel = Math.max(price.high20d, price.high50d);
+  const breakoutLevel = price.high63d;
   if (!price.breakoutConfirmed)
-    bkMissing.push(`Нужен пробой $${breakoutLevel.toFixed(2)} и закрытие выше 2 дня`);
+    bkMissing.push(`Нужен пробой 3М хая $${price.high63d.toFixed(2)} и закрытие выше 2 дня`);
   if (price.volumeRatio < config.volumeSpikeMultiplier)
     bkMissing.push('Низкие объёмы — нужен всплеск на пробое');
   if (price.rsi >= config.rsiOverbought)
@@ -157,7 +157,7 @@ export async function generateSignal(
   // Both structural stops floored at 2.0×ATR so stop is never wider than allowed
   const atrStop = price.price - config.stopLossAtrMultiplier * price.atr;
   const structuralStop = Math.max(price.recentSwingLow - 0.5 * price.atr, atrStop);
-  const breakoutLevel  = Math.min(price.high20d, price.high50d) - 0.25 * price.atr;
+  const breakoutLevel  = price.high63d - 0.25 * price.atr;
   const breakoutStop   = breakoutLevel < price.price
     ? Math.max(breakoutLevel, atrStop) // price above breakout level — stop under it
     : atrStop;                          // price below breakout level — use ATR stop

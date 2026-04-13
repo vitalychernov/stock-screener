@@ -91,6 +91,7 @@ export interface PriceData {
   price: number;
   high20d: number;
   high50d: number;
+  high63d: number;
   ma20: number;
   ma50: number;
   ma200: number;
@@ -103,6 +104,7 @@ export interface PriceData {
   ma20Slope: number;
   recentSwingLow: number;
   rsVsSpx: number;
+  rsVsSpxSlope: number;
   rsVsSector: number;
   breakoutConfirmed: boolean;
   priceHistory: { date: string; close: number; volume: number }[];

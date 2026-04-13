@@ -198,9 +198,10 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   const price = closes[closes.length - 1];
   const currentVolume = volumes[volumes.length - 1];
 
-  // Exclude today's candle so breakout = close > previous 20/50 session highs
+  // Exclude today's candle so breakout = close > previous session highs
   const high20d = Math.max(...highs.slice(-21, -1));
   const high50d = Math.max(...highs.slice(-51, -1));
+  const high63d = Math.max(...highs.slice(-64, -1)); // 3-month high for breakout detection
   const ma20 = sma(closes, 20);
   const ma50 = sma(closes, 50);
   const ma200 = sma(closes, 200);
@@ -214,18 +215,23 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   const ma20_5ago = sma(closes.slice(0, -5), 20);
   const ma20Slope = ma20_5ago > 0 ? ((ma20 - ma20_5ago) / ma20_5ago) * 100 : 0;
 
-  // Breakout confirmation: last 2 closes both above 20d or 50d high (avoids 1-day false breakouts)
+  // Breakout confirmation: last 2 closes both above 3-month high (avoids 1-day false breakouts)
   const last2closes = closes.slice(-2);
-  const breakoutConfirmed = last2closes.every((c) => c > high20d || c > high50d);
+  const breakoutConfirmed = last2closes.every((c) => c > high63d);
 
   // Relative strength vs SPX and sector ETF over last 20 days
   const stockReturn20d = closes.length >= 21
     ? closes[closes.length - 1] / closes[closes.length - 21]
     : 1;
+  // RS slope: compare current RS vs RS 10 days ago (positive = RS line is rising)
+  const stockReturn20d_10ago = closes.length >= 31
+    ? closes[closes.length - 11] / closes[closes.length - 31]
+    : stockReturn20d;
   const [spxReturn20d, sectorReturn20d] = fetchSpx
     ? await Promise.all([getSpxReturn20d(), getSectorReturn20d(sector)])
     : [1, 1];
   const rsVsSpx    = spxReturn20d    > 0 ? stockReturn20d / spxReturn20d    : 1;
+  const rsVsSpxSlope = spxReturn20d  > 0 ? rsVsSpx - stockReturn20d_10ago / spxReturn20d : 0;
   const rsVsSector = sectorReturn20d > 0 ? stockReturn20d / sectorReturn20d : 1;
 
   // Recent swing low (wing=3) for structural stop placement
@@ -250,6 +256,7 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
     price,
     high20d,
     high50d,
+    high63d,
     ma20,
     ma50,
     ma200,
@@ -262,6 +269,7 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
     ma20Slope,
     recentSwingLow,
     rsVsSpx,
+    rsVsSpxSlope,
     rsVsSector,
     breakoutConfirmed,
     priceHistory,

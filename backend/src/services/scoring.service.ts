@@ -130,6 +130,10 @@ function scoreMomentum(price: PriceData): number {
   if (price.rsVsSector >= 1.05) score += 2;   // clearly beating sector
   else if (price.rsVsSector >= 1.0) score += 1; // beating sector
 
+  // RS slope bonus: RS line rising = stock strengthening vs market during pullback (max 2 pts)
+  if (price.rsVsSpxSlope > 0.02) score += 2;  // RS line clearly rising
+  else if (price.rsVsSpxSlope > 0) score += 1; // RS line slightly rising
+
   return clamp(score, 0, 20);
 }
 

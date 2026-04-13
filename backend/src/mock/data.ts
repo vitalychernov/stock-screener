@@ -215,9 +215,10 @@ export function buildMockPrices(): PriceData[] {
     const ma20 = sma(closes, 20);
     const ma50 = sma(closes, Math.min(50, closes.length));
     const ma200 = sma(closes, Math.min(200, closes.length));
-    // Exclude today so breakout = close > previous 20/50 session highs
+    // Exclude today so breakout = close > previous session highs
     const high20d = Math.max(...highs.slice(-21, -1));
     const high50d = Math.max(...highs.slice(-51, -1));
+    const high63d = Math.max(...highs.slice(-64, -1));
     const avgVolume20d = sma(volumes, 20);
     const currentVolume = volumes[volumes.length - 1];
 
@@ -270,13 +271,14 @@ export function buildMockPrices(): PriceData[] {
     }
 
     const last2closes = closes.slice(-2);
-    const breakoutConfirmed = last2closes.every((c) => c > high20d || c > high50d);
+    const breakoutConfirmed = last2closes.every((c) => c > high63d);
 
     return {
       ticker: s.ticker,
       price: parseFloat(price.toFixed(2)),
       high20d: parseFloat(high20d.toFixed(2)),
       high50d: parseFloat(high50d.toFixed(2)),
+      high63d: parseFloat(high63d.toFixed(2)),
       ma20: parseFloat(ma20.toFixed(2)),
       ma50: parseFloat(ma50.toFixed(2)),
       ma200: parseFloat(ma200.toFixed(2)),
@@ -289,6 +291,7 @@ export function buildMockPrices(): PriceData[] {
       ma20Slope: parseFloat(ma20Slope.toFixed(4)),
       recentSwingLow: parseFloat(recentSwingLow.toFixed(2)),
       rsVsSpx: 1.0,
+      rsVsSpxSlope: 0.01,
       rsVsSector: 1.0,
       breakoutConfirmed,
       priceHistory: history.map((h) => ({ date: h.date, close: h.close, volume: h.volume })),

@@ -8,6 +8,7 @@ import { fetchPriceData } from '../services/price.service';
 import { generateSignal } from '../services/signal.service';
 import { mockMacro, buildMockFundamentals, buildMockPrices } from '../mock/data';
 import { runScreenerPipeline } from './screener.job';
+import { notifyBuySignals } from '../services/telegram.service';
 
 const MOCK = process.env.MOCK_DATA === 'true';
 
@@ -66,6 +67,9 @@ async function runRealRefresh(): Promise<void> {
         treasury10y: 4.5,
         treasury10yChange: 0,
         cpi: 310,
+        spxPrice: 0,
+        spxMa200: 0,
+        spxAboveMa200: true,
         riskOn: false,
         updatedAt: new Date().toISOString(),
       };
@@ -110,6 +114,9 @@ async function runRealRefresh(): Promise<void> {
 
   cache.lastRefresh = new Date().toISOString();
   console.log(`[refresh] Done. ${signals.length} signals generated.`);
+
+  // Notify BUY signals via Telegram (no-op if not configured)
+  notifyBuySignals(signals).catch((err) => console.warn('[telegram] Notify error:', err.message));
 }
 
 export async function runRefresh(): Promise<void> {

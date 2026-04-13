@@ -66,8 +66,10 @@ export interface PriceData {
   ma20Slope: number;        // % change of MA20 over last 5 bars (positive = rising trend)
   recentSwingLow: number;   // most recent swing low for structural stop placement
   rsVsSpx: number;          // stock return / SPX return over last 20 days (>1 = outperforming)
+  rsVsSpxSlope: number;     // RS vs SPX now minus RS vs SPX 10 days ago (positive = RS line rising)
   rsVsSector: number;       // stock return / sector ETF return over last 20 days (>1 = sector leader)
-  breakoutConfirmed: boolean; // last 2 closes above 20d/50d high (no false breakout)
+  high63d: number;          // 3-month high (63 trading days) for breakout detection
+  breakoutConfirmed: boolean; // last 2 closes above 3-month high (no false breakout)
   priceHistory: { date: string; close: number; volume: number }[];
   updatedAt: string;
 }

@@ -260,14 +260,15 @@ function backtestTicker(
     const volRatio = avgVol20 > 0 ? vols[vols.length - 1] / avgVol20 : 1;
     const high20 = Math.max(...highs.slice(-21, -1));
     const high50 = Math.max(...highs.slice(-51, -1));
+    const high63 = Math.max(...highs.slice(-64, -1)); // 3-month high for breakout
 
     // MA20 slope: % change over last 5 bars (positive = trend still rising)
     const ma20_5ago = closes.length > 25 ? sma(closes.slice(0, -5), 20) : ma20;
     const ma20Slope = ma20_5ago > 0 ? ((ma20 - ma20_5ago) / ma20_5ago) * 100 : 0;
 
-    // Breakout confirmation: last 2 closes above 20d/50d high
+    // Breakout confirmation: last 2 closes above 3-month high
     const last2closes = closes.slice(-2);
-    const breakoutConfirmed = last2closes.every((c) => c > high20 || c > high50);
+    const breakoutConfirmed = last2closes.every((c) => c > high63);
 
     // Relative strength vs SPX: use vix map as proxy — when VIX is available we
     // skip the SPX fetch; instead we accept any stock that has closed at a new high
@@ -329,7 +330,7 @@ function backtestTicker(
       if (isLow) { recentSwingLow = lows[k]; break; }
     }
     const structuralStop = Math.max(recentSwingLow - 0.5 * atr, atrStop);
-    const breakoutStop   = Math.max(Math.min(high20, high50) - 0.25 * atr, atrStop);
+    const breakoutStop   = Math.max(high63 - 0.25 * atr, atrStop);
     const stopLoss   = parseFloat((entryType === 'PULLBACK' ? structuralStop : breakoutStop).toFixed(2));
     const takeProfit = parseFloat((entryPrice + config.takeProfitAtrMultiplier  * atr).toFixed(2));
 
