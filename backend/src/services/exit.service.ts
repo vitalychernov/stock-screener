@@ -78,10 +78,11 @@ export function computeAdvisory(
     // +2R reached: lock in at least +1R
     trailing = Math.max(trailing, position.entryPrice + oneR);
     stopReason = `+2R reached — lock in +1R profit`;
-  } else if (gain >= oneR) {
-    // +1R reached: raise to breakeven minimum
+  } else if (gain >= 1.5 * oneR) {
+    // +1.5R reached: raise to breakeven minimum
+    // (not +1R — gives price room to retest entry before continuation)
     trailing = Math.max(trailing, position.entryPrice);
-    stopReason = `+1R reached — raise to breakeven`;
+    stopReason = `+1.5R reached — raise to breakeven`;
   }
 
   // Must be above current stop by at least 0.5% of entry price to be worth showing
@@ -92,8 +93,8 @@ export function computeAdvisory(
 
   if (!recommendedStop) stopReason = null;
 
-  // Partial exit available when price ≥ entry + 1R and there are still shares to split
-  const partialAvailable = gain >= oneR && position.sharesRemaining > 1;
+  // Partial exit available when price ≥ entry + 1.5R and there are still shares to split
+  const partialAvailable = gain >= 1.5 * oneR && position.sharesRemaining > 1;
 
   return { recommendedStop, stopReason, partialAvailable };
 }

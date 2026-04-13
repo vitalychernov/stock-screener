@@ -23,6 +23,17 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading }: Props) {
                 {macro.vix.toFixed(1)}
               </span>
             </span>
+            {macro.spxPrice > 0 && (
+              <span style={styles.metric}>
+                <span style={styles.label}>SPX / MA200</span>
+                <span style={{ color: macro.spxAboveMa200 ? '#86efac' : '#f87171' }}>
+                  {macro.spxPrice.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                  <span style={{ color: '#555', fontSize: 11, marginLeft: 3 }}>
+                    / {macro.spxMa200.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                  </span>
+                </span>
+              </span>
+            )}
             <span style={styles.metric}>
               <span style={styles.label}>Fed Rate</span>
               <span style={styles.value}>

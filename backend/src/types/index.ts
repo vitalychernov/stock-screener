@@ -5,6 +5,9 @@ export interface MacroState {
   treasury10y: number;
   treasury10yChange: number;  // change vs 3 months ago
   cpi: number;
+  spxPrice: number;
+  spxMa200: number;
+  spxAboveMa200: boolean;
   riskOn: boolean;
   updatedAt: string;
 }

@@ -8,6 +8,9 @@ export const mockMacro: MacroState = {
   treasury10y: 4.28,
   treasury10yChange: 0.12,
   cpi: 312.1,
+  spxPrice: 5200,
+  spxMa200: 4850,
+  spxAboveMa200: true,
   riskOn: true,
   updatedAt: new Date().toISOString(),
 };
