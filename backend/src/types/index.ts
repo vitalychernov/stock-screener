@@ -76,7 +76,7 @@ export interface PriceData {
   rsVsSector: number;       // stock return / sector ETF return over last 20 days (>1 = sector leader)
   high63d: number;          // 3-month high (63 trading days) for breakout detection
   breakoutConfirmed: boolean; // last 2 closes above 3-month high (no false breakout)
-  priceHistory: { date: string; close: number; volume: number }[];
+  priceHistory: { date: string; open: number; high: number; low: number; close: number; volume: number }[];
   updatedAt: string;
 }
 

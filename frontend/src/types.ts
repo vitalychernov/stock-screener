@@ -113,7 +113,7 @@ export interface PriceData {
   rsVsSpxSlope: number;
   rsVsSector: number;
   breakoutConfirmed: boolean;
-  priceHistory: { date: string; close: number; volume: number }[];
+  priceHistory: { date: string; open: number; high: number; low: number; close: number; volume: number }[];
   updatedAt: string;
 }
 
@@ -139,7 +139,7 @@ export interface SignalsResponse {
   signals: Signal[];
 }
 
-export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'MACRO_RISK_OFF' | 'STRUCTURAL_BREAKDOWN';
+export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'MACRO_RISK_OFF' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT' | 'RS_DECAY';
 
 export interface PartialExit {
   shares: number;

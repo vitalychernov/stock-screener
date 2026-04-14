@@ -35,7 +35,52 @@ function detectRecovery(price: PriceData): boolean {
   // 8. Акция восстанавливается не хуже рынка
   if (price.rsVsSpx < config.recoveryRsMin) return false;
 
+  // 9. Базовая структура тренда: МА50 > МА200 уже проверена (п.1),
+  //    но дополнительно требуем что долгосрочный тренд не в боковике (ADX > 20).
+  //    isUptrend требует MA20>MA50>MA200 — для Recovery это слишком строго (MA20 может быть ниже MA50).
+  //    Используем только ADX-часть через ma20Slope > 0 как прокси направленного движения.
+  if (price.ma20Slope <= 0) return false;
+
   return true;
+}
+
+/**
+ * Подтверждение свечой для Отката.
+ * Проверяем последний бар: бычье закрытие в верхней части диапазона.
+ *
+ * Hammer: нижний хвост ≥ 2× тело, закрытие в верхней трети диапазона.
+ * Bullish engulfing: тело текущего бара полностью перекрывает тело предыдущего (медвежьего).
+ * Close strength: закрытие в верхних 55% диапазона high-low (менее строго, но достаточно).
+ *
+ * Достаточно одного из трёх условий.
+ */
+function hasBullishCandle(price: PriceData): boolean {
+  const bars = price.priceHistory;
+  if (bars.length < 2) return true; // нет данных — не блокируем
+
+  const cur  = bars[bars.length - 1];
+  const prev = bars[bars.length - 2];
+
+  const range     = cur.high - cur.low;
+  if (range <= 0) return true; // нулевой диапазон — игнорируем
+
+  const body       = Math.abs(cur.close - cur.open);
+  const lowerWick  = Math.min(cur.open, cur.close) - cur.low;
+  const closePos   = (cur.close - cur.low) / range; // 0=закрылся на минимуме, 1=на максимуме
+
+  // Hammer: нижний хвост ≥ 2× тело И закрытие в верхней трети
+  const isHammer = body > 0 && lowerWick >= 2 * body && closePos > 0.6;
+
+  // Bullish engulfing: предыдущая свеча медвежья, текущая перекрывает её тело снизу вверх
+  const prevBearish  = prev.close < prev.open;
+  const isEngulfing  = prevBearish
+    && cur.close > prev.open
+    && cur.open  < prev.close;
+
+  // Close strength: закрытие в верхних 55% дневного диапазона (слабее, но фильтрует явно медвежьи бары)
+  const isStrongClose = closePos > 0.55;
+
+  return isHammer || isEngulfing || isStrongClose;
 }
 
 function detectBreakout(price: PriceData): boolean {
@@ -63,6 +108,10 @@ function detectPullback(price: PriceData): boolean {
   // Акция не хуже рынка — слабость не секторная
   const relativeStrength = price.rsVsSpx >= 0.97;
 
+  // Подтверждение свечой: последний бар должен быть бычьим (hammer / engulfing / strong close)
+  // Защита от входа в продолжающееся снижение к MA20
+  const bullishCandle = hasBullishCandle(price);
+
   return (
     masAligned &&
     inUptrend &&
@@ -73,7 +122,8 @@ function detectPullback(price: PriceData): boolean {
     volumeDecay &&
     relativeStrength &&
     price.rsi >= config.rsiPullbackMin &&
-    price.rsi <= config.rsiPullbackMax
+    price.rsi <= config.rsiPullbackMax &&
+    bullishCandle
   );
 }
 

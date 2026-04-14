@@ -33,6 +33,26 @@ export function checkExitSignal(
     exitReason = 'STRUCTURAL_BREAKDOWN';
     recommendation = `Price broke below MA200 with ${pnlPct.toFixed(1)}% loss. Structural breakdown.`;
   }
+  // 5. Time-based exit: позиция не даёт +1R за 6 недель (42 дня) — капитал работает впустую
+  else if (position.entryDate) {
+    const daysHeld = Math.floor(
+      (Date.now() - new Date(position.entryDate).getTime()) / (1000 * 60 * 60 * 24),
+    );
+    const oneR = position.entryAtr > 0
+      ? position.entryAtr * config.stopLossAtrMultiplier
+      : (position.entryPrice - position.originalStop);
+    const gain = currentPrice - position.entryPrice;
+    if (daysHeld >= 42 && gain < oneR) {
+      exitReason = 'TIME_EXIT';
+      recommendation = `Position held ${daysHeld} days without reaching +1R. Consider closing to free capital.`;
+    }
+  }
+
+  // 6. RS decay: акция начала отставать от рынка после входа — ранний сигнал слабости
+  if (!exitReason && price.rsVsSpx < 0.93 && pnlPct < 0) {
+    exitReason = 'RS_DECAY';
+    recommendation = `RS vs SPX dropped to ${price.rsVsSpx.toFixed(2)}x — stock losing relative strength. Consider exiting.`;
+  }
 
   if (!exitReason) return null;
 

@@ -62,13 +62,17 @@ export function buildDataBlock(
     ? `${signal.signal} (${signal.entryType})`
     : signal.signal;
 
+  const fcfYield = fund.fcf != null && fund.marketCap > 0
+    ? ((fund.fcf / fund.marketCap) * 100).toFixed(1) + '%'
+    : '—';
+
   return `--- ДАННЫЕ НАШЕЙ СИСТЕМЫ ПО ${fund.ticker} ---
 
 Компания: ${fund.companyName} (${fund.sector})
 Сигнал: ${entryDesc} | Скоринг: ${signal.score.total}/100
-  · Fundamentals: ${signal.score.fundamentals}/40
+  · Fundamentals: ${signal.score.fundamentals}/32
   · Valuation:    ${signal.score.valuation}/30
-  · Momentum:     ${signal.score.momentum}/20
+  · Momentum:     ${signal.score.momentum}/28
   · Macro:        ${signal.score.macro}/10
 
 ФУНДАМЕНТАЛ (Finnhub):
@@ -81,7 +85,8 @@ export function buildDataBlock(
   EPS Growth:      3Y CAGR: ${fund.epsGrowth3Y != null ? fund.epsGrowth3Y.toFixed(1) + '%' : '—'} | 5Y CAGR: ${fund.epsGrowth5Y != null ? fund.epsGrowth5Y.toFixed(1) + '%' : '—'}
   Net Margin:      ${fund.netMargin != null ? fund.netMargin.toFixed(1) + '%' : '—'} | Operating Margin: ${fund.operatingMargin != null ? fund.operatingMargin.toFixed(1) + '%' : '—'} | Gross Margin: ${fund.grossMargin != null ? fund.grossMargin.toFixed(1) + '%' : '—'}
   Debt/Equity:     ${fund.debtToEquity != null ? fund.debtToEquity.toFixed(2) : '—'}
-  Free Cash Flow:  ${fund.fcf != null ? fmtB(fund.fcf) : '—'}
+  FCF:             ${fund.fcf != null ? fmtB(fund.fcf) : '—'} | FCF Yield: ${fcfYield}
+  EPS Surprise:    ${fund.earningsSurprise != null ? (fund.earningsSurprise > 0 ? '+' : '') + fund.earningsSurprise.toFixed(1) + '%' + (fund.earningsSurpriseQuarter ? ' (' + fund.earningsSurpriseQuarter + ')' : '') : '—'}
 
 АНАЛИТИКИ (консенсус):
   Price Target:    Mean ${fund.analystTargetMean != null ? '$' + fund.analystTargetMean.toFixed(1) : '—'} | High ${fund.analystTargetHigh != null ? '$' + fund.analystTargetHigh.toFixed(1) : '—'} | Low ${fund.analystTargetLow != null ? '$' + fund.analystTargetLow.toFixed(1) : '—'}
@@ -95,6 +100,7 @@ export function buildDataBlock(
   Volume ratio:    ${price.volumeRatio.toFixed(2)}x (vs 20d avg)
   RS vs SPX:       ${price.rsVsSpx.toFixed(2)}x (20d) ${price.rsVsSpx >= 1 ? '↑ обгоняет рынок' : '↓ отстаёт от рынка'}
   RS vs Sector:    ${price.rsVsSector.toFixed(2)}x ${price.rsVsSector >= 1 ? '↑ лидер сектора' : '↓ отстаёт от сектора'}
+  RS Slope:        ${price.rsVsSpxSlope > 0 ? '+' : ''}${price.rsVsSpxSlope.toFixed(3)} (RS-линия ${price.rsVsSpxSlope > 0 ? 'растёт' : 'падает'})
   MA20 Slope:      ${price.ma20Slope.toFixed(2)}% (5d) ${price.ma20Slope > 0 ? '↑' : '↓'}
   Uptrend (ADX):   ${price.isUptrend ? 'Да' : 'Нет'}
   Breakout conf.:  ${price.breakoutConfirmed ? 'Да (2 close выше уровня)' : 'Нет'}
@@ -106,10 +112,12 @@ export function buildDataBlock(
   ${signal.earningsDate ? `⚠ Ближайший отчёт: ${signal.earningsDate}` : 'Отчёт: нет в ближайшие 7 дней'}
 
 МАКРО (рыночный режим):
-  VIX:             ${macro.vix.toFixed(1)} | Режим: ${macro.riskOn ? 'RISK ON ✓' : 'RISK OFF ✗'}
+  Режим:           ${macro.riskOn ? 'RISK ON ✓' : 'RISK OFF ✗'}
+  VIX:             ${macro.vix.toFixed(1)}
+  SPX vs MA200:    ${macro.spxAboveMa200 ? 'выше ✓' : 'ниже ✗'} (SPX ${macro.spxPrice > 0 ? macro.spxPrice.toFixed(0) : '—'} / MA200 ${macro.spxMa200 > 0 ? macro.spxMa200.toFixed(0) : '—'})
+  HYG vs MA50:     ${macro.hygAboveMa50 ? 'выше ✓ (кредитный рынок спокоен)' : 'ниже ✗ (кредитный стресс)'}
   Fed Rate:        ${macro.fedRate.toFixed(2)}% (изм. за 3м: ${macro.fedRateChange >= 0 ? '+' : ''}${macro.fedRateChange.toFixed(2)}%)
   10Y Treasury:    ${macro.treasury10y.toFixed(2)}% (изм. за 3м: ${macro.treasury10yChange >= 0 ? '+' : ''}${macro.treasury10yChange.toFixed(2)}%)
-  CPI:             ${macro.cpi.toFixed(1)}
 
 ---`;
 }

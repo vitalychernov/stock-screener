@@ -209,23 +209,25 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
 
   const timestamps: number[] = result.timestamp ?? [];
   const quote = result.indicators.quote[0];
+  const rawOpens:  (number | null)[] = quote.open  ?? [];
   const rawCloses: (number | null)[] = quote.close ?? [];
-  const rawHighs: (number | null)[] = quote.high ?? [];
-  const rawLows: (number | null)[] = quote.low ?? [];
+  const rawHighs:  (number | null)[] = quote.high  ?? [];
+  const rawLows:   (number | null)[] = quote.low   ?? [];
   const rawVolumes: (number | null)[] = quote.volume ?? [];
 
   // Filter nulls
   const valid = timestamps
     .map((t, i) => ({
-      date: new Date(t * 1000).toISOString().split('T')[0],
-      close: rawCloses[i],
-      high: rawHighs[i],
-      low: rawLows[i],
+      date:   new Date(t * 1000).toISOString().split('T')[0],
+      open:   rawOpens[i],
+      close:  rawCloses[i],
+      high:   rawHighs[i],
+      low:    rawLows[i],
       volume: rawVolumes[i],
     }))
     .filter(
-      (d): d is { date: string; close: number; high: number; low: number; volume: number } =>
-        d.close != null && d.high != null && d.low != null && d.volume != null,
+      (d): d is { date: string; open: number; close: number; high: number; low: number; volume: number } =>
+        d.open != null && d.close != null && d.high != null && d.low != null && d.volume != null,
     );
 
   if (valid.length === 0) throw new Error(`Empty price data for ${ticker}`);
@@ -288,8 +290,11 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   }
 
   const priceHistory = valid.slice(-60).map((d) => ({
-    date: d.date,
-    close: d.close,
+    date:   d.date,
+    open:   d.open,
+    high:   d.high,
+    low:    d.low,
+    close:  d.close,
     volume: d.volume,
   }));
 
