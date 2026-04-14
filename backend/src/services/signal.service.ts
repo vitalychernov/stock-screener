@@ -59,7 +59,7 @@ function detectPullback(price: PriceData): boolean {
   // MA20 slope positive — trend still rising, not flattening out
   const trendRising = price.ma20Slope > 0;
   // Volume declining during pullback — sellers exhausting (healthy consolidation)
-  const volumeDecay = price.volumeRatio < 0.9;
+  const volumeDecay = price.volumeRatio < 1.2;
   // Stock outperforming or in-line with SPX — not a sector-wide weakness
   const relativeStrength = price.rsVsSpx >= 0.97;
 
@@ -84,7 +84,7 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
   const nearMa50    = Math.abs(price.price - price.ma50) / price.ma50 < 0.03;
   const masAligned  = price.ma20 > price.ma50 && price.ma50 > price.ma200;
   const trendRising = price.ma20Slope > 0;
-  const volumeDecay = price.volumeRatio < 0.9;
+  const volumeDecay = price.volumeRatio < 1.2;
   const rsOk        = price.rsVsSpx >= 0.97;
 
   // — Что мешает входу по откату —
@@ -110,7 +110,7 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
   if (!trendRising)
     pbMissing.push('МА20 падает — тренд теряет силу');
   if (!volumeDecay)
-    pbMissing.push(`Объём активный (${price.volumeRatio.toFixed(1)}x) — нужна тихая консолидация`);
+    pbMissing.push(`Объём высокий (${price.volumeRatio.toFixed(1)}x) — нужна консолидация ниже 1.2x`);
   if (!rsOk)
     pbMissing.push(`Акция слабее рынка (RS ${price.rsVsSpx.toFixed(2)}x)`);
   if (price.rsi > config.rsiPullbackMax)

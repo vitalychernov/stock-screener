@@ -30,8 +30,8 @@ export const config = {
 
   // Technical thresholds
   rsiOverbought: 70,
-  rsiPullbackMin: 45,  // tightened per backtest: 40-55 → 45-58
-  rsiPullbackMax: 58,
+  rsiPullbackMin: 40,  // widened per Grok review: 45-58 → 40-65 (was blocking CTRA at 44.9)
+  rsiPullbackMax: 65,
   volumeSpikeMultiplier: 2.0,  // raised per backtest: 1.5× gave too many false breakouts
 
   // Signal score thresholds

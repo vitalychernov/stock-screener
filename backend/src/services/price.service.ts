@@ -91,53 +91,93 @@ function rsi(closes: number[], period = 14): number {
 }
 
 /**
- * Detect uptrend using Higher Highs / Higher Lows structure.
- * A swing high is a bar whose high is greater than `wing` bars on each side.
- * A swing low is a bar whose low is less than `wing` bars on each side.
- * Returns true if last 2+ swing highs are ascending AND last 2+ swing lows are ascending.
- * Falls back to MA20 > MA50 if insufficient swing points found.
+ * Compute ADX(14), +DI(14), -DI(14) using Wilder's smoothing.
+ * Returns { adx, plusDI, minusDI } — all in 0–100 range.
+ *
+ * isUptrend = MA20 > MA50 > MA200  AND  MA20slope > 0  AND  ADX > 20  AND  +DI > -DI
+ * This replaces HH/HL swing detection which gave false negatives on CTRA, CF, NEM.
  */
+function computeADX(
+  highs: number[],
+  lows: number[],
+  closes: number[],
+  period = 14,
+): { adx: number; plusDI: number; minusDI: number } {
+  const n = highs.length;
+  if (n < period * 2 + 1) return { adx: 0, plusDI: 0, minusDI: 0 };
+
+  // Step 1: raw TR, +DM, -DM for each bar
+  const trs: number[] = [];
+  const plusDMs: number[] = [];
+  const minusDMs: number[] = [];
+
+  for (let i = 1; i < n; i++) {
+    const tr = Math.max(
+      highs[i] - lows[i],
+      Math.abs(highs[i] - closes[i - 1]),
+      Math.abs(lows[i] - closes[i - 1]),
+    );
+    const upMove   = highs[i]  - highs[i - 1];
+    const downMove = lows[i - 1] - lows[i];
+    const plusDM  = upMove > downMove && upMove > 0 ? upMove  : 0;
+    const minusDM = downMove > upMove && downMove > 0 ? downMove : 0;
+
+    trs.push(tr);
+    plusDMs.push(plusDM);
+    minusDMs.push(minusDM);
+  }
+
+  // Step 2: Wilder's initial smoothing (sum of first `period` values)
+  let smoothTR    = trs.slice(0, period).reduce((a, b) => a + b, 0);
+  let smoothPlus  = plusDMs.slice(0, period).reduce((a, b) => a + b, 0);
+  let smoothMinus = minusDMs.slice(0, period).reduce((a, b) => a + b, 0);
+
+  const dxValues: number[] = [];
+
+  for (let i = period; i < trs.length; i++) {
+    // Wilder's smoothing: prev * (n-1)/n + current
+    smoothTR    = smoothTR    - smoothTR / period    + trs[i];
+    smoothPlus  = smoothPlus  - smoothPlus / period  + plusDMs[i];
+    smoothMinus = smoothMinus - smoothMinus / period + minusDMs[i];
+
+    const plusDI  = smoothTR > 0 ? 100 * smoothPlus  / smoothTR : 0;
+    const minusDI = smoothTR > 0 ? 100 * smoothMinus / smoothTR : 0;
+    const diSum   = plusDI + minusDI;
+    const dx      = diSum > 0 ? 100 * Math.abs(plusDI - minusDI) / diSum : 0;
+    dxValues.push(dx);
+  }
+
+  if (dxValues.length < period) return { adx: 0, plusDI: 0, minusDI: 0 };
+
+  // Step 3: ADX = Wilder's smoothed DX
+  let adxVal = dxValues.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  for (let i = period; i < dxValues.length; i++) {
+    adxVal = (adxVal * (period - 1) + dxValues[i]) / period;
+  }
+
+  // Final +DI / -DI from last smoothed values
+  const finalPlusDI  = smoothTR > 0 ? 100 * smoothPlus  / smoothTR : 0;
+  const finalMinusDI = smoothTR > 0 ? 100 * smoothMinus / smoothTR : 0;
+
+  return { adx: adxVal, plusDI: finalPlusDI, minusDI: finalMinusDI };
+}
+
 function detectUptrend(
   highs: number[],
   lows: number[],
+  closes: number[],
   ma20: number,
   ma50: number,
-  wing = 3,
-  lookback = 90,
+  ma200: number,
+  ma20Slope: number,
 ): boolean {
-  const slice = Math.min(lookback, highs.length);
-  const h = highs.slice(-slice);
-  const l = lows.slice(-slice);
-  const n = h.length;
-
-  const swingHighs: number[] = [];
-  const swingLows: number[] = [];
-
-  // Only check bars that have `wing` bars after them (exclude last `wing` bars)
-  for (let i = wing; i < n - wing; i++) {
-    let isHigh = true;
-    let isLow = true;
-    for (let j = 1; j <= wing; j++) {
-      if (h[i] <= h[i - j] || h[i] <= h[i + j]) isHigh = false;
-      if (l[i] >= l[i - j] || l[i] >= l[i + j]) isLow = false;
-    }
-    if (isHigh) swingHighs.push(h[i]);
-    if (isLow) swingLows.push(l[i]);
-  }
-
-  // Need at least 2 of each to determine trend
-  if (swingHighs.length < 2 || swingLows.length < 2) {
-    return ma20 > ma50; // fallback
-  }
-
-  // Check last 2 swing highs and lows
-  const lastTwoHighs = swingHighs.slice(-2);
-  const lastTwoLows = swingLows.slice(-2);
-
-  const higherHighs = lastTwoHighs[1] > lastTwoHighs[0];
-  const higherLows = lastTwoLows[1] > lastTwoLows[0];
-
-  return higherHighs && higherLows;
+  // Require MA stack: all three MAs aligned upward
+  if (!(ma20 > ma50 && ma50 > ma200)) return false;
+  // MA20 must still be rising (not flattening)
+  if (ma20Slope <= 0) return false;
+  // ADX confirms trending (not ranging) + buyers in control
+  const { adx, plusDI, minusDI } = computeADX(highs, lows, closes);
+  return adx > 20 && plusDI > minusDI;
 }
 
 function atr(highs: number[], lows: number[], closes: number[], period = 14): number {
@@ -209,11 +249,13 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   const atrValue = atr(highs, lows, closes);
   const avgVolume20d = sma(volumes, 20);
   const volumeRatio = avgVolume20d > 0 ? currentVolume / avgVolume20d : 1;
-  const isUptrend = detectUptrend(highs, lows, ma20, ma50);
 
   // MA20 slope: % change over last 5 bars (positive = rising, confirms uptrend momentum)
   const ma20_5ago = sma(closes.slice(0, -5), 20);
   const ma20Slope = ma20_5ago > 0 ? ((ma20 - ma20_5ago) / ma20_5ago) * 100 : 0;
+
+  // isUptrend: MA stack + ADX(14) > 20 + +DI > -DI (replaces HH/HL swing detection)
+  const isUptrend = detectUptrend(highs, lows, closes, ma20, ma50, ma200, ma20Slope);
 
   // Breakout confirmation: last 2 closes both above 3-month high (avoids 1-day false breakouts)
   const last2closes = closes.slice(-2);
