@@ -29,7 +29,7 @@ export const config = {
   avgVolumeMin: 500_000,
 
   // Technical thresholds
-  rsiOverbought: 70,
+  rsiOverbought: 75,        // raised from 70 per Grok: сильный momentum часто идёт с RSI 70–80
   rsiPullbackMin: 40,  // widened per Grok review: 45-58 → 40-65 (was blocking CTRA at 44.9)
   rsiPullbackMax: 65,
   volumeSpikeMultiplier: 2.0,  // raised per backtest: 1.5× gave too many false breakouts

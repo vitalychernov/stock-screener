@@ -8,6 +8,9 @@ export interface MacroState {
   spxPrice: number;
   spxMa200: number;
   spxAboveMa200: boolean;
+  hygPrice: number;
+  hygMa50: number;
+  hygAboveMa50: boolean;
   riskOn: boolean;
   updatedAt: string;
 }

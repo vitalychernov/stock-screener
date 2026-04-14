@@ -73,10 +73,28 @@ async function fetchSpx(): Promise<{ price: number; ma200: number }> {
   }
 }
 
+// HYG (iShares iBoxx High Yield Corporate Bond ETF) — прокси кредитного рынка.
+// HYG > MA50 = кредитный рынок спокоен, спреды не расширяются.
+// HYG < MA50 = кредитный стресс, часто опережает VIX-сигнал на 1–2 недели.
+async function fetchHyg(): Promise<{ price: number; ma50: number }> {
+  try {
+    const closes = await fetchYahooClose('HYG', '3mo');
+    if (closes.length < 10) throw new Error('HYG data insufficient');
+    const price = closes[closes.length - 1];
+    const slice = closes.slice(-50);
+    const ma50 = slice.reduce((a, b) => a + b, 0) / slice.length;
+    return { price: parseFloat(price.toFixed(2)), ma50: parseFloat(ma50.toFixed(2)) };
+  } catch {
+    console.warn('[macro] HYG fetch failed, assuming credit OK');
+    return { price: 0, ma50: 0 };
+  }
+}
+
 export async function fetchMacroState(): Promise<MacroState> {
-  const [vix, spx, fedHistory, t10yHistory, cpiHistory] = await Promise.all([
+  const [vix, spx, hyg, fedHistory, t10yHistory, cpiHistory] = await Promise.all([
     fetchVix(),
     fetchSpx(),
+    fetchHyg(),
     fetchFredHistory('FEDFUNDS', 6).catch(() => [] as FredObs[]),
     fetchFredHistory('GS10', 6).catch(() => [] as FredObs[]),
     fetchFredHistory('CPIAUCSL', 6).catch(() => [] as FredObs[]),
@@ -96,16 +114,21 @@ export async function fetchMacroState(): Promise<MacroState> {
   // SPX vs MA200: fail-open (true) if data unavailable
   const spxAboveMa200 = spx.ma200 === 0 ? true : spx.price >= spx.ma200;
 
+  // HYG vs MA50: fail-open (true) if data unavailable — не блокируем из-за сбоя данных
+  const hygAboveMa50 = hyg.ma50 === 0 ? true : hyg.price >= hyg.ma50;
+
   // Risk ON conditions:
   // 1. VIX < 20
   // 2. Fed rate not sharply rising (< +0.5% over 3 months)
   // 3. 10Y yield not sharply rising (< +0.5% over 3 months)
   // 4. SPX above 200-day MA (not in bear market)
+  // 5. HYG above MA50 (credit markets not in stress — leads VIX by 1–2 weeks)
   const riskOn =
     vix < config.vixThreshold &&
     fedRateChange <= config.fedRateMaxChange &&
     treasury10yChange <= config.treasury10yMaxChange &&
-    spxAboveMa200;
+    spxAboveMa200 &&
+    hygAboveMa50;
 
   return {
     vix,
@@ -117,6 +140,9 @@ export async function fetchMacroState(): Promise<MacroState> {
     spxPrice:      parseFloat(spx.price.toFixed(2)),
     spxMa200:      spx.ma200,
     spxAboveMa200,
+    hygPrice:      hyg.price,
+    hygMa50:       hyg.ma50,
+    hygAboveMa50,
     riskOn,
     updatedAt: new Date().toISOString(),
   };

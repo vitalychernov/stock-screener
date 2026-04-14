@@ -22,11 +22,13 @@ function scoreFundamentals(fund: FundamentalData): number {
     else if (fund.revenueGrowth > config.revenueGrowthMin) score += 5;
   }
 
-  // Free cash flow (max 10 pts) — original weight preserved
-  if (fund.fcf != null) {
-    if (fund.fcf > 5_000_000_000) score += 10;
-    else if (fund.fcf > 1_000_000_000) score += 7;
-    else if (fund.fcf > 0) score += 4;
+  // FCF Yield (FCF / MarketCap) — нормализован, справедлив для любого размера компании
+  // >8% = высокое качество денежного потока, >4% = солидно, >0% = положительно
+  if (fund.fcf != null && fund.marketCap > 0) {
+    const fcfYield = (fund.fcf / fund.marketCap) * 100;
+    if (fcfYield > 8) score += 10;
+    else if (fcfYield > 4) score += 7;
+    else if (fcfYield > 0) score += 4;
   }
 
   // ── Bonus fields (null-safe — no penalty when data unavailable) ───────────
@@ -59,7 +61,7 @@ function scoreFundamentals(fund: FundamentalData): number {
     else if (fund.debtToEquity < 2.0) score += 1;
   }
 
-  return clamp(score, 0, 40);
+  return clamp(score, 0, 32);
 }
 
 function scoreValuation(fund: FundamentalData, price?: number): number {
@@ -112,8 +114,8 @@ function scoreMomentum(price: PriceData): number {
   if (price.price > price.ma50) score += 5;
   if (price.price > price.ma200) score += 5;
 
-  // RSI zone (max 5 pts)
-  if (price.rsi >= 50 && price.rsi < 70) score += 5;
+  // RSI zone (max 6 pts) — вес увеличен: momentum-акции часто в зоне 50–70
+  if (price.rsi >= 50 && price.rsi < 70) score += 6;
   else if (price.rsi >= 40 && price.rsi < 50) score += 3;
 
   // Volume (max 5 pts)
@@ -121,20 +123,20 @@ function scoreMomentum(price: PriceData): number {
   else if (price.volumeRatio > 1.5) score += 3;
   else if (price.volumeRatio > 1) score += 1;
 
-  // Relative strength vs SPX over 20 days (max 3 pts — pool > cap for extra discrimination)
-  if (price.rsVsSpx >= 1.1) score += 3;       // strongly outperforming market
-  else if (price.rsVsSpx >= 1.0) score += 2;  // outperforming market
-  else if (price.rsVsSpx >= 0.97) score += 1; // in-line with market
+  // Relative strength vs SPX over 20 days (max 5 pts) — вес повышен: RS = главный фильтр
+  if (price.rsVsSpx >= 1.1) score += 5;        // явный лидер рынка
+  else if (price.rsVsSpx >= 1.0) score += 3;   // опережает рынок
+  else if (price.rsVsSpx >= 0.97) score += 1;  // в рамках рынка
 
-  // Relative strength vs sector ETF (max 2 pts — sector leader bonus)
-  if (price.rsVsSector >= 1.05) score += 2;   // clearly beating sector
-  else if (price.rsVsSector >= 1.0) score += 1; // beating sector
+  // Relative strength vs sector ETF (max 3 pts — лидер сектора)
+  if (price.rsVsSector >= 1.05) score += 3;    // явно лучше сектора
+  else if (price.rsVsSector >= 1.0) score += 1; // лучше сектора
 
   // RS slope bonus: RS line rising = stock strengthening vs market during pullback (max 2 pts)
   if (price.rsVsSpxSlope > 0.02) score += 2;  // RS line clearly rising
   else if (price.rsVsSpxSlope > 0) score += 1; // RS line slightly rising
 
-  return clamp(score, 0, 20);
+  return clamp(score, 0, 28);
 }
 
 function scoreMacro(macro: MacroState): number {

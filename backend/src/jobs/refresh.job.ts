@@ -38,6 +38,9 @@ async function runRealRefresh(): Promise<void> {
         spxPrice: 0,
         spxMa200: 0,
         spxAboveMa200: true,
+        hygPrice: 0,
+        hygMa50: 0,
+        hygAboveMa50: true,
         riskOn: false,
         updatedAt: new Date().toISOString(),
       };

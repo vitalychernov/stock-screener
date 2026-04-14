@@ -8,6 +8,9 @@ export interface MacroState {
   spxPrice: number;
   spxMa200: number;
   spxAboveMa200: boolean;
+  hygPrice: number;           // HYG (High Yield ETF) last close
+  hygMa50: number;            // HYG 50-day MA
+  hygAboveMa50: boolean;      // credit markets OK (no credit stress)
   riskOn: boolean;
   updatedAt: string;
 }
@@ -75,9 +78,9 @@ export interface PriceData {
 }
 
 export interface ScoreBreakdown {
-  fundamentals: number;   // 0–40
+  fundamentals: number;   // 0–32
   valuation: number;      // 0–30
-  momentum: number;       // 0–20
+  momentum: number;       // 0–28
   macro: number;          // 0–10
   total: number;          // 0–100
 }

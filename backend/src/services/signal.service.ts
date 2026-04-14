@@ -281,6 +281,8 @@ export async function generateSignal(
   const positionSize = calcPositionSize(
     { price: price.price, stopLoss } as Signal,
     DEFAULT_PORTFOLIO,
+    0.01,
+    macro.vix,
   );
 
   const waitFor = (signal === 'HOLD' || signal === 'SKIP') && entryType === null

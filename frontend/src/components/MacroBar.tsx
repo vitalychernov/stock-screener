@@ -13,8 +13,8 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading }: Props) {
     <div style={styles.bar}>
       <div style={styles.left}>
         <Hint text={macro?.riskOn
-          ? 'Risk ON: VIX < 20, SPX выше MA200, ставки не растут. Стратегия активна — сигналы BUY возможны.'
-          : 'Risk OFF: один из фильтров не пройден (VIX ≥ 20, SPX ниже MA200 или ставки растут). Новые позиции не открываются.'
+          ? 'Risk ON: VIX < 20, SPX выше MA200, ставки не растут, HYG выше MA50. Стратегия активна — сигналы BUY возможны.'
+          : 'Risk OFF: один из фильтров не пройден (VIX ≥ 20, SPX ниже MA200, ставки растут или HYG < MA50). Новые позиции не открываются.'
         }>
           <span style={{ ...styles.badge, background: macro?.riskOn ? '#16a34a' : '#dc2626' }}>
             {macro?.riskOn ? 'RISK ON' : 'RISK OFF'}
@@ -65,6 +65,20 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading }: Props) {
                 </span>
               </span>
             </Hint>
+
+            {macro.hygPrice > 0 && (
+              <Hint text="HYG — ETF высокодоходных облигаций, прокси кредитного рынка. HYG выше MA50 = кредитный рынок спокоен, спреды не расширяются. HYG ниже MA50 = кредитный стресс — часто опережает VIX-сигнал на 1–2 недели. Risk OFF если HYG < MA50.">
+                <span style={styles.metric}>
+                  <span style={styles.label}>HYG / MA50</span>
+                  <span style={{ color: macro.hygAboveMa50 ? '#86efac' : '#f87171', fontWeight: 600, fontSize: 14 }}>
+                    {macro.hygPrice.toFixed(2)}
+                    <span style={{ color: '#555', fontSize: 11, marginLeft: 3 }}>
+                      / {macro.hygMa50.toFixed(2)}
+                    </span>
+                  </span>
+                </span>
+              </Hint>
+            )}
           </>
         )}
       </div>
