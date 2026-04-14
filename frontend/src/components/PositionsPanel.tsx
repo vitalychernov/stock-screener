@@ -7,6 +7,8 @@ const EXIT_COLOR: Record<ExitReason, string> = {
   STOP_LOSS:            '#ef4444',
   MACRO_RISK_OFF:       '#f59e0b',
   STRUCTURAL_BREAKDOWN: '#f87171',
+  TIME_EXIT:            '#a78bfa',
+  RS_DECAY:             '#fb923c',
 };
 
 const EXIT_LABEL: Record<ExitReason, string> = {
@@ -14,6 +16,8 @@ const EXIT_LABEL: Record<ExitReason, string> = {
   STOP_LOSS:            'Stop Loss',
   MACRO_RISK_OFF:       'Risk OFF',
   STRUCTURAL_BREAKDOWN: 'Breakdown',
+  TIME_EXIT:            'Time Exit',
+  RS_DECAY:             'RS Decay',
 };
 
 function fmt(n: number, d = 2) { return n.toFixed(d); }
