@@ -96,40 +96,37 @@ export async function runRefresh(): Promise<void> {
   }
 }
 
-function runRefreshThenScreener(): void {
-  runRefresh()
-    .then(async () => {
-      console.log('[refresh] Watchlist done — starting market screener automatically');
-      try {
-        await runScreenerPipeline();
-      } catch (err: any) {
-        console.error('[screener] Auto-run error:', err);
-      }
+async function runRefreshThenScreener(notify: boolean): Promise<void> {
+  await runRefresh();
+  console.log('[refresh] Watchlist done — starting market screener automatically');
+  try {
+    await runScreenerPipeline();
+  } catch (err: any) {
+    console.error('[screener] Auto-run error:', err);
+  }
 
-      // All data ready — send Telegram notifications
-      const watchlistSignals = cache.signals;
-      const screenerSignals  = cache.screener.signals;
-      const macro            = cache.macro!;
+  if (notify) {
+    const watchlistSignals = cache.signals;
+    const screenerSignals  = cache.screener.signals;
+    const macro            = cache.macro!;
 
-      // Build positions with status for exit alerts
-      const positionsWithStatus = cache.positions.map((pos) => {
-        const price = cache.prices.get(pos.ticker);
-        if (!price) return { ...pos, currentPrice: null, pnlPct: null, exitSignal: null, advisory: null };
-        const exitSignal = checkExitSignal(pos, price, macro);
-        const advisory   = computeAdvisory(pos, price.price);
-        const pnlPct     = parseFloat((((price.price - pos.entryPrice) / pos.entryPrice) * 100).toFixed(2));
-        return { ...pos, currentPrice: price.price, pnlPct, exitSignal, advisory };
-      });
+    const positionsWithStatus = cache.positions.map((pos) => {
+      const price = cache.prices.get(pos.ticker);
+      if (!price) return { ...pos, currentPrice: null, pnlPct: null, exitSignal: null, advisory: null };
+      const exitSignal = checkExitSignal(pos, price, macro);
+      const advisory   = computeAdvisory(pos, price.price);
+      const pnlPct     = parseFloat((((price.price - pos.entryPrice) / pos.entryPrice) * 100).toFixed(2));
+      return { ...pos, currentPrice: price.price, pnlPct, exitSignal, advisory };
+    });
 
-      // Single combined message: summary + BUY signals + exit alerts
-      notifyDailySummary(watchlistSignals, screenerSignals, positionsWithStatus, macro.riskOn, macro.vix)
-        .catch((err) => console.warn('[telegram] Summary error:', err.message));
-    })
-    .catch((err) => console.error('[refresh] Run error:', err));
+    notifyDailySummary(watchlistSignals, screenerSignals, positionsWithStatus, macro.riskOn, macro.vix)
+      .catch((err) => console.warn('[telegram] Summary error:', err.message));
+  }
 }
 
 export function startRefreshJob(): void {
   console.log(`[refresh] Cron scheduled: ${config.refreshCron}`);
-  cron.schedule(config.refreshCron, runRefreshThenScreener);
-  runRefreshThenScreener();
+  cron.schedule(config.refreshCron, () => runRefreshThenScreener(true).catch((err) => console.error('[refresh] Run error:', err)));
+  // Start immediately on boot without Telegram notification
+  runRefreshThenScreener(false).catch((err) => console.error('[refresh] Run error:', err));
 }
