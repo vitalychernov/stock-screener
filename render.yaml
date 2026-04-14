@@ -9,7 +9,7 @@ services:
       - key: PORT
         value: 3001
       - key: MOCK_DATA
-        value: false
+        value: "false"
       - key: FRED_API_KEY
         sync: false
       - key: FINNHUB_API_KEY

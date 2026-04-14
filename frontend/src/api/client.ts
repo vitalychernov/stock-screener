@@ -42,7 +42,7 @@ export async function fetchAiSystemPrompt(): Promise<string> {
 }
 
 export async function fetchAiAnalysis(ticker: string): Promise<{ verdict: AiVerdict; analysis: string; generatedAt: string; cached: boolean; provider: string }> {
-  const res = await fetch(`/stock/${ticker}/ai-analysis`, { method: 'POST' });
+  const res = await fetch(`${BASE}/stock/${ticker}/ai-analysis`, { method: 'POST' });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error((body as any).error ?? `AI analysis failed for ${ticker}`);
@@ -51,12 +51,12 @@ export async function fetchAiAnalysis(ticker: string): Promise<{ verdict: AiVerd
 }
 
 export async function triggerRefresh(): Promise<void> {
-  const res = await fetch('/refresh-data', { method: 'POST' });
+  const res = await fetch(`${BASE}/refresh-data`, { method: 'POST' });
   if (!res.ok) throw new Error('Refresh failed');
 }
 
 export async function runScreener(): Promise<void> {
-  const res = await fetch('/screener/run', { method: 'POST' });
+  const res = await fetch(`${BASE}/screener/run`, { method: 'POST' });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error((body as any).error ?? 'Screener failed');
@@ -74,7 +74,7 @@ export async function fetchPositions(): Promise<{ count: number; positions: Posi
 }
 
 export async function addPosition(pos: Omit<OpenPosition, 'entryDate' | 'originalStop' | 'sharesRemaining' | 'partialExits'> & { entryAtr?: number }): Promise<void> {
-  const res = await fetch('/positions', {
+  const res = await fetch(`${BASE}/positions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(pos),
@@ -83,12 +83,12 @@ export async function addPosition(pos: Omit<OpenPosition, 'entryDate' | 'origina
 }
 
 export async function deletePosition(ticker: string): Promise<void> {
-  const res = await fetch(`/positions/${ticker}`, { method: 'DELETE' });
+  const res = await fetch(`${BASE}/positions/${ticker}`, { method: 'DELETE' });
   if (!res.ok) throw new Error('Failed to delete position');
 }
 
 export async function updatePositionStop(ticker: string, stopLoss: number): Promise<void> {
-  const res = await fetch(`/positions/${ticker}/stop`, {
+  const res = await fetch(`${BASE}/positions/${ticker}/stop`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ stopLoss }),
@@ -97,7 +97,7 @@ export async function updatePositionStop(ticker: string, stopLoss: number): Prom
 }
 
 export async function takePartialExit(ticker: string, price: number): Promise<void> {
-  const res = await fetch(`/positions/${ticker}/partial-exit`, {
+  const res = await fetch(`${BASE}/positions/${ticker}/partial-exit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ price }),
