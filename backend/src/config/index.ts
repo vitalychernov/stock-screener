@@ -34,12 +34,22 @@ export const config = {
   rsiPullbackMax: 58,
   volumeSpikeMultiplier: 2.0,  // raised per backtest: 1.5× gave too many false breakouts
 
-  // Signal score threshold
+  // Signal score thresholds
   buyScoreMin: 70,
+  recoveryScoreMin: 65,          // lower bar — trend still recovering
+
+  // Recovery entry thresholds (MA50 reclaim after 15–30% correction)
+  recoveryRsiMin: 40,
+  recoveryRsiMax: 65,
+  recoveryVolumeMin: 1.2,        // demand returning (vs <0.9 for pullback)
+  recoveryRsMin: 0.95,           // recovering at least as fast as market
+  recoveryBarsBelow: 5,          // min bars below MA50 in last 20 (confirms correction)
+  recoveryCrossoverWindow: 3,    // crossover must have happened in last N bars
 
   // Risk/reward (2:1 R:R — 2.0×ATR stop gives room beyond normal noise)
   stopLossAtrMultiplier: 2.0,
   takeProfitAtrMultiplier: 4.0,
+  recoveryTakeProfitMultiplier: 3.0,  // more conservative — trend not yet confirmed
 
   // Cron schedule: 5:30 PM EST = 22:30 UTC, weekdays only (Mon–Fri)
   // Runs ~90 min after market close so Yahoo Finance has final EOD data

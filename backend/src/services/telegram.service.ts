@@ -28,7 +28,9 @@ export async function notifyBuySignals(signals: Signal[]): Promise<void> {
   if (buys.length === 0) return;
 
   const lines = buys.map((s) => {
-    const entry = s.entryType === 'BREAKOUT' ? '🔼 Breakout' : '🔁 Pullback';
+    const entry = s.entryType === 'BREAKOUT'  ? '🔼 Пробой'
+                : s.entryType === 'RECOVERY'  ? '🔄 Отскок'
+                : '🔁 Откат';
     const stop  = `$${s.stopLoss.toFixed(2)}`;
     const tp    = `$${s.takeProfit.toFixed(2)}`;
     return `<b>${s.ticker}</b> ${entry} · Score ${s.score.total} · $${s.price.toFixed(2)} · Stop ${stop} · TP ${tp}`;

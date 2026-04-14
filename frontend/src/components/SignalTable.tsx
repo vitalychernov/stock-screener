@@ -1,8 +1,14 @@
 import { useState, useEffect } from 'react';
-import { Signal, SignalType } from '../types';
+import { Signal, SignalType, EntryType } from '../types';
 import { useNavigate } from 'react-router-dom';
 import { AddPositionModal } from './AddPositionModal';
 import { fetchPositions } from '../api/client';
+
+const ENTRY_LABEL: Record<NonNullable<EntryType>, string> = {
+  PULLBACK:  'Откат',
+  BREAKOUT:  'Пробой',
+  RECOVERY:  'Отскок',
+};
 
 interface Props {
   signals: Signal[];
@@ -69,7 +75,12 @@ export function SignalTable({ signals }: Props) {
                 </td>
                 <td style={{ ...styles.td, fontSize: 12, maxWidth: 220 }}>
                   {s.entryType
-                    ? <span style={{ color: '#86efac', fontWeight: 600 }}>{s.entryType}</span>
+                    ? <span style={{
+                        color: s.entryType === 'RECOVERY' ? '#fb923c'
+                             : s.entryType === 'BREAKOUT' ? '#a78bfa'
+                             : '#86efac',
+                        fontWeight: 600
+                      }}>{ENTRY_LABEL[s.entryType]}</span>
                     : s.waitFor
                       ? <span style={{ color: '#f59e0b', fontSize: 11, lineHeight: 1.4, display: 'block' }}>⏳ {s.waitFor}</span>
                       : <span style={{ color: '#555' }}>—</span>

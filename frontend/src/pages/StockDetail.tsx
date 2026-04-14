@@ -132,7 +132,7 @@ export function StockDetail() {
           {signal && (
             <span style={{ ...styles.badge, background: SIGNAL_COLOR[signal.signal] }}>
               {signal.signal}
-              {signal.entryType ? ` · ${signal.entryType}` : ''}
+              {signal.entryType ? ` · ${{ PULLBACK: 'Откат', BREAKOUT: 'Пробой', RECOVERY: 'Отскок' }[signal.entryType]}` : ''}
             </span>
           )}
           {aiVerdict && (

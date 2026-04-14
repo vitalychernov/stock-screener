@@ -7,6 +7,37 @@ import { isNearEarnings } from './earnings.service';
 // Default portfolio for position sizing display ($10k — user can override via API)
 const DEFAULT_PORTFOLIO = 10_000;
 
+function detectRecovery(price: PriceData): boolean {
+  // 1. Long-term structure intact: MA50 still above MA200
+  if (price.ma50 <= price.ma200) return false;
+  // 2. Price currently above MA200 (not a total breakdown)
+  if (price.price <= price.ma200) return false;
+  // 3. Price has just reclaimed MA50 (currently above it)
+  if (price.price <= price.ma50) return false;
+
+  // 4. Crossover confirmation: price was below MA50 recently (actual correction happened)
+  //    Use priceHistory to check last 20 bars vs current MA50 (approximation)
+  const recent20 = price.priceHistory.slice(-21, -1);  // last 20 closed bars
+  const barsBelowMa50 = recent20.filter((b) => b.close < price.ma50).length;
+  if (barsBelowMa50 < config.recoveryBarsBelow) return false;
+
+  // 5. Crossover just happened: at least 1 of last N bars was below MA50 (price came from below)
+  const crossoverWindow = price.priceHistory.slice(-(config.recoveryCrossoverWindow + 1), -1);
+  const wasBelowRecently = crossoverWindow.some((b) => b.close < price.ma50);
+  if (!wasBelowRecently) return false;
+
+  // 6. Volume returning (demand picking up)
+  if (price.volumeRatio < config.recoveryVolumeMin) return false;
+
+  // 7. RSI in healthy recovery zone (not oversold, not overbought)
+  if (price.rsi < config.recoveryRsiMin || price.rsi > config.recoveryRsiMax) return false;
+
+  // 8. Recovering at least as fast as the market
+  if (price.rsVsSpx < config.recoveryRsMin) return false;
+
+  return true;
+}
+
 function detectBreakout(price: PriceData): boolean {
   return (
     price.breakoutConfirmed &&                       // 2 closes above level (no false breakout)
@@ -99,13 +130,35 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
   if (price.rsVsSpx < 1.0)
     bkMissing.push(`Акция слабее рынка (RS ${price.rsVsSpx.toFixed(2)}x)`);
 
-  // Выбираем ближайший сетап (меньше условий не выполнено)
-  const usePullback = pbMissing.length <= bkMissing.length;
-  const chosen = usePullback ? pbMissing : bkMissing;
-  const label  = usePullback ? 'Откат' : 'Пробой';
+  // — Что мешает входу по восстановлению —
+  const recMissing: string[] = [];
+  if (price.ma50 <= price.ma200)
+    recMissing.push(`МА50 < МА200 — долгосрочный тренд сломан`);
+  if (price.price <= price.ma200)
+    recMissing.push(`Цена под МА200 ($${price.ma200.toFixed(2)}) — структура не восстановлена`);
+  if (price.price <= price.ma50) {
+    const distMa50 = ((price.ma50 - price.price) / price.price * 100).toFixed(1);
+    recMissing.push(`Ждём отвоёвывания МА50 $${price.ma50.toFixed(2)} (+${distMa50}%)`);
+  }
+  if (price.volumeRatio < config.recoveryVolumeMin)
+    recMissing.push(`Объём ${price.volumeRatio.toFixed(2)}x — нужен возврат спроса (≥${config.recoveryVolumeMin}x)`);
+  if (price.rsi < config.recoveryRsiMin)
+    recMissing.push(`RSI ${price.rsi.toFixed(0)} — перепродан, ждём отскока`);
+  if (price.rsi > config.recoveryRsiMax)
+    recMissing.push(`RSI ${price.rsi.toFixed(0)} — перегрет для восстановления`);
+  if (price.rsVsSpx < config.recoveryRsMin)
+    recMissing.push(`Акция слабее рынка (RS ${price.rsVsSpx.toFixed(2)}x)`);
 
-  if (chosen.length === 0) return null;
-  return `${label}: ${chosen.slice(0, 2).join(' · ')}`;
+  // Выбираем ближайший сетап (меньше условий не выполнено)
+  const candidates = [
+    { label: 'Откат',         missing: pbMissing },
+    { label: 'Пробой',        missing: bkMissing },
+    { label: 'Восстановление', missing: recMissing },
+  ].sort((a, b) => a.missing.length - b.missing.length);
+
+  const best = candidates[0];
+  if (best.missing.length === 0) return null;
+  return `${best.label}: ${best.missing.slice(0, 2).join(' · ')}`;
 }
 
 function buildReasons(
@@ -132,6 +185,7 @@ function buildReasons(
 
   if (entryType === 'BREAKOUT') reasons.push(`Volume spike: ${price.volumeRatio.toFixed(1)}x avg`);
   if (entryType === 'PULLBACK') reasons.push(`Near MA support`);
+  if (entryType === 'RECOVERY') reasons.push(`MA50 reclaim after correction (volume ${price.volumeRatio.toFixed(1)}x)`);
 
   if (earningsDate) reasons.push(`Earnings ${earningsDate} — no new entry`);
   if (signal === 'SKIP') reasons.push('Does not meet entry criteria');
@@ -148,22 +202,33 @@ export async function generateSignal(
 
   const breakout = detectBreakout(price);
   const pullback = detectPullback(price);
+  const recovery = detectRecovery(price);
 
   // Structural stop placement:
   // Pullback  → below recent swing low with 0.5×ATR buffer (support-based)
   // Breakout  → below prior resistance level with 0.25×ATR buffer
-  //             only valid when price is above the breakout level; otherwise fall back to atrStop
-  // HOLD/SKIP → atrStop (2×ATR below price) — breakout level is above current price, nonsensical as stop
-  // Both structural stops floored at 2.0×ATR so stop is never wider than allowed
+  // Recovery  → below MA200 − 0.5×ATR OR swing low − 0.3×ATR (whichever is higher = tighter)
+  //             MA200 acts as the last line of defense: if price falls back below it, trend is broken
+  // HOLD/SKIP → atrStop (2×ATR below price)
+  // All structural stops floored at 2.0×ATR so stop is never wider than allowed
   const atrStop = price.price - config.stopLossAtrMultiplier * price.atr;
   const structuralStop = Math.max(price.recentSwingLow - 0.5 * price.atr, atrStop);
   const breakoutLevel  = price.high63d - 0.25 * price.atr;
   const breakoutStop   = breakoutLevel < price.price
-    ? Math.max(breakoutLevel, atrStop) // price above breakout level — stop under it
-    : atrStop;                          // price below breakout level — use ATR stop
+    ? Math.max(breakoutLevel, atrStop)
+    : atrStop;
+  const recoveryStop   = Math.max(
+    Math.min(price.ma200 - 0.5 * price.atr, price.recentSwingLow - 0.3 * price.atr),
+    atrStop,
+  );
 
-  const stopLoss   = pullback ? structuralStop : breakoutStop;
-  const takeProfit = price.price + config.takeProfitAtrMultiplier * price.atr;
+  const stopLoss = pullback ? structuralStop
+    : recovery   ? recoveryStop
+    : breakoutStop;
+
+  const takeProfit = recovery
+    ? price.price + config.recoveryTakeProfitMultiplier * price.atr   // 3×ATR — more conservative
+    : price.price + config.takeProfitAtrMultiplier * price.atr;       // 4×ATR — standard
   const riskRewardRatio = price.atr > 0
     ? (takeProfit - price.price) / (price.price - stopLoss)
     : 0;
@@ -176,17 +241,21 @@ export async function generateSignal(
   let signal: SignalType = 'SKIP';
   let entryType: EntryType = null;
 
-  if (macro.riskOn && fund.passesScreen && score.total >= config.buyScoreMin) {
-    if (nearEarnings) {
+  if (macro.riskOn && fund.passesScreen) {
+    if (nearEarnings && score.total >= config.recoveryScoreMin) {
       // Downgrade to HOLD — setup may be valid but entering before earnings is gambling
       signal = 'HOLD';
-    } else if (breakout) {
+    } else if (score.total >= config.buyScoreMin && breakout) {
       signal = 'BUY';
       entryType = 'BREAKOUT';
-    } else if (pullback) {
+    } else if (score.total >= config.buyScoreMin && pullback) {
       signal = 'BUY';
       entryType = 'PULLBACK';
-    } else {
+    } else if (score.total >= config.recoveryScoreMin && recovery) {
+      // Recovery: MA50 reclaim after correction — slightly lower score bar
+      signal = 'BUY';
+      entryType = 'RECOVERY';
+    } else if (score.total >= config.recoveryScoreMin) {
       signal = 'HOLD';
     }
   } else if (score.total >= 50 && fund.passesScreen) {
@@ -198,7 +267,7 @@ export async function generateSignal(
     DEFAULT_PORTFOLIO,
   );
 
-  const waitFor = signal === 'HOLD' && entryType === null
+  const waitFor = (signal === 'HOLD' || signal === 'SKIP') && entryType === null
     ? buildWaitFor(price, earningsDate)
     : null;
 

@@ -83,7 +83,7 @@ export interface ScoreBreakdown {
 }
 
 export type SignalType = 'BUY' | 'HOLD' | 'SKIP';
-export type EntryType = 'BREAKOUT' | 'PULLBACK' | null;
+export type EntryType = 'BREAKOUT' | 'PULLBACK' | 'RECOVERY' | null;
 
 export interface PositionSize {
   shares: number;
