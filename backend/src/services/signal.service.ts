@@ -4,35 +4,35 @@ import { calcPositionSize } from './position.service';
 import { config } from '../config';
 import { isNearEarnings } from './earnings.service';
 
-// Default portfolio for position sizing display ($10k — user can override via API)
+// Размер портфеля по умолчанию для расчёта позиции ($10k — пользователь может задать через API)
 const DEFAULT_PORTFOLIO = 10_000;
 
 function detectRecovery(price: PriceData): boolean {
-  // 1. Long-term structure intact: MA50 still above MA200
+  // 1. Долгосрочная структура цела: МА50 всё ещё выше МА200
   if (price.ma50 <= price.ma200) return false;
-  // 2. Price currently above MA200 (not a total breakdown)
+  // 2. Цена выше МА200 — полный пробой структуры не произошёл
   if (price.price <= price.ma200) return false;
-  // 3. Price has just reclaimed MA50 (currently above it)
+  // 3. Цена только что отвоевала МА50 (сейчас выше неё)
   if (price.price <= price.ma50) return false;
 
-  // 4. Crossover confirmation: price was below MA50 recently (actual correction happened)
-  //    Use priceHistory to check last 20 bars vs current MA50 (approximation)
-  const recent20 = price.priceHistory.slice(-21, -1);  // last 20 closed bars
+  // 4. Подтверждение коррекции: цена была ниже МА50 в последние 20 свечей
+  //    Используем priceHistory для проверки (приближение по текущему MA50)
+  const recent20 = price.priceHistory.slice(-21, -1);  // последние 20 закрытых свечей
   const barsBelowMa50 = recent20.filter((b) => b.close < price.ma50).length;
   if (barsBelowMa50 < config.recoveryBarsBelow) return false;
 
-  // 5. Crossover just happened: at least 1 of last N bars was below MA50 (price came from below)
+  // 5. Пересечение только что произошло: хотя бы 1 из последних N свечей была ниже МА50
   const crossoverWindow = price.priceHistory.slice(-(config.recoveryCrossoverWindow + 1), -1);
   const wasBelowRecently = crossoverWindow.some((b) => b.close < price.ma50);
   if (!wasBelowRecently) return false;
 
-  // 6. Volume returning (demand picking up)
+  // 6. Объём возвращается — спрос восстанавливается
   if (price.volumeRatio < config.recoveryVolumeMin) return false;
 
-  // 7. RSI in healthy recovery zone (not oversold, not overbought)
+  // 7. RSI в зоне здорового восстановления (не перепродан и не перекуплен)
   if (price.rsi < config.recoveryRsiMin || price.rsi > config.recoveryRsiMax) return false;
 
-  // 8. Recovering at least as fast as the market
+  // 8. Акция восстанавливается не хуже рынка
   if (price.rsVsSpx < config.recoveryRsMin) return false;
 
   return true;
@@ -40,7 +40,7 @@ function detectRecovery(price: PriceData): boolean {
 
 function detectBreakout(price: PriceData): boolean {
   return (
-    price.breakoutConfirmed &&                       // 2 closes above level (no false breakout)
+    price.breakoutConfirmed &&                       // 2 закрытия выше уровня — защита от ложного пробоя
     price.volumeRatio >= config.volumeSpikeMultiplier &&
     price.rsi < config.rsiOverbought &&
     price.rsVsSpx >= 1.0
@@ -50,17 +50,17 @@ function detectBreakout(price: PriceData): boolean {
 function detectPullback(price: PriceData): boolean {
   const nearMa20 = Math.abs(price.price - price.ma20) / price.ma20 < 0.03;
   const nearMa50 = Math.abs(price.price - price.ma50) / price.ma50 < 0.03;
-  // All MAs aligned upward — confirmed structural uptrend (per backtest)
+  // Все три МА выровнены вверх — подтверждённый структурный аптренд
   const masAligned = price.ma20 > price.ma50 && price.ma50 > price.ma200;
-  // HH/HL uptrend structure confirmed (falls back to MA20>MA50 if insufficient swing points)
+  // Аптренд по ADX: MA20>MA50>MA200 + наклон МА20 > 0 + ADX(14)>20 + +DI>-DI
   const inUptrend = price.isUptrend;
-  // Price was above MA20 recently — confirms pullback from strength, not drift down
+  // Цена была выше МА20 недавно — откат от силы, а не сползание вниз
   const wasAboveMa20Recently = price.priceHistory.slice(-6, -1).some((d) => d.close > price.ma20);
-  // MA20 slope positive — trend still rising, not flattening out
+  // Наклон МА20 положительный — тренд ещё растёт, не выравнивается
   const trendRising = price.ma20Slope > 0;
-  // Volume declining during pullback — sellers exhausting (healthy consolidation)
+  // Объём снижается во время отката — продавцы иссякают (здоровая консолидация)
   const volumeDecay = price.volumeRatio < 1.2;
-  // Stock outperforming or in-line with SPX — not a sector-wide weakness
+  // Акция не хуже рынка — слабость не секторная
   const relativeStrength = price.rsVsSpx >= 0.97;
 
   return (
@@ -130,13 +130,15 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
   if (price.rsVsSpx < 1.0)
     bkMissing.push(`Акция слабее рынка (RS ${price.rsVsSpx.toFixed(2)}x)`);
 
-  // — Что мешает входу по восстановлению —
+  // — Что мешает входу по отскоку (recovery) —
   const recMissing: string[] = [];
   if (price.ma50 <= price.ma200)
     recMissing.push(`МА50 < МА200 — долгосрочный тренд сломан`);
-  if (price.price <= price.ma200)
-    recMissing.push(`Цена под МА200 ($${price.ma200.toFixed(2)}) — структура не восстановлена`);
-  if (price.price <= price.ma50) {
+  // Price position counts as ONE condition (else-if avoids double-counting)
+  if (price.price <= price.ma200) {
+    const distMa200 = ((price.ma200 - price.price) / price.price * 100).toFixed(1);
+    recMissing.push(`Цена под МА200 $${price.ma200.toFixed(2)} (+${distMa200}%) — сначала нужно отвоевать МА200`);
+  } else if (price.price <= price.ma50) {
     const distMa50 = ((price.ma50 - price.price) / price.price * 100).toFixed(1);
     recMissing.push(`Ждём отвоёвывания МА50 $${price.ma50.toFixed(2)} (+${distMa50}%)`);
   }
@@ -149,12 +151,26 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
   if (price.rsVsSpx < config.recoveryRsMin)
     recMissing.push(`Акция слабее рынка (RS ${price.rsVsSpx.toFixed(2)}x)`);
 
-  // Выбираем ближайший сетап (меньше условий не выполнено)
+  // Distance to entry trigger — used as tiebreaker when missing counts are equal
+  // Prefer the setup that requires the smallest price move to trigger
+  const breakoutDist = price.price < price.high63d
+    ? (price.high63d - price.price) / price.price : 0;
+  const recoveryDist = price.price < price.ma50
+    ? (price.ma50 - price.price) / price.price : 0;
+  const pullbackDist = price.price > price.ma20
+    ? (price.price - price.ma20) / price.price
+    : price.price > price.ma50 ? (price.price - price.ma50) / price.price : 0;
+
+  // Выбираем ближайший сетап: сначала по числу условий, при ничьей — по дистанции до триггера
   const candidates = [
-    { label: 'Откат',         missing: pbMissing },
-    { label: 'Пробой',        missing: bkMissing },
-    { label: 'Восстановление', missing: recMissing },
-  ].sort((a, b) => a.missing.length - b.missing.length);
+    { label: 'Откат',  missing: pbMissing,  dist: pullbackDist },
+    { label: 'Пробой', missing: bkMissing,  dist: breakoutDist },
+    { label: 'Отскок', missing: recMissing, dist: recoveryDist },
+  ].sort((a, b) =>
+    a.missing.length !== b.missing.length
+      ? a.missing.length - b.missing.length
+      : a.dist - b.dist,   // tiebreaker: closer trigger wins
+  );
 
   const best = candidates[0];
   if (best.missing.length === 0) return null;

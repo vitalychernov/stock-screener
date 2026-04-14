@@ -91,11 +91,11 @@ function rsi(closes: number[], period = 14): number {
 }
 
 /**
- * Compute ADX(14), +DI(14), -DI(14) using Wilder's smoothing.
- * Returns { adx, plusDI, minusDI } — all in 0–100 range.
+ * Вычисляет ADX(14), +DI(14), -DI(14) по сглаживанию Уайлдера.
+ * Возвращает { adx, plusDI, minusDI } — все значения в диапазоне 0–100.
  *
- * isUptrend = MA20 > MA50 > MA200  AND  MA20slope > 0  AND  ADX > 20  AND  +DI > -DI
- * This replaces HH/HL swing detection which gave false negatives on CTRA, CF, NEM.
+ * Заменяет определение аптренда через HH/HL (давало ложные отрицания на CTRA, CF, NEM).
+ * isUptrend = MA20>MA50>MA200 И наклон МА20>0 И ADX(14)>20 И +DI>-DI
  */
 function computeADX(
   highs: number[],
@@ -106,7 +106,7 @@ function computeADX(
   const n = highs.length;
   if (n < period * 2 + 1) return { adx: 0, plusDI: 0, minusDI: 0 };
 
-  // Step 1: raw TR, +DM, -DM for each bar
+  // Шаг 1: сырые TR, +DM, -DM для каждого бара
   const trs: number[] = [];
   const plusDMs: number[] = [];
   const minusDMs: number[] = [];
@@ -127,7 +127,7 @@ function computeADX(
     minusDMs.push(minusDM);
   }
 
-  // Step 2: Wilder's initial smoothing (sum of first `period` values)
+  // Шаг 2: начальное сглаживание Уайлдера (сумма первых `period` значений)
   let smoothTR    = trs.slice(0, period).reduce((a, b) => a + b, 0);
   let smoothPlus  = plusDMs.slice(0, period).reduce((a, b) => a + b, 0);
   let smoothMinus = minusDMs.slice(0, period).reduce((a, b) => a + b, 0);
@@ -135,7 +135,7 @@ function computeADX(
   const dxValues: number[] = [];
 
   for (let i = period; i < trs.length; i++) {
-    // Wilder's smoothing: prev * (n-1)/n + current
+    // Сглаживание Уайлдера: prev * (n-1)/n + current
     smoothTR    = smoothTR    - smoothTR / period    + trs[i];
     smoothPlus  = smoothPlus  - smoothPlus / period  + plusDMs[i];
     smoothMinus = smoothMinus - smoothMinus / period + minusDMs[i];
@@ -149,13 +149,13 @@ function computeADX(
 
   if (dxValues.length < period) return { adx: 0, plusDI: 0, minusDI: 0 };
 
-  // Step 3: ADX = Wilder's smoothed DX
+  // Шаг 3: ADX = сглаженный DX по Уайлдеру
   let adxVal = dxValues.slice(0, period).reduce((a, b) => a + b, 0) / period;
   for (let i = period; i < dxValues.length; i++) {
     adxVal = (adxVal * (period - 1) + dxValues[i]) / period;
   }
 
-  // Final +DI / -DI from last smoothed values
+  // Финальные +DI / -DI из последних сглаженных значений
   const finalPlusDI  = smoothTR > 0 ? 100 * smoothPlus  / smoothTR : 0;
   const finalMinusDI = smoothTR > 0 ? 100 * smoothMinus / smoothTR : 0;
 
@@ -171,11 +171,11 @@ function detectUptrend(
   ma200: number,
   ma20Slope: number,
 ): boolean {
-  // Require MA stack: all three MAs aligned upward
+  // Требуем выравнивание МА: все три МА направлены вверх
   if (!(ma20 > ma50 && ma50 > ma200)) return false;
-  // MA20 must still be rising (not flattening)
+  // МА20 должна расти (не выравниваться)
   if (ma20Slope <= 0) return false;
-  // ADX confirms trending (not ranging) + buyers in control
+  // ADX подтверждает тренд (не боковик) + покупатели контролируют движение
   const { adx, plusDI, minusDI } = computeADX(highs, lows, closes);
   return adx > 20 && plusDI > minusDI;
 }

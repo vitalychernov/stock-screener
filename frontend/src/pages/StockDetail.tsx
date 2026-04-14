@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
-import { fetchStock, fetchAiAnalysis, fetchAiPrompt } from '../api/client';
+import { fetchStock, fetchAiAnalysis, fetchAiPrompt, fetchAiSystemPrompt } from '../api/client';
 import { AiVerdict, StockDetail as StockDetailType, SignalType } from '../types';
 import { ScoreBreakdown } from '../components/ScoreBreakdown';
 
@@ -59,6 +59,7 @@ export function StockDetail() {
   const [aiCached, setAiCached] = useState(false);
   const [aiProvider, setAiProvider] = useState<string>('');
   const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied'>('idle');
+  const [copySysState, setCopySysState] = useState<'idle' | 'copying' | 'copied'>('idle');
 
   const handleCopyPrompt = async () => {
     if (!ticker) return;
@@ -70,6 +71,18 @@ export function StockDetail() {
       setTimeout(() => setCopyState('idle'), 2500);
     } catch {
       setCopyState('idle');
+    }
+  };
+
+  const handleCopySystemPrompt = async () => {
+    setCopySysState('copying');
+    try {
+      const prompt = await fetchAiSystemPrompt();
+      await navigator.clipboard.writeText(prompt);
+      setCopySysState('copied');
+      setTimeout(() => setCopySysState('idle'), 2500);
+    } catch {
+      setCopySysState('idle');
     }
   };
 
@@ -285,7 +298,7 @@ export function StockDetail() {
                 <InfoRow label="RS vs SPX" value={`${fmt(price.rsVsSpx, 2)}x`} valueColor={price.rsVsSpx >= 1 ? '#86efac' : '#f87171'} />
                 <InfoRow label="RS vs Sector" value={`${fmt(price.rsVsSector, 2)}x`} valueColor={price.rsVsSector >= 1 ? '#86efac' : '#f87171'} />
                 <InfoRow label="MA20 Slope" value={`${fmt(price.ma20Slope, 2)}%`} valueColor={price.ma20Slope > 0 ? '#86efac' : '#f87171'} />
-                <InfoRow label="Uptrend (HH/HL)" value={price.isUptrend ? 'Yes' : 'No'} valueColor={price.isUptrend ? '#86efac' : '#888'} />
+                <InfoRow label="Uptrend (ADX)" value={price.isUptrend ? 'Yes' : 'No'} valueColor={price.isUptrend ? '#86efac' : '#888'} />
                 <InfoRow label="Stop Loss" value={`$${fmt(signal.stopLoss)}`} valueColor="#f87171" />
                 <InfoRow label="Take Profit" value={`$${fmt(signal.takeProfit)}`} valueColor="#86efac" />
                 <InfoRow label="Risk/Reward" value={`${fmt(signal.riskRewardRatio, 1)}x`} />
@@ -311,12 +324,20 @@ export function StockDetail() {
                 </span>
               )}
               <button
+                style={{ ...styles.copyBtn, opacity: copySysState === 'copying' ? 0.6 : 1 }}
+                onClick={handleCopySystemPrompt}
+                disabled={copySysState === 'copying'}
+                title="Copy system prompt template (paste once into Grok as instructions)"
+              >
+                {copySysState === 'copied' ? '✓ Copied' : copySysState === 'copying' ? '...' : '⎘ System Prompt'}
+              </button>
+              <button
                 style={{ ...styles.copyBtn, opacity: copyState === 'copying' ? 0.6 : 1 }}
                 onClick={handleCopyPrompt}
                 disabled={copyState === 'copying'}
-                title="Copy prompt to clipboard for use in any AI chat"
+                title="Copy stock data block to clipboard — paste into Grok after setting system prompt"
               >
-                {copyState === 'copied' ? '✓ Copied' : copyState === 'copying' ? '...' : '⎘ Copy Prompt'}
+                {copyState === 'copied' ? '✓ Copied' : copyState === 'copying' ? '...' : '⎘ Copy Data'}
               </button>
               <button
                 style={{ ...styles.aiBtn, opacity: aiLoading ? 0.6 : 1 }}
@@ -332,8 +353,9 @@ export function StockDetail() {
 
           {!aiAnalysis && !aiLoading && !aiError && (
             <div style={styles.aiPlaceholder}>
-              Click <strong>✦ Get AI Analysis</strong> to get a detailed analysis —
-              AI verdict, fair value, insider activity, competitor comparison, risks and 1–3 year outlook.
+              Click <strong>✦ Get AI Analysis</strong> for automated analysis, or manually:
+              copy <strong>⎘ System Prompt</strong> once into Grok as instructions,
+              then <strong>⎘ Copy Data</strong> for each stock.
             </div>
           )}
 

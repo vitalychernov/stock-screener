@@ -36,6 +36,11 @@ export async function fetchAiPrompt(ticker: string): Promise<string> {
   return data.prompt;
 }
 
+export async function fetchAiSystemPrompt(): Promise<string> {
+  const data = await get<{ prompt: string }>('/stock/ai-system-prompt');
+  return data.prompt;
+}
+
 export async function fetchAiAnalysis(ticker: string): Promise<{ verdict: AiVerdict; analysis: string; generatedAt: string; cached: boolean; provider: string }> {
   const res = await fetch(`/stock/${ticker}/ai-analysis`, { method: 'POST' });
   if (!res.ok) {

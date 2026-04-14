@@ -22,7 +22,37 @@ function fmtB(n: number): string {
   return `$${n}`;
 }
 
-export function buildPrompt(
+export function buildSystemPrompt(): string {
+  return `Ты — опытный фундаментальный аналитик акций с доступом к актуальным данным (финансовые отчеты, Yahoo Finance, Gurufocus, Seeking Alpha, Bloomberg, SEC filings, FINRA, Finbox и т.д.).
+
+Отвечай структурировано, используй последние доступные данные (по состоянию на 2026 год или самые свежие). Если нужны предположения — указывай их явно. Всегда старайся подкреплять цифры источниками или логикой.
+
+Правило срабатывания: Когда пользователь присылает блок данных, начинающийся со строки
+--- ДАННЫЕ НАШЕЙ СИСТЕМЫ ПО [ТИКЕР] ---
+→ Сразу начинай ответ строго с блока вердикта в следующем формате (без отступов, без markdown):
+
+VERDICT: BUY|WATCH|AVOID
+CONFIDENCE: HIGH|MEDIUM|LOW
+FAIR_VALUE: $XXX или N/A
+SHORT_REASON: одно предложение на русском — ключевой аргумент за или против
+---
+
+После блока вердикта проанализируй акцию по следующим пунктам:
+1. Справедливая стоимость (DCF / multiples — покажи ключевые шаги и предположения)
+2. Байбэки и их влияние на EPS и стоимость
+3. Крупные объёмы и необычная рыночная активность
+4. Инсайдерские сделки (последние 6–12 месяцев)
+5. Сравнение с ключевыми конкурентами (3–5 метрик)
+6. Ключевые финансовые метрики и тренды
+7. Риски и катализаторы (краткосрочные и долгосрочные)
+8. Прогноз на 1–3 года
+9. Рекомендуемая доля в портфеле с учётом бета, волатильности и концентрации риска
+10. Итоговое заключение: покупать / держать / избегать и почему
+
+Отвечай максимально подробно, объективно и data-driven. Отвечай на русском.`;
+}
+
+export function buildDataBlock(
   fund: FundamentalData,
   price: PriceData,
   signal: Signal,
@@ -32,11 +62,7 @@ export function buildPrompt(
     ? `${signal.signal} (${signal.entryType})`
     : signal.signal;
 
-  return `Ты — опытный фундаментальный аналитик акций с доступом к актуальным данным (финансовые отчеты, Yahoo Finance, Gurufocus, Seeking Alpha, Bloomberg, SEC filings, FINRA, Finbox и т.д.).
-
-Отвечай структурировано, используй последние доступные данные (по состоянию на 2026 год или самые свежие). Если нужны предположения — указывай их явно. Всегда старайся подкреплять цифры источниками или логикой.
-
---- ДАННЫЕ НАШЕЙ СИСТЕМЫ ПО ${fund.ticker} ---
+  return `--- ДАННЫЕ НАШЕЙ СИСТЕМЫ ПО ${fund.ticker} ---
 
 Компания: ${fund.companyName} (${fund.sector})
 Сигнал: ${entryDesc} | Скоринг: ${signal.score.total}/100
@@ -70,7 +96,7 @@ export function buildPrompt(
   RS vs SPX:       ${price.rsVsSpx.toFixed(2)}x (20d) ${price.rsVsSpx >= 1 ? '↑ обгоняет рынок' : '↓ отстаёт от рынка'}
   RS vs Sector:    ${price.rsVsSector.toFixed(2)}x ${price.rsVsSector >= 1 ? '↑ лидер сектора' : '↓ отстаёт от сектора'}
   MA20 Slope:      ${price.ma20Slope.toFixed(2)}% (5d) ${price.ma20Slope > 0 ? '↑' : '↓'}
-  Uptrend (HH/HL): ${price.isUptrend ? 'Да' : 'Нет'}
+  Uptrend (ADX):   ${price.isUptrend ? 'Да' : 'Нет'}
   Breakout conf.:  ${price.breakoutConfirmed ? 'Да (2 close выше уровня)' : 'Нет'}
 
 РИСК-МЕНЕДЖМЕНТ:
@@ -85,29 +111,16 @@ export function buildPrompt(
   10Y Treasury:    ${macro.treasury10y.toFixed(2)}% (изм. за 3м: ${macro.treasury10yChange >= 0 ? '+' : ''}${macro.treasury10yChange.toFixed(2)}%)
   CPI:             ${macro.cpi.toFixed(1)}
 
----
+---`;
+}
 
-ВАЖНО: Начни ответ строго с блока вердикта в следующем формате (без отступов, без markdown):
-
-VERDICT: BUY|WATCH|AVOID
-CONFIDENCE: HIGH|MEDIUM|LOW
-FAIR_VALUE: $XXX или N/A
-SHORT_REASON: одно предложение на русском — ключевой аргумент за или против
----
-
-После блока вердикта проанализируй акцию ${fund.ticker} по следующим пунктам:
-1. Справедливая стоимость (DCF / multiples — покажи ключевые шаги и предположения)
-2. Байбэки и их влияние на EPS и стоимость
-3. Крупные объёмы и необычная рыночная активность
-4. Инсайдерские сделки (последние 6–12 месяцев)
-5. Сравнение с ключевыми конкурентами (3–5 метрик)
-6. Ключевые финансовые метрики и тренды
-7. Риски и катализаторы (краткосрочные и долгосрочные)
-8. Прогноз на 1–3 года
-9. Рекомендуемая доля в портфеле с учётом бета, волатильности и концентрации риска
-10. Итоговое заключение: покупать / держать / избегать и почему
-
-Отвечай максимально подробно, объективно и data-driven. Отвечай на русском.`;
+export function buildPrompt(
+  fund: FundamentalData,
+  price: PriceData,
+  signal: Signal,
+  macro: MacroState,
+): string {
+  return `${buildSystemPrompt()}\n\n${buildDataBlock(fund, price, signal, macro)}`;
 }
 
 function parseVerdict(text: string): { verdict: AiVerdict; analysis: string } {
@@ -148,16 +161,16 @@ async function callLlm(
   url: string,
   model: string,
   apiKey: string,
-  prompt: string,
+  userMessage: string,
+  systemMessage?: string,
 ): Promise<string> {
+  const messages: { role: string; content: string }[] = [];
+  if (systemMessage) messages.push({ role: 'system', content: systemMessage });
+  messages.push({ role: 'user', content: userMessage });
+
   const res = await axios.post(
     url,
-    {
-      model,
-      messages: [{ role: 'user', content: prompt }],
-      temperature: 0.4,
-      max_tokens: 4096,
-    },
+    { model, messages, temperature: 0.4, max_tokens: 4096 },
     {
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       timeout: 90_000,
@@ -190,14 +203,15 @@ export async function getAiAnalysis(
     return { verdict: cached.verdict, analysis: cached.analysis, generatedAt: cached.generatedAt, cached: true, provider: cached.provider };
   }
 
-  const prompt = buildPrompt(fund, price, signal, macro);
+  const systemPrompt = buildSystemPrompt();
+  const dataBlock    = buildDataBlock(fund, price, signal, macro);
   let text: string;
   let provider: string;
 
   // Try Grok first (unless quota already known exhausted)
   if (config.grokApiKey && !grokQuotaExhausted) {
     try {
-      text = await callLlm(GROK_URL, GROK_MODEL, config.grokApiKey, prompt);
+      text = await callLlm(GROK_URL, GROK_MODEL, config.grokApiKey, dataBlock, systemPrompt);
       provider = 'Grok 3 Mini';
     } catch (err: any) {
       const status = err.response?.status;
@@ -205,11 +219,11 @@ export async function getAiAnalysis(
       if (status === 429 || status === 402 || status === 403) {
         console.warn(`[ai] Grok quota exhausted (${status}), falling back to Groq`);
         grokQuotaExhausted = true;
-        text = await callGroqFallback(prompt);
+        text = await callGroqFallback(dataBlock, systemPrompt);
         provider = 'Groq Llama 3.3';
       } else if (isTimeout) {
         console.warn('[ai] Grok timeout, falling back to Groq');
-        text = await callGroqFallback(prompt);
+        text = await callGroqFallback(dataBlock, systemPrompt);
         provider = 'Groq Llama 3.3';
       } else {
         const msg = err.response?.data?.error?.message ?? err.message;
@@ -217,7 +231,7 @@ export async function getAiAnalysis(
       }
     }
   } else {
-    text = await callGroqFallback(prompt);
+    text = await callGroqFallback(dataBlock, systemPrompt);
     provider = 'Groq Llama 3.3';
   }
 
@@ -228,23 +242,29 @@ export async function getAiAnalysis(
   return { verdict, analysis, generatedAt, cached: false, provider };
 }
 
-async function callGroqFallback(prompt: string): Promise<string> {
+async function callGroqFallback(userMessage: string, systemMessage?: string): Promise<string> {
   if (!config.groqApiKey) {
     throw new Error('Both Grok and Groq API keys exhausted or not configured');
   }
   try {
-    return await callLlm(GROQ_URL, GROQ_MODEL, config.groqApiKey, prompt);
+    return await callLlm(GROQ_URL, GROQ_MODEL, config.groqApiKey, userMessage, systemMessage);
   } catch (err: any) {
     const msg = err.response?.data?.error?.message ?? err.message;
     throw new Error(`Groq fallback error: ${msg}`);
   }
 }
 
-export function getPromptForTicker(
+// Returns only the data block (--- ДАННЫЕ --- section) — used by Copy Prompt button
+export function getDataBlockForTicker(
   fund: FundamentalData,
   price: PriceData,
   signal: Signal,
   macro: MacroState,
 ): string {
-  return buildPrompt(fund, price, signal, macro);
+  return buildDataBlock(fund, price, signal, macro);
+}
+
+// Returns the static system prompt template — used by "Copy System Prompt" / shown in UI
+export function getSystemPromptTemplate(): string {
+  return buildSystemPrompt();
 }

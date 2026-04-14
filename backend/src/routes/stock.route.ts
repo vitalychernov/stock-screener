@@ -1,8 +1,14 @@
 import { Router, Request, Response } from 'express';
 import { cache } from '../cache/store';
-import { getAiAnalysis, getPromptForTicker } from '../services/ai.service';
+import { getAiAnalysis, getDataBlockForTicker, getSystemPromptTemplate } from '../services/ai.service';
 
 export const stockRouter = Router();
+
+// GET /stock/ai-system-prompt — returns the static system prompt template (copy once into Grok)
+// Must be before /:ticker to avoid being swallowed by the wildcard
+stockRouter.get('/ai-system-prompt', (_req: Request, res: Response) => {
+  res.json({ prompt: getSystemPromptTemplate() });
+});
 
 stockRouter.get('/:ticker', (req: Request, res: Response) => {
   const ticker = req.params.ticker.toUpperCase();
@@ -21,7 +27,7 @@ stockRouter.get('/:ticker', (req: Request, res: Response) => {
   res.json({ fundamental, price, signal });
 });
 
-// GET /stock/:ticker/ai-prompt — returns the raw prompt for manual use in any AI chat
+// GET /stock/:ticker/ai-prompt — returns the data block for manual use in AI chat
 stockRouter.get('/:ticker/ai-prompt', (req: Request, res: Response) => {
   const ticker = req.params.ticker.toUpperCase();
 
@@ -41,7 +47,7 @@ stockRouter.get('/:ticker/ai-prompt', (req: Request, res: Response) => {
     return;
   }
 
-  res.json({ prompt: getPromptForTicker(fund, price, signal, cache.macro) });
+  res.json({ prompt: getDataBlockForTicker(fund, price, signal, cache.macro) });
 });
 
 // POST /stock/:ticker/ai-analysis — on-demand AI analysis
