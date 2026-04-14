@@ -6,8 +6,8 @@ import { fetchPriceData } from '../services/price.service';
 import { generateSignal } from '../services/signal.service';
 import { Signal } from '../types';
 
-// Finnhub: 60 req/min, 2 calls/ticker → 2500ms delay = ~24 tickers/min (safe)
-const TICKER_DELAY_MS = 2500;
+// Finnhub: 60 req/min, 5 calls/ticker → 5000ms delay = ~12 tickers/min (safe)
+const TICKER_DELAY_MS = 5000;
 
 function delay(ms: number) {
   return new Promise((r) => setTimeout(r, ms));

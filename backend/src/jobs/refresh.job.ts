@@ -11,10 +11,10 @@ import { notifyDailySummary } from '../services/telegram.service';
 import { checkExitSignal, computeAdvisory } from '../services/exit.service';
 
 // Finnhub free tier: 60 req/min
-// 2 calls per ticker (profile + metrics) → max 30 tickers/min
-// 2500ms delay between tickers = 24 tickers/min → safe buffer
+// 5 calls per ticker (profile, metrics, price-target, recommendation, earnings)
+// 5000ms delay between tickers = 12 tickers/min × 5 calls = 60 req/min → safe
 const BATCH_SIZE = 1;
-const BATCH_DELAY_MS = 2500;
+const BATCH_DELAY_MS = 5000;
 
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -99,9 +99,7 @@ export async function runRefresh(): Promise<void> {
 function runRefreshThenScreener(): void {
   runRefresh()
     .then(async () => {
-      console.log('[refresh] Watchlist done — waiting 60s for Finnhub rate limit to recover...');
-      await delay(60_000);
-      console.log('[refresh] Starting market screener automatically');
+      console.log('[refresh] Watchlist done — starting market screener automatically');
       try {
         await runScreenerPipeline();
       } catch (err: any) {
