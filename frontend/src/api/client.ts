@@ -1,6 +1,6 @@
 import { AiVerdict, MacroState, SignalsResponse, StockDetail } from '../types';
 
-const BASE = '';
+const BASE = import.meta.env.VITE_API_URL ?? '';
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${BASE}${path}`);
@@ -98,21 +98,4 @@ export async function takePartialExit(ticker: string, price: number): Promise<vo
     body: JSON.stringify({ price }),
   });
   if (!res.ok) throw new Error('Failed to record partial exit');
-}
-
-export async function runBacktest(params: {
-  tickers: string[];
-  period: '1y' | '2y';
-  macroFilter: boolean;
-}): Promise<import('../types').BacktestResult> {
-  const res = await fetch('/backtest', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error((body as any).error ?? 'Backtest failed');
-  }
-  return res.json();
 }

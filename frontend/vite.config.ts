@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const BACKEND = 'http://localhost:3001';
+const BACKEND = process.env.VITE_API_URL || 'http://localhost:3001';
 
 const proxyTarget = {
   target: BACKEND,
@@ -23,7 +23,6 @@ export default defineConfig({
       '/refresh-data': proxyTarget,
       '/screener':     proxyTarget,
       '/positions':    proxyTarget,
-      '/backtest':     proxyTarget,
     },
   },
 });
