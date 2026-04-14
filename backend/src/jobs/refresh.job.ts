@@ -7,7 +7,8 @@ import { fetchFundamentals } from '../services/fundamentals.service';
 import { fetchPriceData } from '../services/price.service';
 import { generateSignal } from '../services/signal.service';
 import { runScreenerPipeline } from './screener.job';
-import { notifyBuySignals } from '../services/telegram.service';
+import { notifyBuySignals, notifyDailySummary, notifyPositionExits } from '../services/telegram.service';
+import { checkExitSignal, computeAdvisory } from '../services/exit.service';
 
 // Finnhub free tier: 60 req/min
 // 2 calls per ticker (profile + metrics) → max 30 tickers/min
@@ -84,9 +85,6 @@ async function runRealRefresh(): Promise<void> {
 
   cache.lastRefresh = new Date().toISOString();
   console.log(`[refresh] Done. ${signals.length} signals generated.`);
-
-  // Notify BUY signals via Telegram (no-op if not configured)
-  notifyBuySignals(signals).catch((err) => console.warn('[telegram] Notify error:', err.message));
 }
 
 export async function runRefresh(): Promise<void> {
@@ -100,9 +98,38 @@ export async function runRefresh(): Promise<void> {
 
 function runRefreshThenScreener(): void {
   runRefresh()
-    .then(() => {
+    .then(async () => {
       console.log('[refresh] Watchlist done — starting market screener automatically');
-      runScreenerPipeline().catch((err) => console.error('[screener] Auto-run error:', err));
+      try {
+        await runScreenerPipeline();
+      } catch (err: any) {
+        console.error('[screener] Auto-run error:', err);
+      }
+
+      // All data ready — send Telegram notifications
+      const watchlistSignals = cache.signals;
+      const screenerSignals  = cache.screener.signals;
+      const macro            = cache.macro!;
+
+      // Exit alerts for open positions
+      if (cache.positions.length > 0) {
+        const positionsWithStatus = cache.positions.map((pos) => {
+          const price = cache.prices.get(pos.ticker);
+          if (!price) return { ...pos, currentPrice: null, pnlPct: null, exitSignal: null, advisory: null };
+          const exitSignal = checkExitSignal(pos, price, macro);
+          const advisory   = computeAdvisory(pos, price.price);
+          const pnlPct     = parseFloat((((price.price - pos.entryPrice) / pos.entryPrice) * 100).toFixed(2));
+          return { ...pos, currentPrice: price.price, pnlPct, exitSignal, advisory };
+        });
+        notifyPositionExits(positionsWithStatus).catch((err) => console.warn('[telegram] Exit alerts error:', err.message));
+      }
+
+      // BUY signals (watchlist only — screener BUYs included in summary)
+      notifyBuySignals(watchlistSignals).catch((err) => console.warn('[telegram] BUY notify error:', err.message));
+
+      // Combined daily summary
+      notifyDailySummary(watchlistSignals, screenerSignals, macro.riskOn, macro.vix)
+        .catch((err) => console.warn('[telegram] Summary error:', err.message));
     })
     .catch((err) => console.error('[refresh] Run error:', err));
 }

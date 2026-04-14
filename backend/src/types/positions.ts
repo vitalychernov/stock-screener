@@ -33,3 +33,10 @@ export interface PositionAdvisory {
   stopReason:       string  | null;  // e.g. "+1R reached — raise to breakeven"
   partialAvailable: boolean;         // true when price ≥ entry + 1R and shares > 1
 }
+
+export interface PositionWithStatus extends OpenPosition {
+  currentPrice: number | null;
+  pnlPct:       number | null;
+  exitSignal:   ExitSignal | null;
+  advisory:     PositionAdvisory | null;
+}
