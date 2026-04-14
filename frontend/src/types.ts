@@ -87,6 +87,9 @@ export interface FundamentalData {
   analystBuy: number;
   analystHold: number;
   analystSell: number;
+  // Earnings surprise
+  earningsSurprise: number | null;
+  earningsSurpriseQuarter: string | null;
 }
 
 export interface PriceData {

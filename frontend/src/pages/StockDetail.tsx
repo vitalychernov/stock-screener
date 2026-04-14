@@ -283,6 +283,14 @@ export function StockDetail() {
                         hint="Количество рекомендаций аналитиков. Зелёный = Buy > Sell. Чем больше Buy — тем сильнее консенсус."
                       />
                     )}
+                    {fund.earningsSurprise != null && (
+                      <InfoRow
+                        label={`EPS Surprise${fund.earningsSurpriseQuarter ? ` (${fund.earningsSurpriseQuarter})` : ''}`}
+                        value={`${fund.earningsSurprise > 0 ? '+' : ''}${fmt(fund.earningsSurprise, 1)}%`}
+                        valueColor={fund.earningsSurprise > 5 ? '#86efac' : fund.earningsSurprise > 0 ? '#fde68a' : '#f87171'}
+                        hint="Насколько фактический EPS превысил (или не дотянул до) консенсус-прогноз аналитиков в последнем квартале. Beat > 10% = +5pts к скорингу, > 5% = +3pts, > 0% = +1pt."
+                      />
+                    )}
                   </tbody>
                 </table>
               </>

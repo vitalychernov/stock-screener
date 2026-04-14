@@ -43,6 +43,13 @@ interface FinnhubRecommendation {
   period: string;
 }
 
+interface FinnhubEarnings {
+  actual: number | null;
+  estimate: number | null;
+  period: string;      // "2024-12-31"
+  surprisePercent: number | null;
+}
+
 export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKey): Promise<FundamentalData> {
   const cached = fundamentalCache.get(ticker);
   if (cached && Date.now() < cached.expiresAt) {
@@ -53,6 +60,7 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
   let metrics: FinnhubMetric = { metric: {} };
   let priceTarget: FinnhubPriceTarget = { targetHigh: null, targetLow: null, targetMean: null, targetMedian: null };
   let recommendations: FinnhubRecommendation[] = [];
+  let earningsHistory: FinnhubEarnings[] = [];
 
   try {
     [profile, metrics] = await Promise.all([
@@ -68,14 +76,15 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
     throw err;
   }
 
-  // Fetch analyst data — fail-open (not critical)
+  // Fetch analyst data + earnings surprises — fail-open (not critical)
   try {
-    [priceTarget, recommendations] = await Promise.all([
+    [priceTarget, recommendations, earningsHistory] = await Promise.all([
       finnhubGet<FinnhubPriceTarget>('/stock/price-target', apiKey, { symbol: ticker }),
       finnhubGet<FinnhubRecommendation[]>('/stock/recommendation', apiKey, { symbol: ticker }),
+      finnhubGet<FinnhubEarnings[]>('/stock/earnings', apiKey, { symbol: ticker, limit: '4' }),
     ]);
   } catch {
-    // analyst data unavailable — leave defaults
+    // analyst/earnings data unavailable — leave defaults
   }
 
   const m = metrics.metric ?? {};
@@ -120,6 +129,14 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
   const avgVolume = m['10DayAverageTradingVolume'] != null
     ? (m['10DayAverageTradingVolume'] as number) * 1_000_000
     : 0;
+
+  // Earnings surprise — последний отчётный квартал с известным estimate
+  // Берём первый квартал где оба значения доступны (actual + estimate)
+  const latestEarnings = Array.isArray(earningsHistory)
+    ? earningsHistory.find((e) => e.actual != null && e.estimate != null && e.estimate !== 0)
+    : null;
+  const earningsSurprise = latestEarnings?.surprisePercent ?? null;
+  const earningsSurpriseQuarter = latestEarnings?.period ?? null;
 
   // Analyst data — most recent recommendation period
   const latestRec = Array.isArray(recommendations) && recommendations.length > 0
@@ -172,6 +189,8 @@ export async function fetchFundamentals(ticker: string, apiKey = config.fmpApiKe
     analystBuy,
     analystHold,
     analystSell,
+    earningsSurprise,
+    earningsSurpriseQuarter,
   };
 
   fundamentalCache.set(ticker, { data, expiresAt: Date.now() + CACHE_TTL_MS });

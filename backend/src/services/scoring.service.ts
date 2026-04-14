@@ -61,6 +61,15 @@ function scoreFundamentals(fund: FundamentalData): number {
     else if (fund.debtToEquity < 2.0) score += 1;
   }
 
+  // Earnings surprise — последний квартал (bonus up to 5 pts)
+  // Позитивный сюрприз = компания превышает ожидания → сильный краткосрочный катализатор
+  if (fund.earningsSurprise != null) {
+    if (fund.earningsSurprise > 10) score += 5;      // beat > 10% — сильный сюрприз
+    else if (fund.earningsSurprise > 5) score += 3;  // beat > 5% — умеренный
+    else if (fund.earningsSurprise > 0) score += 1;  // небольшой beat
+    // miss (< 0) — не штрафуем, просто не даём бонус
+  }
+
   return clamp(score, 0, 32);
 }
 

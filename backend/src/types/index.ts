@@ -50,6 +50,9 @@ export interface FundamentalData {
   analystBuy: number;               // strong buy + buy count
   analystHold: number;
   analystSell: number;              // sell + strong sell count
+  // Earnings surprise — последний квартал (actual vs estimate, %)
+  earningsSurprise: number | null;  // >0 = beat, <0 = miss
+  earningsSurpriseQuarter: string | null; // период, напр. "2024-12-31"
 }
 
 export interface PriceData {
