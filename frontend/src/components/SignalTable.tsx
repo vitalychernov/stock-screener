@@ -188,7 +188,7 @@ function SignalRow({ s, added, onNavigate, onAdd }: RowProps) {
           <span style={styles.addedBadge}>✓ Added</span>
         ) : (
           <button
-            style={{ ...styles.addBtn, ...(s.signal === 'BUY' ? styles.addBtnBuy : {}) }}
+            style={styles.addBtn}
             onClick={onAdd}
             title="Add to Positions"
           >
