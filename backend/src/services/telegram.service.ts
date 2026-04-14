@@ -88,7 +88,7 @@ export async function notifyDailySummary(
   const allBuys = [...watchlistSignals, ...screenerSignals]
     .filter((s) => s.signal === 'BUY')
     .sort((a, b) => b.score.total - a.score.total)
-    .slice(0, 7);
+;
 
   const macro  = riskOn ? '🟢 Risk ON' : '🔴 Risk OFF';
   const vixStr = `VIX ${vix.toFixed(1)}`;
