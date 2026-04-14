@@ -77,31 +77,33 @@ function scoreValuation(fund: FundamentalData, price?: number): number {
     score += 5; // no P/E data = neutral
   }
 
-  // P/B (max 15 pts) — original weight preserved
+  // P/B (max 8 pts) — снижен с 15: плохо работает в tech (NVDA P/B=40 ≠ плохая компания)
+  // Высвобожденные 7pts перераспределены в P/S и analyst upside — более универсальные метрики
   if (fund.pb != null && fund.pb > 0) {
-    if (fund.pb < 1) score += 15;
-    else if (fund.pb < 2) score += 12;
-    else if (fund.pb < config.pbMax) score += 8;
-    else score += 3;
+    if (fund.pb < 1) score += 8;
+    else if (fund.pb < 2) score += 6;
+    else if (fund.pb < config.pbMax) score += 4;
+    else score += 1;
   } else {
-    score += 5;
+    score += 3;
   }
 
   // ── Bonus fields (null-safe) ──────────────────────────────────────────────
 
-  // P/S TTM — useful for growth/hardware stocks where P/B is less meaningful (bonus up to 6 pts)
+  // P/S TTM — универсальная метрика для growth и tech (bonus up to 9 pts, повышен с 6)
   if (fund.ps != null && fund.ps > 0) {
-    if (fund.ps < 1) score += 6;         // very cheap revenue multiple
-    else if (fund.ps < 3) score += 4;
-    else if (fund.ps < 6) score += 2;
+    if (fund.ps < 1) score += 9;         // очень дёшево по выручке
+    else if (fund.ps < 3) score += 6;
+    else if (fund.ps < 6) score += 3;
   }
 
-  // Analyst price target upside (bonus up to 6 pts)
+  // Analyst price target upside (bonus up to 10 pts, повышен с 6)
+  // Консенсус аналитиков — агрегированный взгляд на справедливую стоимость
   if (fund.analystTargetMean != null && price != null && price > 0) {
     const upside = (fund.analystTargetMean - price) / price;
-    if (upside > 0.3) score += 6;        // >30% upside
-    else if (upside > 0.2) score += 4;   // >20% upside
-    else if (upside > 0.1) score += 2;   // >10% upside
+    if (upside > 0.3) score += 10;       // >30% апсайд — сильный потенциал
+    else if (upside > 0.2) score += 7;   // >20% апсайд
+    else if (upside > 0.1) score += 4;   // >10% апсайд
   }
 
   return clamp(score, 0, 30);
