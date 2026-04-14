@@ -76,5 +76,9 @@ export const config = {
     // 'LIN', 'NEE',
     // Custom watchlist
     'SMCI', 'TMC', 'NVTS', 'NRGV', 'IONQ',
+    // ── Watchlist 2025-04 ────────────────────────────────────────────────────
+    'ALB', 'AMAT', 'AMD', 'AVGO', 'COHR', 'COIN', 'GEV', 'HOOD', 'KORU', 'LITX',
+    'LRCX', 'MARA', 'MKSI', 'MSTR', 'MU', 'NBIS', 'NEE', 'NTAP', 'ORCL', 'PANN',
+    'PPTA', 'SNDK', 'TXN', 'UAE', 'WDC',
   ] as string[]),
 };
