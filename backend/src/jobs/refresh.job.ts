@@ -7,7 +7,7 @@ import { fetchFundamentals } from '../services/fundamentals.service';
 import { fetchPriceData } from '../services/price.service';
 import { generateSignal } from '../services/signal.service';
 import { runScreenerPipeline } from './screener.job';
-import { notifyBuySignals, notifyDailySummary, notifyPositionExits } from '../services/telegram.service';
+import { notifyDailySummary } from '../services/telegram.service';
 import { checkExitSignal, computeAdvisory } from '../services/exit.service';
 
 // Finnhub free tier: 60 req/min
@@ -99,7 +99,9 @@ export async function runRefresh(): Promise<void> {
 function runRefreshThenScreener(): void {
   runRefresh()
     .then(async () => {
-      console.log('[refresh] Watchlist done — starting market screener automatically');
+      console.log('[refresh] Watchlist done — waiting 60s for Finnhub rate limit to recover...');
+      await delay(60_000);
+      console.log('[refresh] Starting market screener automatically');
       try {
         await runScreenerPipeline();
       } catch (err: any) {
@@ -111,24 +113,18 @@ function runRefreshThenScreener(): void {
       const screenerSignals  = cache.screener.signals;
       const macro            = cache.macro!;
 
-      // Exit alerts for open positions
-      if (cache.positions.length > 0) {
-        const positionsWithStatus = cache.positions.map((pos) => {
-          const price = cache.prices.get(pos.ticker);
-          if (!price) return { ...pos, currentPrice: null, pnlPct: null, exitSignal: null, advisory: null };
-          const exitSignal = checkExitSignal(pos, price, macro);
-          const advisory   = computeAdvisory(pos, price.price);
-          const pnlPct     = parseFloat((((price.price - pos.entryPrice) / pos.entryPrice) * 100).toFixed(2));
-          return { ...pos, currentPrice: price.price, pnlPct, exitSignal, advisory };
-        });
-        notifyPositionExits(positionsWithStatus).catch((err) => console.warn('[telegram] Exit alerts error:', err.message));
-      }
+      // Build positions with status for exit alerts
+      const positionsWithStatus = cache.positions.map((pos) => {
+        const price = cache.prices.get(pos.ticker);
+        if (!price) return { ...pos, currentPrice: null, pnlPct: null, exitSignal: null, advisory: null };
+        const exitSignal = checkExitSignal(pos, price, macro);
+        const advisory   = computeAdvisory(pos, price.price);
+        const pnlPct     = parseFloat((((price.price - pos.entryPrice) / pos.entryPrice) * 100).toFixed(2));
+        return { ...pos, currentPrice: price.price, pnlPct, exitSignal, advisory };
+      });
 
-      // BUY signals (watchlist only — screener BUYs included in summary)
-      notifyBuySignals(watchlistSignals).catch((err) => console.warn('[telegram] BUY notify error:', err.message));
-
-      // Combined daily summary
-      notifyDailySummary(watchlistSignals, screenerSignals, macro.riskOn, macro.vix)
+      // Single combined message: summary + BUY signals + exit alerts
+      notifyDailySummary(watchlistSignals, screenerSignals, positionsWithStatus, macro.riskOn, macro.vix)
         .catch((err) => console.warn('[telegram] Summary error:', err.message));
     })
     .catch((err) => console.error('[refresh] Run error:', err));

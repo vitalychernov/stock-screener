@@ -22,26 +22,6 @@ async function sendMessage(text: string): Promise<void> {
   }
 }
 
-export async function notifyBuySignals(signals: Signal[]): Promise<void> {
-  if (!isConfigured()) return;
-
-  const buys = signals.filter((s) => s.signal === 'BUY');
-  if (buys.length === 0) return;
-
-  const lines = buys.map((s) => {
-    const entry = s.entryType === 'BREAKOUT'  ? '🔼 Пробой'
-                : s.entryType === 'RECOVERY'  ? '🔄 Отскок'
-                : '🔁 Откат';
-    const stop  = `$${s.stopLoss.toFixed(2)}`;
-    const tp    = `$${s.takeProfit.toFixed(2)}`;
-    return `<b>${s.ticker}</b> ${entry} · Score ${s.score.total} · $${s.price.toFixed(2)} · Stop ${stop} · TP ${tp}`;
-  });
-
-  const text = `📈 <b>BUY Signals (${buys.length})</b>\n\n${lines.join('\n')}`;
-  await sendMessage(text);
-  console.log(`[telegram] Sent ${buys.length} BUY signal(s)`);
-}
-
 export async function notifyExitAlerts(ticker: string, reason: string, pnlPct: number): Promise<void> {
   if (!isConfigured()) return;
   const emoji = pnlPct >= 0 ? '✅' : '🛑';
@@ -49,27 +29,10 @@ export async function notifyExitAlerts(ticker: string, reason: string, pnlPct: n
   await sendMessage(text);
 }
 
-export async function notifyPositionExits(positions: PositionWithStatus[]): Promise<void> {
-  if (!isConfigured()) return;
-
-  const alerts = positions.filter((p) => p.exitSignal !== null);
-  if (alerts.length === 0) return;
-
-  const lines = alerts.map((p) => {
-    const sig    = p.exitSignal!;
-    const emoji  = sig.pnlPct >= 0 ? '✅' : '🛑';
-    const pnl    = `${sig.pnlPct >= 0 ? '+' : ''}${sig.pnlPct.toFixed(1)}%`;
-    return `${emoji} <b>${p.ticker}</b> · ${sig.exitReason} · P&L ${pnl}\n  ${sig.recommendation}`;
-  });
-
-  const text = `⚠️ <b>Exit Alerts (${alerts.length})</b>\n\n${lines.join('\n\n')}`;
-  await sendMessage(text);
-  console.log(`[telegram] Sent ${alerts.length} exit alert(s)`);
-}
-
 export async function notifyDailySummary(
   watchlistSignals: Signal[],
   screenerSignals: Signal[],
+  positions: PositionWithStatus[],
   riskOn: boolean,
   vix: number,
 ): Promise<void> {
@@ -87,27 +50,40 @@ export async function notifyDailySummary(
 
   const allBuys = [...watchlistSignals, ...screenerSignals]
     .filter((s) => s.signal === 'BUY')
-    .sort((a, b) => b.score.total - a.score.total)
-;
+    .sort((a, b) => b.score.total - a.score.total);
+
+  const exitAlerts = positions.filter((p) => p.exitSignal !== null);
 
   const macro  = riskOn ? '🟢 Risk ON' : '🔴 Risk OFF';
   const vixStr = `VIX ${vix.toFixed(1)}`;
 
-  const topBuysLines = allBuys
-    .map((s) => {
-      const entry = s.entryType === 'BREAKOUT' ? '🔼' : s.entryType === 'RECOVERY' ? '🔄' : '🔁';
-      return `  ${entry} <b>${s.ticker}</b> · Score ${s.score.total} · $${s.price.toFixed(2)} · Stop $${s.stopLoss.toFixed(2)}`;
-    })
-    .join('\n');
-
-  const text = [
+  const parts: string[] = [
     `📊 <b>Дневной отчёт</b> · ${macro} · ${vixStr}`,
     ``,
     `📋 <b>Watchlist</b> (${wTotal}): BUY <b>${wBuys}</b> · HOLD ${wHolds} · SKIP ${wSkips}`,
     `🔍 <b>Screener</b> (${sTotal}): BUY <b>${sBuys}</b> · HOLD ${sHolds} · SKIP ${sSkips}`,
-    allBuys.length > 0 ? `\n🎯 <b>Топ BUY сигналы:</b>\n${topBuysLines}` : `\n⛔️ BUY сигналов нет`,
-  ].join('\n');
+  ];
 
-  await sendMessage(text);
-  console.log(`[telegram] Daily summary sent (watchlist ${wTotal}, screener ${sTotal}, buys ${wBuys + sBuys})`);
+  if (allBuys.length > 0) {
+    const buyLines = allBuys.map((s) => {
+      const entry = s.entryType === 'BREAKOUT' ? '🔼' : s.entryType === 'RECOVERY' ? '🔄' : '🔁';
+      return `  ${entry} <b>${s.ticker}</b> · Score ${s.score.total} · $${s.price.toFixed(2)} · Stop $${s.stopLoss.toFixed(2)} · TP $${s.takeProfit.toFixed(2)}`;
+    });
+    parts.push(``, `🎯 <b>BUY сигналы (${allBuys.length}):</b>`, ...buyLines);
+  } else {
+    parts.push(``, `⛔️ BUY сигналов нет`);
+  }
+
+  if (exitAlerts.length > 0) {
+    const exitLines = exitAlerts.map((p) => {
+      const sig   = p.exitSignal!;
+      const emoji = sig.pnlPct >= 0 ? '✅' : '🛑';
+      const pnl   = `${sig.pnlPct >= 0 ? '+' : ''}${sig.pnlPct.toFixed(1)}%`;
+      return `  ${emoji} <b>${p.ticker}</b> · ${sig.exitReason} · P&L ${pnl}`;
+    });
+    parts.push(``, `⚠️ <b>Exit Alerts (${exitAlerts.length}):</b>`, ...exitLines);
+  }
+
+  await sendMessage(parts.join('\n'));
+  console.log(`[telegram] Daily summary sent (watchlist ${wTotal}, screener ${sTotal}, buys ${allBuys.length}, exits ${exitAlerts.length})`);
 }
