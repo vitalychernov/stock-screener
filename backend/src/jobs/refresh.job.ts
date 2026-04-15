@@ -87,12 +87,7 @@ async function runRealRefresh(): Promise<void> {
 }
 
 export async function runRefresh(): Promise<void> {
-  cache.refreshing = true;
-  try {
-    await runRealRefresh();
-  } finally {
-    cache.refreshing = false;
-  }
+  await runRealRefresh();
 }
 
 async function runRefreshThenScreener(notify: boolean): Promise<void> {
@@ -100,16 +95,20 @@ async function runRefreshThenScreener(notify: boolean): Promise<void> {
     console.warn('[refresh] Already running, skipping duplicate call');
     return;
   }
-  await runRefresh();
-  console.log('[refresh] Watchlist done — starting market screener automatically');
+  cache.refreshing = true;
   try {
-    await runScreenerPipeline();
-  } catch (err: any) {
-    console.error('[screener] Auto-run error:', err);
+    await runRealRefresh();
+    console.log('[refresh] Watchlist done — starting market screener automatically');
+    try {
+      await runScreenerPipeline();
+    } catch (err: any) {
+      console.error('[screener] Auto-run error:', err);
+    }
+    // Update timestamp after full cycle (watchlist + screener) completes
+    cache.lastRefresh = new Date().toISOString();
+  } finally {
+    cache.refreshing = false;
   }
-
-  // Update timestamp after full cycle (watchlist + screener) completes
-  cache.lastRefresh = new Date().toISOString();
 
   if (notify) {
     const watchlistSignals = cache.signals;

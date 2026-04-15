@@ -11,7 +11,7 @@ type Tab = 'watchlist' | 'screener' | 'positions';
 const VALID_TABS: Tab[] = ['watchlist', 'screener', 'positions'];
 
 export function Dashboard() {
-  const { macro, signals, lastRefresh, loading, refreshing, refreshTotal, error, notice, loadDashboard, refresh } = useStore();
+  const { macro, signals, lastRefresh, loading, refreshing, refreshTotal, refreshProcessed, error, notice, loadDashboard, refresh } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') ?? 'watchlist';
   const tab: Tab = VALID_TABS.includes(rawTab as Tab) ? (rawTab as Tab) : 'watchlist';
@@ -26,7 +26,7 @@ export function Dashboard() {
 
   return (
     <div style={styles.page}>
-      <MacroBar macro={macro} lastRefresh={lastRefresh} onRefresh={refresh} loading={false} notice={notice} />
+      <MacroBar macro={macro} lastRefresh={lastRefresh} onRefresh={refresh} loading={refreshing} notice={notice} />
 
       <div style={styles.tabs}>
         <button
@@ -62,7 +62,7 @@ export function Dashboard() {
               </span>
             </div>
             {error && <div style={styles.error}>Error: {error}</div>}
-            {refreshing && (
+            {refreshing && (refreshTotal === 0 || refreshProcessed < refreshTotal) && (
               <div style={styles.progressBox}>
                 <div style={styles.spinner} />
                 <span>

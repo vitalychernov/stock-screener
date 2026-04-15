@@ -91,8 +91,9 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
             Updated: {new Date(lastRefresh).toLocaleString()}
           </span>
         )}
-        <button onClick={onRefresh} disabled={loading} style={styles.button}>
-          {loading ? 'Refreshing...' : 'Refresh'}
+        <button onClick={onRefresh} style={styles.button}>
+          {loading && <span style={styles.spinner} />}
+          Refresh
         </button>
       </div>
     </div>
@@ -178,5 +179,17 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
     fontSize: 13,
     fontWeight: 600,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+  },
+  spinner: {
+    width: 11,
+    height: 11,
+    borderRadius: '50%',
+    border: '2px solid rgba(255,255,255,0.4)',
+    borderTopColor: '#fff',
+    animation: 'spin 0.8s linear infinite',
+    flexShrink: 0,
   },
 };
