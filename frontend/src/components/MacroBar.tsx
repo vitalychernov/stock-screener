@@ -6,9 +6,10 @@ interface Props {
   lastRefresh: string | null;
   onRefresh: () => void;
   loading: boolean;
+  notice?: string | null;
 }
 
-export function MacroBar({ macro, lastRefresh, onRefresh, loading }: Props) {
+export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Props) {
   return (
     <div style={styles.bar}>
       <div style={styles.left}>
@@ -26,7 +27,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading }: Props) {
             <Hint text="Индекс страха рынка. Идеально: < 15 (спокойный рынок). 15–20 = умеренная тревога. > 20 = Risk OFF, стратегия переходит в режим ожидания.">
               <span style={styles.metric}>
                 <span style={styles.label}>VIX</span>
-                <span style={{ color: macro.vix > 20 ? '#f87171' : '#86efac' }}>
+                <span style={{ ...styles.value, color: macro.vix > 20 ? '#f87171' : '#86efac' }}>
                   {macro.vix.toFixed(1)}
                 </span>
               </span>
@@ -36,7 +37,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading }: Props) {
               <Hint text="S&P 500 vs его 200-дневная скользящая средняя. SPX выше MA200 = бычий рынок, стратегия активна. Ниже MA200 = медвежий режим, новые входы заблокированы.">
                 <span style={styles.metric}>
                   <span style={styles.label}>SPX / MA200</span>
-                  <span style={{ color: macro.spxAboveMa200 ? '#86efac' : '#f87171' }}>
+                  <span style={{ ...styles.value, color: macro.spxAboveMa200 ? '#86efac' : '#f87171' }}>
                     {macro.spxPrice.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                     <span style={{ color: '#555', fontSize: 11, marginLeft: 3 }}>
                       / {macro.spxMa200.toLocaleString('en-US', { maximumFractionDigits: 0 })}
@@ -70,9 +71,9 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading }: Props) {
               <Hint text="HYG — ETF высокодоходных облигаций, прокси кредитного рынка. HYG выше MA50 = кредитный рынок спокоен, спреды не расширяются. HYG ниже MA50 = кредитный стресс — часто опережает VIX-сигнал на 1–2 недели. Risk OFF если HYG < MA50.">
                 <span style={styles.metric}>
                   <span style={styles.label}>HYG / MA50</span>
-                  <span style={{ color: macro.hygAboveMa50 ? '#86efac' : '#f87171', fontWeight: 600, fontSize: 14 }}>
+                  <span style={{ ...styles.value, color: macro.hygAboveMa50 ? '#86efac' : '#f87171' }}>
                     {macro.hygPrice.toFixed(2)}
-                    <span style={{ color: '#555', fontSize: 11, marginLeft: 3 }}>
+                    <span style={{ color: '#555', fontSize: 10, marginLeft: 3 }}>
                       / {macro.hygMa50.toFixed(2)}
                     </span>
                   </span>
@@ -84,6 +85,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading }: Props) {
       </div>
 
       <div style={styles.right}>
+        {notice && <span style={styles.notice}>{notice}</span>}
         {lastRefresh && (
           <span style={styles.timestamp}>
             Updated: {new Date(lastRefresh).toLocaleString()}
@@ -166,6 +168,7 @@ const styles: Record<string, React.CSSProperties> = {
   label:  { fontSize: 10, color: '#888', textTransform: 'uppercase' },
   value:  { fontSize: 14, color: '#e2e8f0', fontWeight: 600 },
   timestamp: { fontSize: 11, color: '#666' },
+  notice: { fontSize: 11, color: '#94a3b8' },
   button: {
     padding: '5px 14px',
     background: '#3b82f6',

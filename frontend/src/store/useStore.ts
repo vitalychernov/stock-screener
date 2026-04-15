@@ -17,6 +17,7 @@ interface AppStore {
   refreshTotal: number;
   refreshProcessed: number;
   error: string | null;
+  notice: string | null;
   filters: Filters;
 
   setFilter: (key: keyof Filters, value: string | number) => void;
@@ -39,6 +40,7 @@ export const useStore = create<AppStore>((set, get) => ({
   refreshTotal: 0,
   refreshProcessed: 0,
   error: null,
+  notice: null,
   filters: {
     signal: '',
     sector: '',
@@ -108,12 +110,20 @@ export const useStore = create<AppStore>((set, get) => ({
 
   refresh: async () => {
     stopPoll();
-    set({ loading: true, error: null });
+    set({ error: null });
     try {
       await triggerRefresh();
+      // Triggered successfully — clear both lists and start polling
+      set({ signals: [] });
       await get().loadDashboard();
     } catch (err: any) {
-      set({ loading: false, error: err.message });
+      const msg = err.message ?? '';
+      if (msg.toLowerCase().includes('already in progress')) {
+        set({ notice: msg });
+        setTimeout(() => set({ notice: null }), 4000);
+      } else {
+        set({ error: msg });
+      }
     }
   },
 }));

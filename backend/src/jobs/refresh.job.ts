@@ -83,7 +83,6 @@ async function runRealRefresh(): Promise<void> {
     }
   }
 
-  cache.lastRefresh = new Date().toISOString();
   console.log(`[refresh] Done. ${signals.length} signals generated.`);
 }
 
@@ -97,6 +96,10 @@ export async function runRefresh(): Promise<void> {
 }
 
 async function runRefreshThenScreener(notify: boolean): Promise<void> {
+  if (cache.refreshing) {
+    console.warn('[refresh] Already running, skipping duplicate call');
+    return;
+  }
   await runRefresh();
   console.log('[refresh] Watchlist done — starting market screener automatically');
   try {
@@ -104,6 +107,9 @@ async function runRefreshThenScreener(notify: boolean): Promise<void> {
   } catch (err: any) {
     console.error('[screener] Auto-run error:', err);
   }
+
+  // Update timestamp after full cycle (watchlist + screener) completes
+  cache.lastRefresh = new Date().toISOString();
 
   if (notify) {
     const watchlistSignals = cache.signals;
@@ -122,6 +128,10 @@ async function runRefreshThenScreener(notify: boolean): Promise<void> {
     notifyDailySummary(watchlistSignals, screenerSignals, positionsWithStatus, macro.riskOn, macro.vix)
       .catch((err) => console.warn('[telegram] Summary error:', err.message));
   }
+}
+
+export async function runRefreshThenScreenerManual(): Promise<void> {
+  return runRefreshThenScreener(false);
 }
 
 export function startRefreshJob(): void {

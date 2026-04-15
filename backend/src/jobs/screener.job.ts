@@ -14,6 +14,10 @@ function delay(ms: number) {
 }
 
 export async function runScreenerPipeline(): Promise<void> {
+  if (cache.screener.status === 'running') {
+    console.warn('[screener] Already running, skipping duplicate call');
+    return;
+  }
   cache.screener.status = 'running';
   cache.screener.startedAt = new Date().toISOString();
   cache.screener.finishedAt = null;

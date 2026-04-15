@@ -43,18 +43,6 @@ export function FilterBar() {
         </select>
       </div>
 
-      <div style={styles.group}>
-        <label style={styles.label}>Min Score: {filters.minScore}</label>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={filters.minScore}
-          onChange={(e) => setFilter('minScore', Number(e.target.value))}
-          style={{ accentColor: '#3b82f6', cursor: 'pointer' }}
-        />
-      </div>
     </div>
   );
 }

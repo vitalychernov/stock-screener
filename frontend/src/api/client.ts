@@ -53,6 +53,8 @@ export async function fetchAiAnalysis(ticker: string): Promise<{ verdict: AiVerd
 export async function triggerRefresh(): Promise<void> {
   const res = await fetch(`${BASE}/refresh-data`, { method: 'POST' });
   if (!res.ok) throw new Error('Refresh failed');
+  const body = await res.json().catch(() => ({}));
+  if (body.ok === false) throw new Error(body.message ?? 'Refresh failed');
 }
 
 export async function runScreener(): Promise<void> {

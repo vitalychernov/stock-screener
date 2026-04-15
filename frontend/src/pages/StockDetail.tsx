@@ -340,14 +340,6 @@ export function StockDetail() {
                 </span>
               )}
               <button
-                style={{ ...styles.copyBtn, opacity: copySysState === 'copying' ? 0.6 : 1 }}
-                onClick={handleCopySystemPrompt}
-                disabled={copySysState === 'copying'}
-                title="Copy system prompt template (paste once into Grok as instructions)"
-              >
-                {copySysState === 'copied' ? '✓ Copied' : copySysState === 'copying' ? '...' : '⎘ System Prompt'}
-              </button>
-              <button
                 style={{ ...styles.copyBtn, opacity: copyState === 'copying' ? 0.6 : 1 }}
                 onClick={handleCopyPrompt}
                 disabled={copyState === 'copying'}
@@ -369,9 +361,8 @@ export function StockDetail() {
 
           {!aiAnalysis && !aiLoading && !aiError && (
             <div style={styles.aiPlaceholder}>
-              Click <strong>✦ Get AI Analysis</strong> for automated analysis, or manually:
-              copy <strong>⎘ System Prompt</strong> once into Grok as instructions,
-              then <strong>⎘ Copy Data</strong> for each stock.
+              Click <strong>✦ Get AI Analysis</strong> for automated analysis, or manually
+              copy <strong>⎘ Copy Data</strong> and paste into Grok.
             </div>
           )}
 

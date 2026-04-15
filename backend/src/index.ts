@@ -23,13 +23,17 @@ app.use('/screener', screenerRouter);
 app.use('/positions', positionsRouter);
 
 app.post('/refresh-data', async (_req, res) => {
-  const { runRefresh } = await import('./jobs/refresh.job');
-  try {
-    await runRefresh();
-    res.json({ ok: true, message: 'Refresh completed' });
-  } catch (err: any) {
-    res.status(500).json({ ok: false, message: err.message });
+  const { cache } = await import('./cache/store');
+  if (cache.refreshing) {
+    return res.json({ ok: false, message: 'Refresh already in progress' });
   }
+  // Reset both lists immediately so UI shows empty state
+  cache.signals = [];
+  cache.screener.signals = [];
+  cache.screener.status = 'idle';
+  const { runRefreshThenScreenerManual } = await import('./jobs/refresh.job');
+  runRefreshThenScreenerManual().catch((err: any) => console.error('[refresh] Manual run error:', err));
+  res.json({ ok: true, message: 'Refresh started' });
 });
 
 app.get('/health', (_req, res) => {

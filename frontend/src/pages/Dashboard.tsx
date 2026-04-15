@@ -11,7 +11,7 @@ type Tab = 'watchlist' | 'screener' | 'positions';
 const VALID_TABS: Tab[] = ['watchlist', 'screener', 'positions'];
 
 export function Dashboard() {
-  const { macro, signals, lastRefresh, loading, refreshing, refreshTotal, error, loadDashboard, refresh } = useStore();
+  const { macro, signals, lastRefresh, loading, refreshing, refreshTotal, error, notice, loadDashboard, refresh } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') ?? 'watchlist';
   const tab: Tab = VALID_TABS.includes(rawTab as Tab) ? (rawTab as Tab) : 'watchlist';
@@ -26,7 +26,7 @@ export function Dashboard() {
 
   return (
     <div style={styles.page}>
-      <MacroBar macro={macro} lastRefresh={lastRefresh} onRefresh={refresh} loading={loading} />
+      <MacroBar macro={macro} lastRefresh={lastRefresh} onRefresh={refresh} loading={false} notice={notice} />
 
       <div style={styles.tabs}>
         <button
@@ -148,6 +148,10 @@ const styles: Record<string, React.CSSProperties> = {
   count: { fontSize: 13, color: '#888' },
   error: {
     background: '#3b0a0a', border: '1px solid #7f1d1d', color: '#fca5a5',
+    padding: '10px 14px', borderRadius: 6, marginBottom: 12, fontSize: 13,
+  },
+  notice: {
+    background: '#1e1e2e', border: '1px solid #2d2d3d', color: '#94a3b8',
     padding: '10px 14px', borderRadius: 6, marginBottom: 12, fontSize: 13,
   },
   loadingBox: {
