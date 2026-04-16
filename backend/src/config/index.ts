@@ -51,9 +51,9 @@ export const config = {
   takeProfitAtrMultiplier: 4.0,
   recoveryTakeProfitMultiplier: 3.0,  // more conservative — trend not yet confirmed
 
-  // Cron schedule: 5:30 PM EST = 22:30 UTC, weekdays only (Mon–Fri)
+  // Cron schedule: 5:30 PM EDT = 21:30 UTC, weekdays only (Mon–Fri)
   // Runs ~90 min after market close so Yahoo Finance has final EOD data
-  refreshCron: process.env.REFRESH_CRON || '30 22 * * 1-5',
+  refreshCron: process.env.REFRESH_CRON || '30 21 * * 1-5',
 
   universe: ([
     // Mega cap tech

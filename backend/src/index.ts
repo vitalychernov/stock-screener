@@ -7,6 +7,7 @@ import { macroRouter } from './routes/macro.route';
 import { screenerRouter } from './routes/screener.route';
 import { positionsRouter } from './routes/positions.route';
 import { startRefreshJob } from './jobs/refresh.job';
+import { authMiddleware } from './middleware/auth';
 
 dotenv.config();
 
@@ -15,6 +16,21 @@ const PORT = process.env.PORT || 3001;
 
 app.use(cors());
 app.use(express.json());
+
+// Public: login endpoint
+app.post('/auth/login', (req, res) => {
+  const password = process.env.APP_PASSWORD || '';
+  if (!password) return res.json({ token: '' }); // auth disabled
+  const { password: input } = req.body;
+  if (input === password) {
+    res.json({ token: password });
+  } else {
+    res.status(401).json({ error: 'Invalid password' });
+  }
+});
+
+// All routes below require auth
+app.use(authMiddleware);
 
 app.use('/signals', signalsRouter);
 app.use('/stock', stockRouter);

@@ -1,9 +1,15 @@
 import { AiVerdict, MacroState, SignalsResponse, StockDetail } from '../types';
+import { getToken } from '../auth';
 
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
+function authHeaders(): Record<string, string> {
+  const token = getToken();
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+}
+
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`);
+  const res = await fetch(`${BASE}${path}`, { headers: authHeaders() });
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${path}`);
   return res.json() as Promise<T>;
 }
@@ -42,7 +48,7 @@ export async function fetchAiSystemPrompt(): Promise<string> {
 }
 
 export async function fetchAiAnalysis(ticker: string): Promise<{ verdict: AiVerdict; analysis: string; generatedAt: string; cached: boolean; provider: string }> {
-  const res = await fetch(`${BASE}/stock/${ticker}/ai-analysis`, { method: 'POST' });
+  const res = await fetch(`${BASE}/stock/${ticker}/ai-analysis`, { method: 'POST', headers: authHeaders() });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error((body as any).error ?? `AI analysis failed for ${ticker}`);
@@ -51,14 +57,14 @@ export async function fetchAiAnalysis(ticker: string): Promise<{ verdict: AiVerd
 }
 
 export async function triggerRefresh(): Promise<void> {
-  const res = await fetch(`${BASE}/refresh-data`, { method: 'POST' });
+  const res = await fetch(`${BASE}/refresh-data`, { method: 'POST', headers: authHeaders() });
   if (!res.ok) throw new Error('Refresh failed');
   const body = await res.json().catch(() => ({}));
   if (body.ok === false) throw new Error(body.message ?? 'Refresh failed');
 }
 
 export async function runScreener(): Promise<void> {
-  const res = await fetch(`${BASE}/screener/run`, { method: 'POST' });
+  const res = await fetch(`${BASE}/screener/run`, { method: 'POST', headers: authHeaders() });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error((body as any).error ?? 'Screener failed');
@@ -78,21 +84,21 @@ export async function fetchPositions(): Promise<{ count: number; positions: Posi
 export async function addPosition(pos: Omit<OpenPosition, 'entryDate' | 'originalStop' | 'sharesRemaining' | 'partialExits'> & { entryAtr?: number }): Promise<void> {
   const res = await fetch(`${BASE}/positions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(pos),
   });
   if (!res.ok) throw new Error('Failed to add position');
 }
 
 export async function deletePosition(ticker: string): Promise<void> {
-  const res = await fetch(`${BASE}/positions/${ticker}`, { method: 'DELETE' });
+  const res = await fetch(`${BASE}/positions/${ticker}`, { method: 'DELETE', headers: authHeaders() });
   if (!res.ok) throw new Error('Failed to delete position');
 }
 
 export async function updatePositionStop(ticker: string, stopLoss: number): Promise<void> {
   const res = await fetch(`${BASE}/positions/${ticker}/stop`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ stopLoss }),
   });
   if (!res.ok) throw new Error('Failed to update stop');
@@ -101,7 +107,7 @@ export async function updatePositionStop(ticker: string, stopLoss: number): Prom
 export async function takePartialExit(ticker: string, price: number): Promise<void> {
   const res = await fetch(`${BASE}/positions/${ticker}/partial-exit`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ price }),
   });
   if (!res.ok) throw new Error('Failed to record partial exit');

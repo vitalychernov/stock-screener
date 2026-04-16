@@ -33,8 +33,8 @@ export async function notifyDailySummary(
   watchlistSignals: Signal[],
   screenerSignals: Signal[],
   positions: PositionWithStatus[],
-  riskOn: boolean,
-  vix: number,
+  _riskOn: boolean,
+  _vix: number,
 ): Promise<void> {
   if (!isConfigured()) return;
 
@@ -54,11 +54,8 @@ export async function notifyDailySummary(
 
   const exitAlerts = positions.filter((p) => p.exitSignal !== null);
 
-  const macro  = riskOn ? '🟢 Risk ON' : '🔴 Risk OFF';
-  const vixStr = `VIX ${vix.toFixed(1)}`;
-
   const parts: string[] = [
-    `📊 <b>Дневной отчёт</b> · ${macro} · ${vixStr}`,
+    `📊 <b>Дневной отчёт</b>`,
     ``,
     `📋 <b>Watchlist</b> (${wTotal}): BUY <b>${wBuys}</b> · HOLD ${wHolds} · SKIP ${wSkips}`,
     `🔍 <b>Screener</b> (${sTotal}): BUY <b>${sBuys}</b> · HOLD ${sHolds} · SKIP ${sSkips}`,
