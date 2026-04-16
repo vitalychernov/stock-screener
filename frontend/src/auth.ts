@@ -15,3 +15,4 @@ export function clearToken() {
 export function isLoggedIn(): boolean {
   return !!localStorage.getItem(KEY);
 }
+
