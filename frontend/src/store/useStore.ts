@@ -76,7 +76,7 @@ export const useStore = create<AppStore>((set, get) => ({
       });
 
       // Poll every 1.5s while backend is refreshing to show live progress
-      if (data.refreshing || data.signals.length === 0) {
+      if (data.refreshing) {
         pollTimer = setInterval(async () => {
           try {
             const [freshMacro, freshData] = await Promise.all([
