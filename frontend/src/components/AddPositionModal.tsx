@@ -11,13 +11,9 @@ interface Props {
 type InputMode = 'shares' | 'dollars';
 
 export function AddPositionModal({ signal, onClose, onAdded }: Props) {
-  const [mode, setMode] = useState<InputMode>('shares');
-  const [sharesInput, setSharesInput] = useState(
-    signal.positionSize?.shares ? String(signal.positionSize.shares) : ''
-  );
-  const [dollarsInput, setDollarsInput] = useState(
-    signal.positionSize?.dollarAmount ? String(Math.round(signal.positionSize.dollarAmount)) : ''
-  );
+  const [mode, setMode] = useState<InputMode>('dollars');
+  const [sharesInput, setSharesInput] = useState('');
+  const [dollarsInput, setDollarsInput] = useState('1000');
   const [entryPrice, setEntryPrice] = useState(String(signal.price.toFixed(2)));
   const [stopLoss, setStopLoss] = useState(String(signal.stopLoss.toFixed(2)));
   const [takeProfit, setTakeProfit] = useState(String(signal.takeProfit.toFixed(2)));

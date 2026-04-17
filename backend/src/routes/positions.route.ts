@@ -2,11 +2,25 @@ import { Router, Request, Response } from 'express';
 import { cache } from '../cache/store';
 import { checkExitSignal, computeAdvisory } from '../services/exit.service';
 import { OpenPosition } from '../types/positions';
+import { loadPositionsFromDb, savePositionsToDb } from '../data/positions-db';
 import { loadPositionsFromFile, savePositionsToFile } from '../data/positions-file';
 
+const useDb = !!process.env.DATABASE_URL;
+
+async function loadPositions() {
+  return useDb ? loadPositionsFromDb() : Promise.resolve(loadPositionsFromFile());
+}
+async function savePositions(positions: OpenPosition[]) {
+  return useDb ? savePositionsToDb(positions) : Promise.resolve(savePositionsToFile(positions));
+}
+
 // Load persisted positions into cache on startup
-cache.positions = loadPositionsFromFile();
-console.log(`[positions] Loaded ${cache.positions.length} positions from file`);
+loadPositions().then(positions => {
+  cache.positions = positions;
+  console.log(`[positions] Loaded ${positions.length} positions from ${useDb ? 'DB' : 'file'}`);
+}).catch(err => {
+  console.error('[positions] Failed to load positions:', err.message);
+});
 
 export const positionsRouter = Router();
 
@@ -34,7 +48,7 @@ positionsRouter.get('/', (_req: Request, res: Response) => {
 });
 
 // POST /positions — add a new position
-positionsRouter.post('/', (req: Request, res: Response) => {
+positionsRouter.post('/', async (req: Request, res: Response) => {
   const body = req.body as Partial<OpenPosition>;
   const { ticker, entryPrice, entryDate, stopLoss, takeProfit, shares, entryAtr } = body;
 
@@ -66,12 +80,12 @@ positionsRouter.post('/', (req: Request, res: Response) => {
     cache.positions.push(position);
   }
 
-  savePositionsToFile(cache.positions);
+  await savePositions(cache.positions);
   res.json({ ok: true, position });
 });
 
 // PATCH /positions/:ticker/stop — update trailing stop
-positionsRouter.patch('/:ticker/stop', (req: Request, res: Response) => {
+positionsRouter.patch('/:ticker/stop', async (req: Request, res: Response) => {
   const ticker = req.params.ticker.toUpperCase();
   const { stopLoss } = req.body as { stopLoss: number };
 
@@ -87,12 +101,12 @@ positionsRouter.patch('/:ticker/stop', (req: Request, res: Response) => {
   }
 
   pos.stopLoss = parseFloat(Number(stopLoss).toFixed(2));
-  savePositionsToFile(cache.positions);
+  await savePositions(cache.positions);
   res.json({ ok: true, stopLoss: pos.stopLoss });
 });
 
 // POST /positions/:ticker/partial-exit — take 50% off the table
-positionsRouter.post('/:ticker/partial-exit', (req: Request, res: Response) => {
+positionsRouter.post('/:ticker/partial-exit', async (req: Request, res: Response) => {
   const ticker = req.params.ticker.toUpperCase();
   const { price } = req.body as { price: number };
 
@@ -120,17 +134,16 @@ positionsRouter.post('/:ticker/partial-exit', (req: Request, res: Response) => {
   });
   pos.sharesRemaining -= exitShares;
 
-  // Move stop to breakeven after partial exit
   if (pos.stopLoss < pos.entryPrice) {
     pos.stopLoss = parseFloat(pos.entryPrice.toFixed(2));
   }
 
-  savePositionsToFile(cache.positions);
+  await savePositions(cache.positions);
   res.json({ ok: true, exitShares, sharesRemaining: pos.sharesRemaining, newStop: pos.stopLoss });
 });
 
 // DELETE /positions/:ticker — remove a position
-positionsRouter.delete('/:ticker', (req: Request, res: Response) => {
+positionsRouter.delete('/:ticker', async (req: Request, res: Response) => {
   const ticker = req.params.ticker.toUpperCase();
   const before = cache.positions.length;
   cache.positions = cache.positions.filter((p) => p.ticker !== ticker);
@@ -140,6 +153,6 @@ positionsRouter.delete('/:ticker', (req: Request, res: Response) => {
     return;
   }
 
-  savePositionsToFile(cache.positions);
+  await savePositions(cache.positions);
   res.json({ ok: true, message: `Position ${ticker} removed` });
 });
