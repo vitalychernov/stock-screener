@@ -43,6 +43,7 @@ export interface Signal {
   price: number;
   stopLoss: number;
   takeProfit: number;
+  takeProfit2?: number;
   riskRewardRatio: number;
   positionSize: PositionSize;
   atr: number;
@@ -154,6 +155,7 @@ export interface OpenPosition {
   stopLoss:        number;
   originalStop:    number;
   takeProfit:      number;
+  takeProfit2?:    number;
   shares:          number;
   sharesRemaining: number;
   entryAtr:        number;

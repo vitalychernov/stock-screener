@@ -245,7 +245,10 @@ export function PositionsPanel() {
                       )}
                     </td>
 
-                    <td style={{ ...styles.td, color: '#86efac' }}>${fmt(p.takeProfit)}</td>
+                    <td style={{ ...styles.td, color: '#86efac' }}>
+                      ${fmt(p.takeProfit)}
+                      {p.takeProfit2 && <div style={{ color: '#4ade80', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(p.takeProfit2)}</div>}
+                    </td>
 
                     {/* Actions: Take ½ button, exit badge */}
                     <td style={styles.td}>

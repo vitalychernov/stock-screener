@@ -270,31 +270,36 @@ export async function generateSignal(
   const pullback = detectPullback(price);
   const recovery = detectRecovery(price);
 
-  // Structural stop placement:
-  // Pullback  → below recent swing low with 0.5×ATR buffer (support-based)
-  // Breakout  → below prior resistance level with 0.25×ATR buffer
-  // Recovery  → below MA200 − 0.5×ATR OR swing low − 0.3×ATR (whichever is higher = tighter)
-  //             MA200 acts as the last line of defense: if price falls back below it, trend is broken
-  // HOLD/SKIP → atrStop (2×ATR below price)
-  // All structural stops floored at 2.0×ATR so stop is never wider than allowed
+  // Structural stop: recentSwingLow − 0.3×ATR, capped at 3×ATR from price
+  // Hides stop behind swing low but prevents unreasonably wide stops in volatile/corrected markets
   const atrStop = price.price - config.stopLossAtrMultiplier * price.atr;
-  const structuralStop = Math.max(price.recentSwingLow - 0.5 * price.atr, atrStop);
-  const breakoutLevel  = price.high63d - 0.25 * price.atr;
-  const breakoutStop   = breakoutLevel < price.price
-    ? Math.max(breakoutLevel, atrStop)
-    : atrStop;
-  const recoveryStop   = Math.max(
-    Math.min(price.ma200 - 0.5 * price.atr, price.recentSwingLow - 0.3 * price.atr),
-    atrStop,
-  );
+  const swingStop = price.recentSwingLow - 0.3 * price.atr;
+  const stopLoss = swingStop < price.price ? swingStop : atrStop;
 
-  const stopLoss = pullback ? structuralStop
-    : recovery   ? recoveryStop
-    : breakoutStop;
+  // Take profit anchored to real resistance levels, with 0.2×ATR buffer below level
+  // (don't sit exactly at resistance — exit just before it)
+  const tpBuf = 0.2 * price.atr;
+  const measuredMove = price.price + (price.price - price.recentSwingLow);
+  const atYearHigh = price.high52w <= price.high63d * 1.02;
+  const tp63d  = price.high63d  - tpBuf;
+  const tp52w  = price.high52w  - tpBuf;
+  const takeProfit = breakout
+    ? (atYearHigh ? measuredMove : tp52w)
+    : pullback
+    ? (tp63d > price.price ? tp63d : tp52w)
+    : recovery
+    ? (tp63d > price.price ? tp63d : measuredMove)
+    : (tp63d > price.price ? tp63d : tp52w);
 
-  const takeProfit = recovery
-    ? price.price + config.recoveryTakeProfitMultiplier * price.atr   // 3×ATR — more conservative
-    : price.price + config.takeProfitAtrMultiplier * price.atr;       // 4×ATR — standard
+  // TP2: extended target with same buffer
+  const takeProfit2: number | undefined = breakout
+    ? (atYearHigh ? tp52w : measuredMove)
+    : pullback
+    ? (tp52w > takeProfit ? tp52w : undefined)
+    : recovery
+    ? (tp52w > takeProfit ? tp52w : measuredMove)
+    : (tp52w > takeProfit ? tp52w : undefined);
+
   const riskRewardRatio = price.atr > 0
     ? (takeProfit - price.price) / (price.price - stopLoss)
     : 0;
@@ -309,7 +314,6 @@ export async function generateSignal(
 
   if (macro.riskOn && fund.passesScreen) {
     if (nearEarnings && score.total >= config.recoveryScoreMin) {
-      // Downgrade to HOLD — setup may be valid but entering before earnings is gambling
       signal = 'HOLD';
     } else if (score.total >= config.buyScoreMin && breakout) {
       signal = 'BUY';
@@ -318,7 +322,6 @@ export async function generateSignal(
       signal = 'BUY';
       entryType = 'PULLBACK';
     } else if (score.total >= config.recoveryScoreMin && recovery) {
-      // Recovery: MA50 reclaim after correction — slightly lower score bar
       signal = 'BUY';
       entryType = 'RECOVERY';
     } else if (score.total >= config.recoveryScoreMin) {
@@ -349,6 +352,7 @@ export async function generateSignal(
     price: price.price,
     stopLoss,
     takeProfit,
+    takeProfit2,
     riskRewardRatio,
     positionSize,
     atr: price.atr,

@@ -50,7 +50,7 @@ positionsRouter.get('/', (_req: Request, res: Response) => {
 // POST /positions — add a new position
 positionsRouter.post('/', async (req: Request, res: Response) => {
   const body = req.body as Partial<OpenPosition>;
-  const { ticker, entryPrice, entryDate, stopLoss, takeProfit, shares, entryAtr } = body;
+  const { ticker, entryPrice, entryDate, stopLoss, takeProfit, takeProfit2, shares, entryAtr } = body;
 
   if (!ticker || !entryPrice) {
     res.status(400).json({ error: 'ticker and entryPrice are required' });
@@ -67,6 +67,7 @@ positionsRouter.post('/', async (req: Request, res: Response) => {
     stopLoss:        sl,
     originalStop:    sl,
     takeProfit:      Number(takeProfit ?? 0),
+    takeProfit2:     takeProfit2 ? Number(takeProfit2) : undefined,
     shares:          sh,
     sharesRemaining: sh,
     entryAtr:        Number(entryAtr ?? 0),

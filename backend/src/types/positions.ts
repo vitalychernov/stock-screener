@@ -11,6 +11,7 @@ export interface OpenPosition {
   stopLoss:        number;   // current stop (can be updated by user)
   originalStop:    number;   // locked at entry — never changes
   takeProfit:      number;
+  takeProfit2?:    number;
   shares:          number;   // original share count
   sharesRemaining: number;   // decreases after partial exits
   entryAtr:        number;   // ATR at entry — used for trailing stop math

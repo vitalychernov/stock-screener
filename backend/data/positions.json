@@ -2,13 +2,13 @@
   {
     "ticker": "SMCI",
     "entryPrice": 25.26,
-    "entryDate": "2026-04-12T01:33:25.972Z",
+    "entryDate": "2026-04-17T18:29:03.359Z",
     "stopLoss": 22.09,
     "originalStop": 22.09,
     "takeProfit": 31.59,
-    "shares": 31,
-    "sharesRemaining": 31,
-    "entryAtr": 1.5828571319580078,
+    "shares": 39,
+    "sharesRemaining": 39,
+    "entryAtr": 1.4385712487357003,
     "partialExits": []
   }
 ]

@@ -75,6 +75,7 @@ export interface PriceData {
   rsVsSpxSlope: number;     // RS vs SPX now minus RS vs SPX 10 days ago (positive = RS line rising)
   rsVsSector: number;       // stock return / sector ETF return over last 20 days (>1 = sector leader)
   high63d: number;          // 3-month high (63 trading days) for breakout detection
+  high52w: number;          // 52-week high for take profit targeting
   breakoutConfirmed: boolean; // last 2 closes above 3-month high (no false breakout)
   priceHistory: { date: string; open: number; high: number; low: number; close: number; volume: number }[];
   updatedAt: string;
@@ -108,6 +109,7 @@ export interface Signal {
   price: number;
   stopLoss: number;
   takeProfit: number;
+  takeProfit2?: number;
   riskRewardRatio: number;
   // Position sizing at default 1% portfolio risk ($10k portfolio)
   positionSize: PositionSize;

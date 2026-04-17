@@ -244,6 +244,7 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   const high20d = Math.max(...highs.slice(-21, -1));
   const high50d = Math.max(...highs.slice(-51, -1));
   const high63d = Math.max(...highs.slice(-64, -1)); // 3-month high for breakout detection
+  const high52w = highs.length >= 253 ? Math.max(...highs.slice(-253, -1)) : Math.max(...highs);
   const ma20 = sma(closes, 20);
   const ma50 = sma(closes, 50);
   const ma200 = sma(closes, 200);
@@ -304,6 +305,7 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
     high20d,
     high50d,
     high63d,
+    high52w,
     ma20,
     ma50,
     ma200,

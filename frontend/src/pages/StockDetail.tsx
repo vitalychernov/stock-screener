@@ -316,7 +316,10 @@ export function StockDetail() {
                 <InfoRow label="MA20 Slope" value={`${fmt(price.ma20Slope, 2)}%`} valueColor={price.ma20Slope > 0 ? '#86efac' : '#f87171'} hint="Наклон MA20 за последние 5 дней в %. Положительный = тренд ещё растёт. Отрицательный = MA20 выравнивается или разворачивается вниз." />
                 <InfoRow label="Uptrend (ADX)" value={price.isUptrend ? 'Yes' : 'No'} valueColor={price.isUptrend ? '#86efac' : '#888'} hint="Подтверждение аптренда через ADX(14). Условия: MA20>MA50>MA200, наклон MA20>0, ADX>20, +DI>−DI. Без этого вход по откату не открывается." />
                 <InfoRow label="Stop Loss" value={`$${fmt(signal.stopLoss)}`} valueColor="#f87171" hint="Уровень выхода при неблагоприятном движении. Для отката — под последним swing low −0.5×ATR. Максимум: 2×ATR от входа." />
-                <InfoRow label="Take Profit" value={`$${fmt(signal.takeProfit)}`} valueColor="#86efac" hint="Целевой уровень фиксации прибыли. Стандартно: вход + 4×ATR (R:R ≈ 2:1). Для отскока: вход + 3×ATR (консервативнее)." />
+                <InfoRow label="Take Profit 1" value={`$${fmt(signal.takeProfit)}`} valueColor="#86efac" hint="Первый целевой уровень — ближайшее сопротивление (high63d). Рекомендуется зафиксировать 50% позиции." />
+                {signal.takeProfit2 && (
+                  <InfoRow label="Take Profit 2" value={`$${fmt(signal.takeProfit2)}`} valueColor="#4ade80" hint="Расширенный таргет — 52-недельный максимум или measured move. Держать оставшуюся часть позиции." />
+                )}
                 <InfoRow label="Risk/Reward" value={`${fmt(signal.riskRewardRatio, 1)}x`} hint="Соотношение потенциальной прибыли к риску. Идеально: ≥2.0x. Означает: на каждый $1 риска — $2 потенциальной прибыли." />
                 {signal.earningsDate && (
                   <InfoRow label="Next Earnings" value={signal.earningsDate} valueColor="#f59e0b" />

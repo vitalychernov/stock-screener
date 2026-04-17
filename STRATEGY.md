@@ -151,8 +151,9 @@ AND RS vs SPX ≥ 0.97
 AND RSI между 40 и 65
 ```
 
-**Стоп:** max(recentSwingLow − 0.5×ATR, entry − 2.0×ATR)  
-**Тейк-профит:** entry + 4.0×ATR (R:R ≈ 2:1)
+**Стоп:** recentSwingLow − 0.3×ATR (структурный — за swing low)  
+**TP1:** high63d − 0.2×ATR (ближайшее сопротивление, чуть не доходим)  
+**TP2:** high52w − 0.2×ATR (расширенный таргет, если высота выше TP1)
 
 ---
 
@@ -173,8 +174,9 @@ AND RSI между 40 и 65
 AND RS vs SPX ≥ 0.95
 ```
 
-**Стоп:** max(min(MA200 − 0.5×ATR, swingLow − 0.3×ATR), entry − 2.0×ATR)  
-**Тейк-профит:** entry + 3.0×ATR (консервативнее — тренд ещё не подтверждён)
+**Стоп:** recentSwingLow − 0.3×ATR (дно коррекции — если пробито, идея отменяется)  
+**TP1:** high63d − 0.2×ATR (первый таргет после восстановления)  
+**TP2:** high52w − 0.2×ATR (расширенный таргет)
 
 ---
 
@@ -189,8 +191,9 @@ AND RSI < 75                               ← расширен с 70: силь�
 AND RS vs SPX ≥ 1.0
 ```
 
-**Стоп:** max(high63d − 0.25×ATR, entry − 2.0×ATR)  
-**Тейк-профит:** entry + 4.0×ATR
+**Стоп:** recentSwingLow − 0.3×ATR (за базу консолидации перед пробоем)  
+**TP1:** high52w − 0.2×ATR (годовой максимум); если уже на годовом хае → measured move = entry + (entry − swingLow)  
+**TP2:** measured move (если TP1 = high52w) или высший уровень
 
 > В периоды рыночной коррекции (большинство акций на 10–30% ниже своих 3М хаёв) пробой практически не работает. Стратегия правильно фокусируется на Откате и Отскоке.
 
@@ -239,15 +242,20 @@ ADX вычисляется через сглаживание Уайлдера: +
 
 **Файл:** `backend/src/services/position.service.ts`
 
-### Stop Loss по типу входа
+### Stop Loss и Take Profit по типу входа
 
-| Паттерн | Stop Loss | Take Profit |
-|---------|-----------|-------------|
-| Откат | max(swingLow − 0.5×ATR, entry − 2×ATR) | entry + 4×ATR |
-| Отскок | max(min(MA200 − 0.5×ATR, swingLow − 0.3×ATR), entry − 2×ATR) | entry + 3×ATR |
-| Пробой | max(high63d − 0.25×ATR, entry − 2×ATR) | entry + 4×ATR |
+Стоп всегда структурный — прячется за реальный уровень поддержки (swing low).  
+Тейк привязан к реальному сопротивлению с буфером 0.2×ATR (выходим чуть до уровня).
 
-MA200 — последняя линия защиты для Отскока: если цена вернулась ниже неё, тренд сломан.
+| Паттерн | Stop Loss | TP1 | TP2 |
+|---------|-----------|-----|-----|
+| Откат | recentSwingLow − 0.3×ATR | high63d − 0.2×ATR | high52w − 0.2×ATR |
+| Отскок | recentSwingLow − 0.3×ATR | high63d − 0.2×ATR | high52w − 0.2×ATR |
+| Пробой | recentSwingLow − 0.3×ATR | high52w − 0.2×ATR | measured move |
+| HOLD/SKIP | recentSwingLow − 0.3×ATR | high63d − 0.2×ATR | high52w − 0.2×ATR |
+
+**Measured move** (Пробой на годовом хае): entry + (entry − recentSwingLow)  
+**R:R** отображается в таблице с цветом: ≥2x зелёный, 1.5–2x жёлтый, <1.5x красный. Не блокирует сигнал — решение за трейдером.
 
 ### Размер позиции (1% риска на сделку, корректировка по VIX)
 
@@ -368,10 +376,13 @@ Net Margin > 20% — уровень NVDA, AAPL, V, MA. Отсекает боль
 - **ADX(14) uptrend detection** — заменил HH/HL (убирает ложные negative на CTRA, CF, NEM)
 - RSI 40–65 для Отката и Отскока (расширен с 45–58 по рекомендации Grok)
 - Volume decay < 1.2× для Отката (расширен с 0.9× по рекомендации Grok)
-- Структурный стоп: по swing low, MA200, уровню пробоя
+- **Структурный стоп**: recentSwingLow − 0.3×ATR для всех типов входа
+- **Двойной тейк (TP1/TP2)**: TP1 = ближайшее сопротивление, TP2 = расширенный таргет (high52w / measured move)
+- **R:R в таблице сигналов** с цветовой индикацией (≥2x зелёный, 1.5–2x жёлтый, <1.5x красный)
+- **high52w** как уровень для тейков (52-недельный максимум)
 - waitFor: выбор ближайшего сетапа с tiebreaker по дистанции до триггера
 - Earnings filter: BUY → HOLD если отчёт в 7 дней
-- ATR-based Stop/TP, Position Sizing (1% риска)
+- Position Sizing (1% риска, корректировка по VIX)
 - Trailing Stop advisor (+1.5R → BE, +2R → lock 1R)
 - Partial exit (Take ½)
 - Exit сигналы (SL, TP, Risk OFF, Structural Breakdown)
