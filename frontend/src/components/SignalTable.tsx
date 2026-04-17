@@ -186,7 +186,7 @@ function SignalRow({ s, added, onNavigate, onAdd }: RowProps) {
         ${fmt(s.takeProfit)}
         {s.takeProfit2 && <div style={{ color: '#4ade80', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(s.takeProfit2)}</div>}
       </td>
-      <td style={{ ...styles.td, color: s.riskRewardRatio >= 2 ? '#86efac' : s.riskRewardRatio >= 1.5 ? '#fbbf24' : '#f87171', fontSize: 12 }}>
+      <td style={{ ...styles.td, color: s.riskRewardRatio >= 1.95 ? '#86efac' : s.riskRewardRatio >= 1.4 ? '#fbbf24' : '#f87171', fontSize: 12 }}>
         {fmt(s.riskRewardRatio, 1)}x
       </td>
       <td style={{ ...styles.td, color: '#94a3b8', fontSize: 12 }}>{s.sector}</td>

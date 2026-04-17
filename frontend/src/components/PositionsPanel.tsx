@@ -173,6 +173,7 @@ export function PositionsPanel() {
                 <th style={{ ...styles.th, textAlign: 'right' }}>Total Gain %</th>
                 <th style={styles.th}>Stop</th>
                 <th style={styles.th}>Target</th>
+                <th style={styles.th}>R:R</th>
                 <th style={styles.th}>Actions</th>
                 <th style={styles.th}></th>
               </tr>
@@ -249,6 +250,19 @@ export function PositionsPanel() {
                       ${fmt(p.takeProfit)}
                       {p.takeProfit2 && <div style={{ color: '#4ade80', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(p.takeProfit2)}</div>}
                     </td>
+
+                    {/* R:R: dynamic — updates when stop or TP changes */}
+                    {(() => {
+                      const risk = p.entryPrice - p.stopLoss;
+                      const reward = p.takeProfit - p.entryPrice;
+                      const rr = risk > 0 ? reward / risk : 0;
+                      const rrColor = rr >= 1.95 ? '#86efac' : rr >= 1.4 ? '#fbbf24' : '#f87171';
+                      return (
+                        <td style={{ ...styles.td, color: rrColor, fontSize: 12 }}>
+                          {fmt(rr, 1)}x
+                        </td>
+                      );
+                    })()}
 
                     {/* Actions: Take ½ button, exit badge */}
                     <td style={styles.td}>
