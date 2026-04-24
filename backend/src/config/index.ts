@@ -76,6 +76,7 @@ export const config = {
     // 'LIN', 'NEE',
     // Custom watchlist
     'SMCI', 'TMC', 'NVTS', 'NRGV', 'IONQ',
+    'GRRR', 'AMPX', 'IREN', 'LTBR', 'RDW', 'NMRA', 'SGML', 'SMR', 'WYFI', 'ZETA',
     // ── Watchlist 2025-04-15 ────────────────────────────────────────────────
     'HOOD', 'COIN', 'MSTR', 'MARA', 'AMD', 'AVGO', 'MU', 'WDC', 'ORCL',
     'APP', 'TTD', 'WDAY', 'ADBE', 'CRM', 'INTU', 'EPAM', 'CSGP', 'FICO', 'PYPL',
