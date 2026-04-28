@@ -24,7 +24,7 @@ const SCREENER_FILTERS = [
   'fa_debteq_u1',         // Debt/Equity < 1
 ].join(',');
 
-const SCREENER_URL = `https://finviz.com/screener.ashx?v=111&f=${SCREENER_FILTERS}&o=-volume&r=`;
+const SCREENER_URL = `https://finviz.com/screener?v=111&f=${SCREENER_FILTERS}&o=-volume&r=`;
 
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -48,8 +48,8 @@ function parseTotalFromHtml(html: string): number | null {
 
 function parseTickersFromHtml(html: string): string[] {
   const tickers: string[] = [];
-  // Finviz renders tickers as: href="quote.ashx?t=TICKER&..."
-  const regex = /quote\.ashx\?t=([A-Z]{1,5})&/g;
+  // Finviz renders tickers as: href="quote?t=TICKER&..." (removed .ashx in 2026)
+  const regex = /quote(?:\.ashx)?\?t=([A-Z]{1,5})&/g;
   let match;
   const seen = new Set<string>();
   while ((match = regex.exec(html)) !== null) {
