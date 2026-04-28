@@ -21,7 +21,7 @@ jobs:
             cd ~/stock-screener
             git pull origin master
             cd backend
-            npm ci --omit=dev
+            npm ci
             npm run build
             pm2 restart stock-screener || pm2 start dist/index.js --name stock-screener
             pm2 save
