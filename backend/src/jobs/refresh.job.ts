@@ -1,5 +1,6 @@
 import cron from 'node-cron';
 import { config } from '../config';
+import { getUniverse } from '../services/universe.service';
 import { cache } from '../cache/store';
 import type { Signal } from '../types';
 import { fetchMacroState } from '../services/macro.service';
@@ -49,7 +50,7 @@ async function runRealRefresh(): Promise<void> {
   }
 
   const macro = cache.macro!;
-  const tickers = config.universe;
+  const tickers = await getUniverse();
   const signals: Signal[] = [];
 
   cache.refreshTotal = tickers.length;

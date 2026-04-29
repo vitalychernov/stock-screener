@@ -112,3 +112,22 @@ export async function takePartialExit(ticker: string, price: number): Promise<vo
   });
   if (!res.ok) throw new Error('Failed to record partial exit');
 }
+
+export async function fetchUniverse(): Promise<string[]> {
+  const data = await get<{ tickers: string[] }>('/universe');
+  return data.tickers;
+}
+
+export async function addToUniverse(ticker: string): Promise<void> {
+  const res = await fetch(`${BASE}/universe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ ticker }),
+  });
+  if (!res.ok) throw new Error('Failed to add ticker');
+}
+
+export async function removeFromUniverse(ticker: string): Promise<void> {
+  const res = await fetch(`${BASE}/universe/${ticker}`, { method: 'DELETE', headers: authHeaders() });
+  if (!res.ok) throw new Error('Failed to remove ticker');
+}
