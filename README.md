@@ -14,41 +14,68 @@
 | Screener | Finviz (парсинг) |
 | Frontend | React + Vite + TypeScript |
 | State | Zustand |
-| Persistence | JSON-файл (`backend/data/positions.json`) |
+| Persistence | Neon PostgreSQL (prod) / JSON-файл (local) |
 
-## Запуск
+## Деплой
+
+| Слой | Платформа |
+|---|---|
+| Backend | IONOS VPS + PM2 + nginx |
+| Frontend | Vercel |
+| База данных | Neon PostgreSQL |
+| CI/CD | GitHub Actions (автодеплой при пуше в `backend/**`) |
+| SSL | Let's Encrypt (certbot) |
+| Домен | DuckDNS (`stock-screener-api.duckdns.org`) |
+
+## Локальный запуск
 
 ### 1. Backend
 
 ```bash
 cd backend
 cp .env.example .env
-# Заполни FRED_API_KEY и FINNHUB_API_KEY в .env
+# Заполни FRED_API_KEY, FINNHUB_API_KEY, APP_PASSWORD в .env
+# DATABASE_URL не указывай — локально используется positions.json
 
 npm install
 npm run dev
 ```
 
-Сервер стартует на `http://localhost:3001`.  
-При старте автоматически запускается refresh watchlist → market screener.
+Сервер стартует на `http://localhost:3001`.
 
 ### 2. Frontend
 
 ```bash
 cd frontend
+# Создай frontend/.env.local:
+echo "VITE_API_URL=http://localhost:3001" > .env.local
+
 npm install
 npm run dev
 ```
 
 Открыть `http://localhost:5173`
 
+## Переменные окружения (backend)
+
+| Переменная | Описание |
+|---|---|
+| `PORT` | Порт сервера (default: 3001) |
+| `APP_PASSWORD` | Пароль для входа в UI |
+| `FRED_API_KEY` | FRED API ключ |
+| `FINNHUB_API_KEY` | Finnhub API ключ |
+| `FINNHUB_API_KEY_2` | Второй Finnhub ключ (опционально) |
+| `GROK_API_KEY` | xAI Grok API ключ |
+| `GROQ_API_KEY` | Groq API ключ (fallback) |
+| `DATABASE_URL` | Neon PostgreSQL URL (если не задан — используется файл) |
+
 ## Вкладки интерфейса
 
 | Вкладка | Описание |
 |---|---|
-| **Watchlist** | Сигналы по фиксированному universe (~65 тикеров), обновляются по крону в 6:00 |
-| **Market Screener** | Автоматический запуск после Watchlist, тикеры из Finviz (все доступные) |
-| **Positions** | Трекинг открытых позиций с P&L, exit-сигналами и сохранением между перезапусками |
+| **Watchlist** | Сигналы по фиксированному universe (~65 тикеров), обновляются по крону в 21:30 UTC |
+| **Market Screener** | Автоматический запуск после Watchlist, тикеры из Finviz |
+| **Positions** | Трекинг открытых позиций с P&L, R:R, dual TP и trailing stop |
 | **Backtest** | Тестирование стратегии на исторических данных (1y / 2y, до 60 тикеров) |
 
 ## Логика сигналов
@@ -57,7 +84,7 @@ npm run dev
 BUY  → macro.riskOn = true
        AND fund.passesScreen = true
        AND score.total >= 70
-       AND (BREAKOUT или PULLBACK условие)
+       AND (BREAKOUT или PULLBACK или RECOVERY условие)
 
 HOLD → score.total >= 50 AND fund.passesScreen
 
@@ -67,18 +94,21 @@ SKIP → иначе
 ### BREAKOUT
 - `close > 20d high` или `close > 50d high`
 - объём `≥ 2× среднего` (подтверждение силы пробоя)
-- `RSI < 70`
+- `RSI < 75`
 
 ### PULLBACK
 - `MA20 > MA50 > MA200` (все три MA выровнены вверх)
 - цена в пределах 3% от MA20 или MA50
-- цена была выше MA20 хотя бы в одном из последних 5 баров (откат, а не пробой вниз)
-- `RSI 45–58`
+- `RSI 40–65`
+
+### RECOVERY
+- цена пересекла MA50 снизу вверх в последние 3 бара
+- минимум 5 баров ниже MA50 в последних 20 (подтверждение коррекции)
+- объём `≥ 1.2× среднего`
+- `RSI 40–65`
 
 ### Фундаментальный фильтр
-- PE ≤ 20 **или** PE ниже медианы по сектору
-- PB ≤ 3
-- ROE ≥ 10%
+- ROE ≥ 5%
 - Revenue Growth ≥ 5%
 - Market Cap ≥ $1B
 - Avg Volume ≥ 500K
@@ -89,9 +119,10 @@ SKIP → иначе
 - 10Y Treasury изменение < 0.5%
 
 ### Риск-менеджмент
-- Stop Loss: `entry − 2.0 × ATR`
-- Take Profit: `entry + 4.0 × ATR` (R:R = 2:1)
-- Position size: риск 1% портфеля на сделку
+- Stop Loss: структурный стоп за ближайший swing low (`swingLow − 0.3×ATR`)
+- Take Profit 1: ближайшее сопротивление (`high63d − 0.2×ATR`)
+- Take Profit 2: расширенная цель (`high52w − 0.2×ATR` или measured move)
+- R:R отображается информационно (не фильтрует сигналы)
 
 ## Скоринг (0–100)
 
@@ -114,12 +145,14 @@ SKIP → иначе
 | Avg Loss | −4.44% |
 | Max Drawdown | −0.22% |
 
-**Вывод:** стратегия имеет положительное математическое ожидание на фундаментально сильных акциях. Эффективнее используется как фильтр отбора кандидатов, а не механическая система.
+**Вывод:** стратегия имеет положительное математическое ожидание на фундаментально сильных акциях. Используется как фильтр отбора кандидатов, не механическая система.
 
 ## API Endpoints
 
 | Method | Path | Описание |
 |---|---|---|
+| GET | `/health` | Health check (публичный) |
+| GET | `/ping` | Uptime ping (публичный) |
 | GET | `/signals` | Сигналы (фильтры: signal, sector, minScore, maxScore) |
 | GET | `/stock/:ticker` | Данные по тикеру |
 | GET | `/macro/status` | Текущий макро-режим |
@@ -130,15 +163,15 @@ SKIP → иначе
 | POST | `/positions` | Добавить позицию |
 | DELETE | `/positions/:ticker` | Удалить позицию |
 | POST | `/backtest` | Запустить бэктест |
-| GET | `/health` | Health check |
 
 ## Структура проекта
 
 ```
 stock-screener/
+├── .github/workflows/deploy.yml        # CI/CD: автодеплой на VPS
 ├── backend/
 │   ├── data/
-│   │   └── positions.json              # Персистентное хранилище позиций
+│   │   └── positions.json              # Локальное хранилище позиций
 │   └── src/
 │       ├── cache/store.ts              # In-memory кэш
 │       ├── config/index.ts             # Конфиг, пороги, universe
@@ -146,15 +179,15 @@ stock-screener/
 │       │   ├── refresh.job.ts          # Cron + watchlist pipeline
 │       │   └── screener.job.ts         # Market screener pipeline
 │       ├── routes/
-│       │   ├── positions.route.ts      # CRUD позиций
+│       │   ├── positions.route.ts      # CRUD позиций (DB/file)
 │       │   ├── backtest.route.ts       # Бэктест endpoint
 │       │   └── ...
 │       └── services/
 │           ├── macro.service.ts        # FRED + VIX
 │           ├── fundamentals.service.ts # Finnhub API
-│           ├── price.service.ts        # Yahoo Finance + индикаторы + HH/HL uptrend
+│           ├── price.service.ts        # Yahoo Finance + индикаторы
 │           ├── scoring.service.ts      # Скоринг 0–100
-│           ├── signal.service.ts       # BUY/HOLD/SKIP логика
+│           ├── signal.service.ts       # BUY/HOLD/SKIP + стопы/тейки
 │           ├── finviz.service.ts       # Finviz парсер
 │           └── backtest.service.ts     # Бэктест движок
 └── frontend/
@@ -166,7 +199,6 @@ stock-screener/
         │   ├── PositionsPanel.tsx
         │   └── BacktestPanel.tsx
         ├── pages/Dashboard.tsx
-        ├── store/useStore.ts
         └── types.ts
 ```
 
@@ -174,3 +206,6 @@ stock-screener/
 
 - **FRED**: [fred.stlouisfed.org](https://fred.stlouisfed.org/docs/api/api_key.html) — бесплатно
 - **Finnhub**: [finnhub.io](https://finnhub.io/) — free tier (60 req/min)
+- **xAI Grok**: [console.x.ai](https://console.x.ai)
+- **Groq**: [console.groq.com](https://console.groq.com) — бесплатный fallback
+- **Neon DB**: [neon.tech](https://neon.tech) — free tier
