@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getUniverse, addTicker, removeTicker } from '../services/universe.service';
+import { cache } from '../cache/store';
 
 export const universeRouter = Router();
 
@@ -18,6 +19,8 @@ universeRouter.post('/', async (req, res) => {
 });
 
 universeRouter.delete('/:ticker', async (req, res) => {
-  await removeTicker(req.params.ticker);
+  const ticker = req.params.ticker.toUpperCase();
+  await removeTicker(ticker);
+  cache.signals = cache.signals.filter(s => s.ticker !== ticker);
   res.json({ ok: true });
 });
