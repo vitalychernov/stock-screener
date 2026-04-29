@@ -1,4 +1,4 @@
-import { AiVerdict, MacroState, SignalsResponse, StockDetail } from '../types';
+import { AiVerdict, MacroState, Signal, SignalsResponse, StockDetail } from '../types';
 import { getToken } from '../auth';
 
 const BASE = import.meta.env.VITE_API_URL ?? '';
@@ -111,6 +111,23 @@ export async function takePartialExit(ticker: string, price: number): Promise<vo
     body: JSON.stringify({ price }),
   });
   if (!res.ok) throw new Error('Failed to record partial exit');
+}
+
+export async function refreshSingleTicker(ticker: string): Promise<Signal> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const res = await fetch(`${BASE}/signals/ticker/${ticker}`, {
+      method: 'POST',
+      headers: authHeaders(),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`Failed to load ${ticker}`);
+    const data = await res.json();
+    return data.signal as Signal;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function fetchUniverse(): Promise<string[]> {

@@ -99,16 +99,16 @@ async function runRefreshThenScreener(notify: boolean): Promise<void> {
   cache.refreshing = true;
   try {
     await runRealRefresh();
-    console.log('[refresh] Watchlist done — starting market screener automatically');
-    try {
-      await runScreenerPipeline();
-    } catch (err: any) {
-      console.error('[screener] Auto-run error:', err);
-    }
-    // Update timestamp after full cycle (watchlist + screener) completes
-    cache.lastRefresh = new Date().toISOString();
   } finally {
     cache.refreshing = false;
+    cache.lastRefresh = new Date().toISOString();
+  }
+  // Screener runs independently — не держит watchlist spinner
+  console.log('[refresh] Watchlist done — starting market screener automatically');
+  try {
+    await runScreenerPipeline();
+  } catch (err: any) {
+    console.error('[screener] Auto-run error:', err);
   }
 
   if (notify) {

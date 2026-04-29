@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { MacroState, Signal, SignalType } from '../types';
 import { fetchMacro, fetchSignals, triggerRefresh } from '../api/client';
 
+
 interface Filters {
   signal: SignalType | '';
   sector: string;
@@ -23,6 +24,8 @@ interface AppStore {
   setFilter: (key: keyof Filters, value: string | number) => void;
   loadDashboard: () => Promise<void>;
   refresh: () => Promise<void>;
+  addSignal: (signal: Signal) => void;
+  removeSignal: (ticker: string) => void;
 }
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -106,6 +109,18 @@ export const useStore = create<AppStore>((set, get) => ({
     } catch (err: any) {
       set({ loading: false, error: err.message });
     }
+  },
+
+  addSignal: (signal: Signal) => {
+    set((s) => {
+      const filtered = s.signals.filter(x => x.ticker !== signal.ticker);
+      const updated = [...filtered, signal].sort((a, b) => b.score.total - a.score.total);
+      return { signals: updated };
+    });
+  },
+
+  removeSignal: (ticker: string) => {
+    set((s) => ({ signals: s.signals.filter(x => x.ticker !== ticker) }));
   },
 
   refresh: async () => {

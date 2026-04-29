@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { Signal, SignalType, EntryType } from '../types';
 import { useNavigate } from 'react-router-dom';
 import { AddPositionModal } from './AddPositionModal';
-import { fetchPositions } from '../api/client';
+import { fetchPositions, fetchUniverse, addToUniverse, removeFromUniverse, refreshSingleTicker } from '../api/client';
+import { useStore } from '../store/useStore';
 
 const ENTRY_LABEL: Record<NonNullable<EntryType>, string> = {
   PULLBACK:  'Откат',
@@ -12,6 +13,7 @@ const ENTRY_LABEL: Record<NonNullable<EntryType>, string> = {
 
 interface Props {
   signals: Signal[];
+  showAddTicker?: boolean;
 }
 
 const SIGNAL_COLOR: Record<SignalType, string> = {
@@ -40,42 +42,119 @@ function groupBySector(signals: Signal[]): { sector: string; rows: Signal[] }[] 
     .sort((a, b) => b.rows[0].score.total - a.rows[0].score.total);
 }
 
-export function SignalTable({ signals }: Props) {
+export function SignalTable({ signals, showAddTicker = false }: Props) {
   const navigate = useNavigate();
   const [addingFor, setAddingFor] = useState<Signal | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [grouped, setGrouped] = useState(false);
+  // null = ещё не загружен с сервера; после загрузки — Set тикеров
+  const [universe, setUniverse] = useState<Set<string> | null>(null);
+  const [addInput, setAddInput] = useState('');
+  const [extraSignals, setExtraSignals] = useState<Signal[]>([]);
+  const [loadingTickers, setLoadingTickers] = useState<Set<string>>(new Set());
+  const [addError, setAddError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchPositions()
       .then((d) => setAdded(new Set(d.positions.map((p) => p.ticker))))
       .catch(() => {});
+    fetchUniverse()
+      .then((tickers) => setUniverse(new Set(tickers)))
+      .catch(() => {});
   }, []);
 
-  if (signals.length === 0) {
-    return <div style={{ padding: 40, color: '#666', textAlign: 'center' }}>No signals found.</div>;
+  function handleAddTicker() {
+    const t = addInput.trim().toUpperCase();
+    if (!t) return;
+    if (universe?.has(t)) {
+      setAddError(`${t} already in watchlist`);
+      setTimeout(() => setAddError(null), 2000);
+      return;
+    }
+    setAddError(null);
+    setAddInput('');
+    setUniverse(prev => new Set([...(prev ?? []), t]));
+    setLoadingTickers(prev => new Set([...prev, t]));
+    // Add placeholder directly to local extraSignals — instant re-render without store round-trip
+    const placeholder: Signal = {
+      ticker: t, companyName: '…', sector: '', signal: 'SKIP', entryType: null,
+      score: { fundamentals: 0, valuation: 0, momentum: 0, macro: 0, total: 0 },
+      price: 0, stopLoss: 0, takeProfit: 0, riskRewardRatio: 0,
+      positionSize: { shares: 0, dollarAmount: 0, riskAmount: 0, portfolioRiskPct: 0 },
+      atr: 0, reasons: [], waitFor: null, earningsDate: null,
+      updatedAt: new Date().toISOString(),
+    };
+    setExtraSignals(prev => [...prev, placeholder]);
+    addToUniverse(t).catch(() => {});
+    refreshSingleTicker(t)
+      .then(signal => {
+        useStore.getState().addSignal(signal);
+        setExtraSignals(prev => prev.filter(s => s.ticker !== t));
+      })
+      .catch(() => {
+        setAddError(`Failed to load ${t}`);
+        setExtraSignals(prev => prev.filter(s => s.ticker !== t));
+        setUniverse(prev => { const s = new Set(prev); s.delete(t); return s; });
+      })
+      .finally(() => setLoadingTickers(prev => { const s = new Set(prev); s.delete(t); return s; }));
   }
 
-  const groups = groupBySector(signals);
+  function handleRemoveTicker(ticker: string) {
+    setUniverse(prev => { const s = new Set(prev ?? []); s.delete(ticker); return s; });
+    setExtraSignals(prev => prev.filter(s => s.ticker !== ticker));
+    useStore.getState().removeSignal(ticker);
+    removeFromUniverse(ticker).catch(() => {});
+  }
+
+  const existingTickers = new Set(signals.map(s => s.ticker));
+  const allSignals = [
+    ...signals,
+    ...extraSignals.filter(s => !existingTickers.has(s.ticker)),
+  ].sort((a, b) => b.score.total - a.score.total);
+  // Фильтр по universe применяем только в watchlist-режиме (showAddTicker)
+  const visibleSignals = (!showAddTicker || universe === null)
+    ? allSignals
+    : allSignals.filter(s => universe.has(s.ticker) || loadingTickers.has(s.ticker));
+  const groups = groupBySector(visibleSignals);
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8, gap: 4 }}>
-        <button
-          style={{ ...styles.viewBtn, ...(grouped ? {} : styles.viewBtnActive) }}
-          onClick={() => setGrouped(false)}
-        >
-          Список
-        </button>
-        <button
-          style={{ ...styles.viewBtn, ...(grouped ? styles.viewBtnActive : {}) }}
-          onClick={() => setGrouped(true)}
-        >
-          По секторам
-        </button>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 8 }}>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          {showAddTicker && <>
+            <input
+              style={styles.addInput}
+              value={addInput}
+              onChange={e => setAddInput(e.target.value.toUpperCase())}
+              onKeyDown={e => e.key === 'Enter' && handleAddTicker()}
+              placeholder="Add ticker…"
+              maxLength={10}
+            />
+            <button style={styles.addTickerBtn} onClick={handleAddTicker}>+ Add</button>
+            {addError && <span style={{ color: '#f87171', fontSize: 11 }}>{addError}</span>}
+          </>}
+        </div>
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button
+            style={{ ...styles.viewBtn, ...(grouped ? {} : styles.viewBtnActive) }}
+            onClick={() => setGrouped(false)}
+          >
+            Список
+          </button>
+          <button
+            style={{ ...styles.viewBtn, ...(grouped ? styles.viewBtnActive : {}) }}
+            onClick={() => setGrouped(true)}
+          >
+            По секторам
+          </button>
+        </div>
       </div>
 
-      <div style={styles.wrapper}>
+      {visibleSignals.length === 0 && (
+        <div style={{ padding: 40, color: '#666', textAlign: 'center' }}>No signals found.</div>
+      )}
+
+      {visibleSignals.length > 0 && <div style={styles.wrapper}>
         <table style={styles.table}>
           <thead>
             <tr style={styles.headerRow}>
@@ -92,18 +171,20 @@ export function SignalTable({ signals }: Props) {
             </tr>
           </thead>
           <tbody>
-            {!grouped && signals.map((s) => (
+            {!grouped && visibleSignals.map((s) => (
               <SignalRow
                 key={s.ticker}
                 s={s}
                 added={added}
+                inUniverse={universe?.has(s.ticker) ?? false}
+                isLoading={loadingTickers.has(s.ticker)}
                 onNavigate={() => navigate(`/stock/${s.ticker}`)}
                 onAdd={() => setAddingFor(s)}
+                onRemove={() => handleRemoveTicker(s.ticker)}
               />
             ))}
             {grouped && groups.map(({ sector, rows }) => (
               <>
-                {/* Строка-заголовок сектора */}
                 <tr key={`sector-${sector}`} style={styles.sectorRow}>
                   <td colSpan={9} style={styles.sectorCell}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -119,22 +200,23 @@ export function SignalTable({ signals }: Props) {
                     </div>
                   </td>
                 </tr>
-
-                {/* Строки акций — тот же формат */}
                 {rows.map((s) => (
                   <SignalRow
                     key={s.ticker}
                     s={s}
                     added={added}
+                    inUniverse={universe?.has(s.ticker) ?? false}
+                    isLoading={loadingTickers.has(s.ticker)}
                     onNavigate={() => navigate(`/stock/${s.ticker}`)}
                     onAdd={() => setAddingFor(s)}
+                    onRemove={() => handleRemoveTicker(s.ticker)}
                   />
                 ))}
               </>
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
 
       {addingFor && (
         <AddPositionModal
@@ -150,15 +232,21 @@ export function SignalTable({ signals }: Props) {
 interface RowProps {
   s: Signal;
   added: Set<string>;
+  inUniverse: boolean;
+  isLoading: boolean;
   onNavigate: () => void;
   onAdd: () => void;
+  onRemove: () => void;
 }
 
-function SignalRow({ s, added, onNavigate, onAdd }: RowProps) {
+function SignalRow({ s, added, inUniverse, isLoading, onNavigate, onAdd, onRemove }: RowProps) {
   return (
-    <tr style={styles.row} onClick={onNavigate}>
+    <tr style={{ ...styles.row, opacity: isLoading ? 0.6 : 1 }} onClick={isLoading ? undefined : onNavigate}>
       <td style={styles.td}>
-        <div style={{ fontWeight: 700, color: '#e2e8f0' }}>{s.ticker}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ fontWeight: 700, color: '#e2e8f0' }}>{s.ticker}</span>
+          {isLoading && <span style={styles.rowSpinner} />}
+        </div>
         <div style={{ fontSize: 11, color: '#888' }}>{s.companyName}</div>
       </td>
       <td style={styles.td}>
@@ -190,18 +278,23 @@ function SignalRow({ s, added, onNavigate, onAdd }: RowProps) {
         {fmt(s.riskRewardRatio, 1)}x
       </td>
       <td style={{ ...styles.td, color: '#94a3b8', fontSize: 12 }}>{s.sector}</td>
-      <td style={styles.td} onClick={(e) => e.stopPropagation()}>
-        {added.has(s.ticker) ? (
-          <span style={styles.addedBadge}>✓ Added</span>
-        ) : (
-          <button
-            style={styles.addBtn}
-            onClick={onAdd}
-            title="Add to Positions"
-          >
-            + Track
-          </button>
-        )}
+      <td style={{ ...styles.td, whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <div style={{ width: 70 }}>
+            {added.has(s.ticker) ? (
+              <span style={styles.addedBadge}>✓ Added</span>
+            ) : (
+              <button style={styles.addBtn} onClick={onAdd} title="Add to Positions">
+                + Track
+              </button>
+            )}
+          </div>
+          {inUniverse && (
+            <button style={styles.removeTickerBtn} onClick={onRemove} title="Remove from watchlist">
+              ×
+            </button>
+          )}
+        </div>
       </td>
     </tr>
   );
@@ -317,5 +410,47 @@ const styles: Record<string, React.CSSProperties> = {
     background: '#1e1e2e',
     border: '1px solid #4a4a6a',
     color: '#94a3b8',
+  },
+  addInput: {
+    background: '#1e1e2e',
+    border: '1px solid #2d2d3d',
+    borderRadius: 4,
+    color: '#e2e8f0',
+    padding: '3px 8px',
+    fontSize: 12,
+    fontWeight: 600,
+    outline: 'none',
+    width: 110,
+  },
+  addTickerBtn: {
+    padding: '3px 10px',
+    background: '#1e3a5f',
+    border: '1px solid #2d4a7a',
+    borderRadius: 4,
+    color: '#60a5fa',
+    cursor: 'pointer',
+    fontSize: 11,
+    fontWeight: 600,
+  },
+  removeTickerBtn: {
+    background: 'none',
+    border: '1px solid #3d2020',
+    borderRadius: 3,
+    color: '#6b4040',
+    cursor: 'pointer',
+    fontSize: 14,
+    lineHeight: '1',
+    padding: '1px 5px',
+    fontWeight: 400,
+  },
+  rowSpinner: {
+    display: 'inline-block',
+    width: 10,
+    height: 10,
+    borderRadius: '50%',
+    border: '2px solid #3b82f6',
+    borderTopColor: 'transparent',
+    animation: 'spin 0.8s linear infinite',
+    flexShrink: 0,
   },
 };

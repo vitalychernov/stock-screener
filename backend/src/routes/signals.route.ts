@@ -1,6 +1,9 @@
 import { Router, Request, Response } from 'express';
 import { cache } from '../cache/store';
 import { SignalType } from '../types';
+import { fetchFundamentals } from '../services/fundamentals.service';
+import { fetchPriceData } from '../services/price.service';
+import { generateSignal } from '../services/signal.service';
 
 export const signalsRouter = Router();
 
@@ -78,6 +81,26 @@ signalsRouter.get('/export', (_req: Request, res: Response) => {
       buyTickers: allSignals.filter((s) => s.signal === 'BUY').map((s) => s.ticker),
     },
   });
+});
+
+signalsRouter.post('/ticker/:ticker', async (req: Request, res: Response) => {
+  const ticker = req.params.ticker.toUpperCase();
+  const macro = cache.macro;
+  if (!macro) return res.status(503).json({ error: 'Macro not loaded yet' });
+  try {
+    const fund = await fetchFundamentals(ticker);
+    const price = await fetchPriceData(ticker, true, fund.sector);
+    cache.fundamentals.set(ticker, fund);
+    cache.prices.set(ticker, price);
+    const signal = await generateSignal(fund, price, macro);
+    const idx = cache.signals.findIndex(s => s.ticker === ticker);
+    if (idx >= 0) cache.signals[idx] = signal;
+    else cache.signals.push(signal);
+    cache.signals.sort((a, b) => b.score.total - a.score.total);
+    res.json({ signal });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 signalsRouter.get('/', (req: Request, res: Response) => {

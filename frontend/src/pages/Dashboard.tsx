@@ -6,7 +6,6 @@ import { FilterBar } from '../components/FilterBar';
 import { SignalTable } from '../components/SignalTable';
 import { ScreenerPanel } from '../components/ScreenerPanel';
 import { PositionsPanel } from '../components/PositionsPanel';
-import { UniverseManager } from '../components/UniverseManager';
 
 type Tab = 'watchlist' | 'screener' | 'positions';
 const VALID_TABS: Tab[] = ['watchlist', 'screener', 'positions'];
@@ -56,7 +55,6 @@ export function Dashboard() {
         <>
           <FilterBar />
           <div style={styles.content}>
-            <UniverseManager />
             <div style={styles.listHeader}>
               <h2 style={styles.title}>Signals</h2>
               <span style={styles.count}>
@@ -82,7 +80,7 @@ export function Dashboard() {
                 <span>Loading data...</span>
               </div>
             ) : (
-              <SignalTable signals={signals} />
+              <SignalTable signals={signals} showAddTicker />
             )}
           </div>
         </>
