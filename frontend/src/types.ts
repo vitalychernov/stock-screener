@@ -140,7 +140,7 @@ export interface SignalsResponse {
   signals: Signal[];
 }
 
-export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'MACRO_RISK_OFF' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT' | 'RS_DECAY';
+export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT' | 'RS_DECAY';
 
 export interface PartialExit {
   shares: number;

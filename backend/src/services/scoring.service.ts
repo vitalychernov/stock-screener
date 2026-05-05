@@ -151,11 +151,21 @@ function scoreMomentum(price: PriceData): number {
 }
 
 function scoreMacro(macro: MacroState): number {
-  if (!macro.riskOn) return 0;
-  let score = 5;
-  if (macro.vix < 15) score += 5;
-  else if (macro.vix < 20) score += 3;
-  return clamp(score, 0, 10);
+  let score = 0;
+
+  // VIX (max 10 pts)
+  if (macro.vix < 15) score += 10;
+  else if (macro.vix < 20) score += 7;
+  else if (macro.vix < 25) score += 4;
+  else score += 1;
+
+  // SPX vs MA200 — бычий/медвежий рынок (бонус 3 pts)
+  if (macro.spxAboveMa200) score += 3;
+
+  // HYG vs MA50 — ранний индикатор кредитного стресса (бонус 2 pts)
+  if (macro.hygAboveMa50) score += 2;
+
+  return clamp(score, 0, 15);
 }
 
 export function computeScore(

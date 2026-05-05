@@ -237,8 +237,7 @@ function buildReasons(
 ): string[] {
   const reasons: string[] = [];
 
-  if (!macro.riskOn) reasons.push(`Risk OFF: VIX=${macro.vix.toFixed(1)}`);
-  if (macro.riskOn) reasons.push(`Risk ON: VIX=${macro.vix.toFixed(1)}`);
+  reasons.push(`VIX: ${macro.vix.toFixed(1)}`);
 
   if (fund.roe != null) reasons.push(`ROE: ${fund.roe.toFixed(1)}%`);
   if (fund.revenueGrowth != null) reasons.push(`Rev growth: ${fund.revenueGrowth.toFixed(1)}%`);
@@ -312,7 +311,7 @@ export async function generateSignal(
   let signal: SignalType = 'SKIP';
   let entryType: EntryType = null;
 
-  if (macro.riskOn && fund.passesScreen) {
+  if (fund.passesScreen) {
     if (nearEarnings && score.total >= config.recoveryScoreMin) {
       signal = 'HOLD';
     } else if (score.total >= config.buyScoreMin && breakout) {
@@ -327,8 +326,6 @@ export async function generateSignal(
     } else if (score.total >= config.recoveryScoreMin) {
       signal = 'HOLD';
     }
-  } else if (score.total >= 50 && fund.passesScreen) {
-    signal = 'HOLD';
   }
 
   const positionSize = calcPositionSize(

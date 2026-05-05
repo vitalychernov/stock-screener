@@ -23,12 +23,7 @@ export function checkExitSignal(
     exitReason = 'TAKE_PROFIT';
     recommendation = `Target reached at $${position.takeProfit.toFixed(2)} (+${pnlPct.toFixed(1)}%). Consider taking profits.`;
   }
-  // 3. Macro turned Risk OFF
-  else if (!macro.riskOn) {
-    exitReason = 'MACRO_RISK_OFF';
-    recommendation = `Market regime turned Risk OFF (VIX=${macro.vix.toFixed(1)}). Consider exiting all positions.`;
-  }
-  // 4. Structural breakdown: price below MA200
+  // 3. Structural breakdown: price below MA200
   else if (currentPrice < price.ma200 && pnlPct < -5) {
     exitReason = 'STRUCTURAL_BREAKDOWN';
     recommendation = `Price broke below MA200 with ${pnlPct.toFixed(1)}% loss. Structural breakdown.`;

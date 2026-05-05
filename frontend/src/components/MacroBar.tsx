@@ -13,21 +13,12 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
   return (
     <div style={styles.bar}>
       <div style={styles.left}>
-        <Hint text={macro?.riskOn
-          ? 'Risk ON: VIX < 20, SPX выше MA200, ставки не растут, HYG выше MA50. Стратегия активна — сигналы BUY возможны.'
-          : 'Risk OFF: один из фильтров не пройден (VIX ≥ 20, SPX ниже MA200, ставки растут или HYG < MA50). Новые позиции не открываются.'
-        }>
-          <span style={{ ...styles.badge, background: macro?.riskOn ? '#16a34a' : '#dc2626' }}>
-            {macro?.riskOn ? 'RISK ON' : 'RISK OFF'}
-          </span>
-        </Hint>
-
         {macro && (
           <>
-            <Hint text="Индекс страха рынка. Идеально: < 15 (спокойный рынок). 15–20 = умеренная тревога. > 20 = Risk OFF, стратегия переходит в режим ожидания.">
+            <Hint text="Индекс страха рынка. < 15 = спокойный рынок, идеально для входов. 15–20 = умеренная тревога, осторожность. > 20 = высокая волатильность, повышенный риск.">
               <span style={styles.metric}>
                 <span style={styles.label}>VIX</span>
-                <span style={{ ...styles.value, color: macro.vix > 20 ? '#f87171' : '#86efac' }}>
+                <span style={{ ...styles.value, color: macro.vix > 20 ? '#f87171' : macro.vix > 15 ? '#fbbf24' : '#86efac' }}>
                   {macro.vix.toFixed(1)}
                 </span>
               </span>
@@ -47,7 +38,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
               </Hint>
             )}
 
-            <Hint text="Ставка ФРС. Отслеживаем изменение за последние 3 месяца. Рост > +0.5% = Risk OFF (ужесточение давит на акции). Снижение = позитив для рынка.">
+            <Hint text="Ставка ФРС. Отслеживаем изменение за последние 3 месяца. Рост > +0.5% = ужесточение давит на оценки акций. Снижение = позитив для рынка.">
               <span style={styles.metric}>
                 <span style={styles.label}>Fed Rate</span>
                 <span style={styles.value}>
@@ -57,7 +48,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
               </span>
             </Hint>
 
-            <Hint text="Доходность 10-летних облигаций США. Рост > +0.5% за 3 месяца = Risk OFF (конкуренция с акциями растёт, оценки падают). Снижение = позитив.">
+            <Hint text="Доходность 10-летних облигаций США. Рост > +0.5% за 3 месяца = конкуренция с акциями растёт, оценки падают. Снижение = позитив для рынка.">
               <span style={styles.metric}>
                 <span style={styles.label}>10Y</span>
                 <span style={styles.value}>
@@ -68,7 +59,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
             </Hint>
 
             {macro.hygPrice > 0 && (
-              <Hint text="HYG — ETF высокодоходных облигаций, прокси кредитного рынка. HYG выше MA50 = кредитный рынок спокоен, спреды не расширяются. HYG ниже MA50 = кредитный стресс — часто опережает VIX-сигнал на 1–2 недели. Risk OFF если HYG < MA50.">
+              <Hint text="HYG — ETF высокодоходных облигаций, прокси кредитного рынка. Выше MA50 = кредитный рынок спокоен, спреды не расширяются. Ниже MA50 = кредитный стресс — часто опережает рост VIX на 1–2 недели.">
                 <span style={styles.metric}>
                   <span style={styles.label}>HYG / MA50</span>
                   <span style={{ ...styles.value, color: macro.hygAboveMa50 ? '#86efac' : '#f87171' }}>

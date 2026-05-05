@@ -73,7 +73,7 @@ npm run dev
 
 | Вкладка | Описание |
 |---|---|
-| **Watchlist** | Сигналы по фиксированному universe (~65 тикеров), обновляются по крону в 21:30 UTC |
+| **Watchlist** | Сигналы по настраиваемому universe (добавление/удаление тикеров через UI), обновляются в 21:30 UTC и 14:45 UTC |
 | **Market Screener** | Автоматический запуск после Watchlist, тикеры из Finviz |
 | **Positions** | Трекинг открытых позиций с P&L, R:R, dual TP и trailing stop |
 | **Backtest** | Тестирование стратегии на исторических данных (1y / 2y, до 60 тикеров) |
@@ -81,15 +81,16 @@ npm run dev
 ## Логика сигналов
 
 ```
-BUY  → macro.riskOn = true
-       AND fund.passesScreen = true
+BUY  → fund.passesScreen = true
        AND score.total >= 70
        AND (BREAKOUT или PULLBACK или RECOVERY условие)
 
-HOLD → score.total >= 50 AND fund.passesScreen
+HOLD → score.total >= 65 AND fund.passesScreen
 
 SKIP → иначе
 ```
+
+Макро (VIX, SPX, HYG) влияет на **скор** (до 15 баллов), а не блокирует сигналы жёстко.
 
 ### BREAKOUT
 - `close > 20d high` или `close > 50d high`
@@ -113,10 +114,11 @@ SKIP → иначе
 - Market Cap ≥ $1B
 - Avg Volume ≥ 500K
 
-### Макро-фильтр
-- VIX < 20
-- Fed Rate изменение < 0.5% за 3 месяца
-- 10Y Treasury изменение < 0.5%
+### Макро-скоринг (до 15 баллов)
+- VIX < 15 → +10 pts, < 20 → +7, < 25 → +4, ≥ 25 → +1
+- SPX > MA200 → +3 pts
+- HYG > MA50 → +2 pts
+- Fed Rate и 10Y отслеживаются для отображения (не блокируют)
 
 ### Риск-менеджмент
 - Stop Loss: структурный стоп за ближайший swing low (`swingLow − 0.3×ATR`)
@@ -124,14 +126,14 @@ SKIP → иначе
 - Take Profit 2: расширенная цель (`high52w − 0.2×ATR` или measured move)
 - R:R отображается информационно (не фильтрует сигналы)
 
-## Скоринг (0–100)
+## Скоринг (0–105, практически 0–100)
 
 | Блок | Макс | Критерии |
 |---|---|---|
-| Fundamentals | 35 | ROE, Revenue Growth, FCF |
-| Valuation | 20 | PE vs сектор, PB |
-| Momentum | 25 | RSI, объём, паттерн входа |
-| Macro | 20 | VIX, ставки |
+| Fundamentals | 32 | ROE, Revenue Growth, FCF Yield, Net Margin, EPS 5Y, D/E, Earnings Surprise |
+| Valuation | 30 | P/E, P/B, P/S, Analyst Target Upside |
+| Momentum | 28 | Price vs MA, RSI, Volume, RS vs SPX, RS vs Sector, RS Slope |
+| Macro | 15 | VIX (0–10), SPX > MA200 (+3), HYG > MA50 (+2) |
 
 ## Бэктест
 

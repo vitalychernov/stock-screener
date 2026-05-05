@@ -305,7 +305,7 @@ function ScoreMini({ score }: { score: number }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <div style={{ width: 36, height: 6, background: '#2d2d3d', borderRadius: 3, overflow: 'hidden' }}>
-        <div style={{ width: `${score}%`, height: '100%', background: color, borderRadius: 3 }} />
+        <div style={{ width: `${Math.min(score, 100)}%`, height: '100%', background: color, borderRadius: 3 }} />
       </div>
       <span style={{ color, fontWeight: 700, fontSize: 13 }}>{score}</span>
     </div>

@@ -54,6 +54,8 @@ export const config = {
   // Cron schedule: 5:30 PM EDT = 21:30 UTC, weekdays only (Mon–Fri)
   // Runs ~90 min after market close so Yahoo Finance has final EOD data
   refreshCron: process.env.REFRESH_CRON || '30 21 * * 1-5',
+  // Morning refresh: 9:45 AM EST = 14:45 UTC, weekdays only
+  refreshCronMorning: process.env.REFRESH_CRON_MORNING || '45 14 * * 1-5',
 
   universe: ([
     // Mega cap tech
