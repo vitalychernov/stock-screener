@@ -8,8 +8,8 @@ import {
 const EXIT_COLOR: Record<ExitReason, string> = {
   TAKE_PROFIT:          '#22c55e',
   STOP_LOSS:            '#ef4444',
-  STRUCTURAL_BREAKDOWN: '#f87171',
-  TIME_EXIT:            '#a78bfa',
+  STRUCTURAL_BREAKDOWN: '#d97706',
+  TIME_EXIT:            '#d97706',
 };
 const EXIT_LABEL: Record<ExitReason, string> = {
   TAKE_PROFIT:          'Take Profit',
@@ -279,7 +279,7 @@ export function PositionsPanel() {
                             {EXIT_LABEL[p.exitSignal!.exitReason]}
                           </span>
                         ) : (
-                          <span style={{ color: '#555', fontSize: 11 }}>Open</span>
+                          <span style={{ color: '#555', fontSize: 11 }}>Hold</span>
                         )}
                       </td>
 

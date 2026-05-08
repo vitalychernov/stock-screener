@@ -16,19 +16,19 @@ export function checkExitSignal(
   // 1. Stop loss hit
   if (currentPrice <= position.stopLoss) {
     exitReason = 'STOP_LOSS';
-    recommendation = `Price hit stop loss at $${position.stopLoss.toFixed(2)}. Exit to limit loss.`;
+    recommendation = `Цена достигла стоп-лосса $${position.stopLoss.toFixed(2)}. Закрой позицию для ограничения убытка.`;
   }
   // 2. Take profit hit
   else if (currentPrice >= position.takeProfit) {
     exitReason = 'TAKE_PROFIT';
-    recommendation = `Target reached at $${position.takeProfit.toFixed(2)} (+${pnlPct.toFixed(1)}%). Consider taking profits.`;
+    recommendation = `Цель достигнута $${position.takeProfit.toFixed(2)} (+${pnlPct.toFixed(1)}%). Рассмотри фиксацию прибыли.`;
   }
   // 3. Structural breakdown: price below MA200
   else if (currentPrice < price.ma200 && pnlPct < -5) {
     exitReason = 'STRUCTURAL_BREAKDOWN';
-    recommendation = `Price broke below MA200 with ${pnlPct.toFixed(1)}% loss. Structural breakdown.`;
+    recommendation = `Цена пробила MA200, убыток ${pnlPct.toFixed(1)}%. Тренд сломан — рассмотри выход.`;
   }
-  // 5. Time-based exit: позиция не даёт +1R за 6 недель (42 дня) — капитал работает впустую
+  // 4. Time-based exit: позиция не даёт +1R за 6 недель (42 дня) — капитал работает впустую
   else if (position.entryDate) {
     const daysHeld = Math.floor(
       (Date.now() - new Date(position.entryDate).getTime()) / (1000 * 60 * 60 * 24),
@@ -39,7 +39,7 @@ export function checkExitSignal(
     const gain = currentPrice - position.entryPrice;
     if (daysHeld >= 42 && gain < oneR) {
       exitReason = 'TIME_EXIT';
-      recommendation = `Position held ${daysHeld} days without reaching +1R. Consider closing to free capital.`;
+      recommendation = `Позиция держится ${daysHeld} дней без достижения +1R. Капитал работает впустую — рассмотри выход.`;
     }
   }
 
