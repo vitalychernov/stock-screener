@@ -26,9 +26,10 @@ export function Dashboard() {
 
   return (
     <div style={styles.page}>
+      <style>{`.tabs-scroll::-webkit-scrollbar { display: none; }`}</style>
       <MacroBar macro={macro} lastRefresh={lastRefresh} onRefresh={refresh} loading={refreshing} notice={notice} />
 
-      <div style={styles.tabs}>
+      <div style={styles.tabs} className="tabs-scroll">
         <button
           style={{ ...styles.tab, ...(tab === 'watchlist' ? styles.tabActive : {}) }}
           onClick={() => setTab('watchlist')}
@@ -41,7 +42,6 @@ export function Dashboard() {
           onClick={() => setTab('screener')}
         >
           Market Screener
-          <span style={{ ...styles.tabBadge }}>Finviz</span>
         </button>
         <button
           style={{ ...styles.tab, ...(tab === 'positions' ? styles.tabActivePositions : {}) }}
@@ -93,19 +93,22 @@ export function Dashboard() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: { minHeight: '100vh', background: '#0f0f1a', color: '#e2e8f0' },
+  page: { minHeight: '100vh', background: '#0f0f1a', color: '#e2e8f0', overflowX: 'hidden' },
   tabs: {
     display: 'flex',
     gap: 2,
-    padding: '0 20px',
+    padding: '0 12px',
     background: '#13131f',
     borderBottom: '1px solid #2d2d3d',
+    overflowX: 'auto',
+    scrollbarWidth: 'none',
+    msOverflowStyle: 'none',
   },
   tab: {
     display: 'flex',
     alignItems: 'center',
     gap: 8,
-    padding: '10px 18px',
+    padding: '10px 14px',
     background: 'transparent',
     border: 'none',
     borderBottom: '2px solid transparent',
@@ -114,6 +117,8 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 13,
     fontWeight: 600,
     transition: 'color 0.15s',
+    whiteSpace: 'nowrap',
+    flexShrink: 0,
   },
   tabActive: {
     color: '#3b82f6',

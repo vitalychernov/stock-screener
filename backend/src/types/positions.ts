@@ -1,3 +1,16 @@
+export interface ClosedTrade {
+  id:         string;   // "${ticker}_${exitDate}"
+  ticker:     string;
+  entryDate:  string;
+  exitDate:   string;
+  entryPrice: number;
+  exitPrice:  number;
+  shares:     number;   // shares sold in this close
+  pnlDollar:  number;
+  pnlPct:     number;
+  notes?:     string;
+}
+
 export interface PartialExit {
   shares:    number;
   price:     number;
@@ -18,7 +31,7 @@ export interface OpenPosition {
   partialExits:    PartialExit[];
 }
 
-export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT' | 'RS_DECAY';
+export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT';
 
 export interface ExitSignal {
   ticker:        string;

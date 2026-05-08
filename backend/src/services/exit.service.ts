@@ -43,12 +43,6 @@ export function checkExitSignal(
     }
   }
 
-  // 6. RS decay: акция начала отставать от рынка после входа — ранний сигнал слабости
-  if (!exitReason && price.rsVsSpx < 0.93 && pnlPct < 0) {
-    exitReason = 'RS_DECAY';
-    recommendation = `RS vs SPX dropped to ${price.rsVsSpx.toFixed(2)}x — stock losing relative strength. Consider exiting.`;
-  }
-
   if (!exitReason) return null;
 
   return {

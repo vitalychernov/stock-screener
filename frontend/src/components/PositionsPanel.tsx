@@ -1,44 +1,62 @@
 import { useEffect, useState } from 'react';
-import { PositionWithStatus, OpenPosition, ExitReason } from '../types';
-import { fetchPositions, addPosition, deletePosition, updatePositionStop, takePartialExit } from '../api/client';
+import { PositionWithStatus, OpenPosition, ExitReason, ClosedTrade } from '../types';
+import {
+  fetchPositions, addPosition, deletePosition,
+  updatePositionStop, sellPosition, updatePosition, fetchTradeHistory,
+} from '../api/client';
 
 const EXIT_COLOR: Record<ExitReason, string> = {
   TAKE_PROFIT:          '#22c55e',
   STOP_LOSS:            '#ef4444',
   STRUCTURAL_BREAKDOWN: '#f87171',
   TIME_EXIT:            '#a78bfa',
-  RS_DECAY:             '#fb923c',
 };
-
 const EXIT_LABEL: Record<ExitReason, string> = {
   TAKE_PROFIT:          'Take Profit',
   STOP_LOSS:            'Stop Loss',
-  STRUCTURAL_BREAKDOWN: 'Breakdown',
-  TIME_EXIT:            'Time Exit',
-  RS_DECAY:             'RS Decay',
+  STRUCTURAL_BREAKDOWN: 'Trend Lost',
+  TIME_EXIT:            'Dead Money',
 };
 
 function fmt(n: number, d = 2) { return n.toFixed(d); }
 function fmtMoney(n: number) {
   return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
+}
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+
+type RowAction =
+  | { ticker: string; type: 'edit'; shares: string; entryPrice: string; stopLoss: string }
+  | { ticker: string; type: 'sell'; price: string; date: string; notes: string };
 
 export function PositionsPanel() {
-  const [positions, setPositions] = useState<PositionWithStatus[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ ticker: '', entryPrice: '', stopLoss: '', takeProfit: '', shares: '' });
-  const [error, setError] = useState<string | null>(null);
-  const [actionPending, setActionPending] = useState<string | null>(null); // ticker being actioned
+  const [positions, setPositions]   = useState<PositionWithStatus[]>([]);
+  const [trades, setTrades]         = useState<ClosedTrade[]>([]);
+  const [loading, setLoading]       = useState(true);
+  const [showForm, setShowForm]     = useState(false);
+  const [form, setForm]             = useState({ ticker: '', entryPrice: '', stopLoss: '', takeProfit: '', shares: '' });
+  const [error, setError]           = useState<string | null>(null);
+  const [actionPending, setActionPending] = useState<string | null>(null);
+  const [rowAction, setRowAction]   = useState<RowAction | null>(null);
+  const [openMenu, setOpenMenu]     = useState<string | null>(null);
+  const [menuPos, setMenuPos]       = useState<{ top: number; left: number } | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const close = () => setOpenMenu(null);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [openMenu]);
 
   const load = () => {
     setLoading(true);
-    fetchPositions()
-      .then((d) => setPositions(d.positions))
+    Promise.all([fetchPositions(), fetchTradeHistory()])
+      .then(([pos, hist]) => { setPositions(pos.positions); setTrades(hist.trades); })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   };
-
   useEffect(() => { load(); }, []);
 
   const handleAdd = async () => {
@@ -65,18 +83,35 @@ export function PositionsPanel() {
 
   const handleRaiseStop = async (ticker: string, newStop: number) => {
     setActionPending(ticker);
+    try { await updatePositionStop(ticker, newStop); load(); }
+    catch (e: any) { setError(e.message); }
+    finally { setActionPending(null); }
+  };
+
+  const handleSaveEdit = async () => {
+    if (!rowAction || rowAction.type !== 'edit') return;
+    const { ticker, stopLoss, shares, entryPrice } = rowAction;
+    setActionPending(ticker);
     try {
-      await updatePositionStop(ticker, newStop);
+      await updatePosition(ticker, {
+        stopLoss:   stopLoss   ? Number(stopLoss)   : undefined,
+        shares:     shares     ? Number(shares)     : undefined,
+        entryPrice: entryPrice ? Number(entryPrice) : undefined,
+      });
+      setRowAction(null);
       load();
     } catch (e: any) { setError(e.message); }
     finally { setActionPending(null); }
   };
 
-  const handleTakeHalf = async (ticker: string, currentPrice: number) => {
-    if (!window.confirm(`Take 50% of ${ticker} at $${currentPrice.toFixed(2)} and move stop to breakeven?`)) return;
+  const handleConfirmSell = async () => {
+    if (!rowAction || rowAction.type !== 'sell') return;
+    const { ticker, price } = rowAction;
+    if (!price || isNaN(Number(price))) { setError('Enter a valid price'); return; }
     setActionPending(ticker);
     try {
-      await takePartialExit(ticker, currentPrice);
+      await sellPosition(ticker, Number(price), rowAction.notes || undefined);
+      setRowAction(null);
       load();
     } catch (e: any) { setError(e.message); }
     finally { setActionPending(null); }
@@ -84,29 +119,34 @@ export function PositionsPanel() {
 
   const exits = positions.filter((p) => p.exitSignal);
 
-  // Per-row derived values — use sharesRemaining for cost/value calculations
   const rows = positions.map((p) => {
     const shares      = p.sharesRemaining ?? p.shares;
     const totalCost   = shares * p.entryPrice;
     const marketValue = p.currentPrice != null ? shares * p.currentPrice : null;
     const gainDollar  = marketValue != null ? marketValue - totalCost : null;
-    const gainPct     = p.pnlPct; // still based on price movement, not shares
-    const hasPartial  = p.partialExits?.length > 0;
-    return { ...p, sharesDisplay: shares, totalCost, marketValue, gainDollar, gainPct, hasPartial };
+    return { ...p, sharesDisplay: shares, totalCost, marketValue, gainDollar };
   });
 
-  // Summary totals
-  const totalCostAll   = rows.reduce((s, r) => s + r.totalCost, 0);
-  const totalMarketAll = rows.reduce((s, r) => s + (r.marketValue ?? r.totalCost), 0);
-  const totalGainAll   = totalMarketAll - totalCostAll;
+  const totalCostAll    = rows.reduce((s, r) => s + r.totalCost, 0);
+  const totalMarketAll  = rows.reduce((s, r) => s + (r.marketValue ?? r.totalCost), 0);
+  const totalGainAll    = totalMarketAll - totalCostAll;
   const totalGainPctAll = totalCostAll > 0 ? (totalGainAll / totalCostAll) * 100 : 0;
+  const histPnlDollar   = trades.reduce((s, t) => s + t.pnlDollar, 0);
+  const histPnlPct      = trades.length > 0 ? trades.reduce((s, t) => s + t.pnlPct, 0) / trades.length : 0;
+
+  const COL_COUNT = 15;
 
   return (
     <div style={styles.container}>
+      <style>{`
+        .no-spinner::-webkit-outer-spin-button,
+        .no-spinner::-webkit-inner-spin-button { -webkit-appearance: none !important; display: none !important; margin: 0; }
+        .no-spinner { -moz-appearance: textfield !important; appearance: textfield !important; }
+      `}</style>
       <div style={styles.header}>
         <div>
           <h2 style={styles.title}>Open Positions</h2>
-          <p style={styles.subtitle}>Track entries · Trailing stop advisor · Partial exit at +1R</p>
+          <p style={styles.subtitle}>Track entries · Trailing stop advisor · Sell to record history</p>
         </div>
         <button style={styles.addBtn} onClick={() => setShowForm(!showForm)}>
           {showForm ? 'Cancel' : '+ Add Position'}
@@ -115,7 +155,6 @@ export function PositionsPanel() {
 
       {error && <div style={styles.error}>{error}</div>}
 
-      {/* Add form */}
       {showForm && (
         <div style={styles.form}>
           {(['ticker', 'entryPrice', 'shares', 'stopLoss', 'takeProfit'] as const).map((f) => (
@@ -133,7 +172,6 @@ export function PositionsPanel() {
         </div>
       )}
 
-      {/* Exit alerts */}
       {exits.length > 0 && (
         <div style={styles.alertsBox}>
           <div style={styles.alertsTitle}>⚠ Exit Alerts</div>
@@ -149,7 +187,6 @@ export function PositionsPanel() {
         </div>
       )}
 
-      {/* Positions table */}
       {loading ? (
         <div style={styles.empty}>Loading...</div>
       ) : positions.length === 0 ? (
@@ -167,128 +204,200 @@ export function PositionsPanel() {
                 <th style={{ ...styles.th, textAlign: 'right' }}>Current</th>
                 <th style={{ ...styles.th, textAlign: 'right' }}>Total Cost</th>
                 <th style={{ ...styles.th, textAlign: 'right' }}>Market Value</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Total Gain $</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Total Gain %</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Gain $</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Gain %</th>
                 <th style={styles.th}>Stop</th>
                 <th style={styles.th}>Target</th>
                 <th style={styles.th}>R:R</th>
-                <th style={styles.th}>Actions</th>
-                <th style={styles.th}></th>
+                <th style={styles.th}>Status</th>
+                <th style={{ ...styles.th, width: 36 }}></th>
               </tr>
             </thead>
             <tbody>
               {rows.map((p, i) => {
-                const gainColor  = p.gainDollar == null ? '#888' : p.gainDollar >= 0 ? '#86efac' : '#f87171';
-                const hasExit    = !!p.exitSignal;
-                const entryDate  = p.entryDate
-                  ? new Date(p.entryDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })
-                  : '—';
-                const advisory   = p.advisory;
-                const isPending  = actionPending === p.ticker;
+                const gainColor = p.gainDollar == null ? '#888' : p.gainDollar >= 0 ? '#86efac' : '#f87171';
+                const hasExit   = !!p.exitSignal;
+                const advisory  = p.advisory;
+                const isPending = actionPending === p.ticker;
+                const isEditing = rowAction?.ticker === p.ticker && rowAction?.type === 'edit';
+                const isSelling = rowAction?.ticker === p.ticker && rowAction?.type === 'sell';
+                const menuOpen  = openMenu === p.ticker;
 
                 return (
-                  <tr key={p.ticker} style={{ ...styles.row, background: hasExit ? '#1a1210' : undefined }}>
-                    <td style={{ ...styles.td, color: '#555', fontSize: 12 }}>{i + 1}</td>
-
-                    {/* Ticker */}
-                    <td style={styles.td}>
-                      <div style={{ fontWeight: 700, color: '#e2e8f0' }}>{p.ticker}</div>
-                      {p.hasPartial && (
-                        <div style={styles.partialTag}>½ taken</div>
-                      )}
-                    </td>
-
-                    <td style={{ ...styles.td, color: '#888', fontSize: 12 }}>{entryDate}</td>
-
-                    {/* Shares: show remaining / original if partial */}
-                    <td style={styles.td}>
-                      {p.hasPartial
-                        ? <span title={`${p.sharesDisplay} remaining of ${p.shares} original`}>
-                            <span style={{ color: '#e2e8f0' }}>{p.sharesDisplay}</span>
-                            <span style={{ color: '#555', fontSize: 11 }}>/{p.shares}</span>
-                          </span>
-                        : p.sharesDisplay
-                      }
-                    </td>
-
-                    <td style={{ ...styles.td, textAlign: 'right' }}>${fmt(p.entryPrice)}</td>
-                    <td style={{ ...styles.td, textAlign: 'right' }}>
-                      {p.currentPrice ? `$${fmt(p.currentPrice)}` : '—'}
-                    </td>
-                    <td style={{ ...styles.td, textAlign: 'right' }}>${fmtMoney(p.totalCost)}</td>
-                    <td style={{ ...styles.td, textAlign: 'right' }}>
-                      {p.marketValue != null ? `$${fmtMoney(p.marketValue)}` : '—'}
-                    </td>
-                    <td style={{ ...styles.td, textAlign: 'right', color: gainColor, fontWeight: 600 }}>
-                      {p.gainDollar != null ? `${p.gainDollar >= 0 ? '+' : ''}$${fmtMoney(p.gainDollar)}` : '—'}
-                    </td>
-                    <td style={{ ...styles.td, textAlign: 'right', color: gainColor, fontWeight: 600 }}>
-                      {p.gainPct != null ? `${p.gainPct >= 0 ? '+' : ''}${fmt(p.gainPct)}%` : '—'}
-                    </td>
-
-                    {/* Stop column: current stop + trailing recommendation */}
-                    <td style={styles.td}>
-                      <div style={{ color: '#f87171' }}>${fmt(p.stopLoss)}</div>
-                      {p.originalStop && p.originalStop !== p.stopLoss && (
-                        <div style={styles.originalStop}>orig ${fmt(p.originalStop)}</div>
-                      )}
-                      {advisory?.recommendedStop && (
-                        <button
-                          style={{ ...styles.raiseBtn, opacity: isPending ? 0.5 : 1 }}
-                          disabled={isPending}
-                          onClick={() => handleRaiseStop(p.ticker, advisory.recommendedStop!)}
-                          title={advisory.stopReason ?? ''}
-                        >
-                          ↑ ${fmt(advisory.recommendedStop)}
-                        </button>
-                      )}
-                    </td>
-
-                    <td style={{ ...styles.td, color: '#86efac' }}>
-                      ${fmt(p.takeProfit)}
-                      {p.takeProfit2 && <div style={{ color: '#4ade80', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(p.takeProfit2)}</div>}
-                    </td>
-
-                    {/* R:R: dynamic — updates when stop or TP changes */}
-                    {(() => {
-                      const risk = p.entryPrice - p.stopLoss;
-                      const reward = p.takeProfit - p.entryPrice;
-                      const rr = risk > 0 ? reward / risk : 0;
-                      const rrColor = rr >= 1.95 ? '#86efac' : rr >= 1.4 ? '#fbbf24' : '#f87171';
-                      return (
-                        <td style={{ ...styles.td, color: rrColor, fontSize: 12 }}>
-                          {fmt(rr, 1)}x
-                        </td>
-                      );
-                    })()}
-
-                    {/* Actions: Take ½ button, exit badge */}
-                    <td style={styles.td}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
-                        {p.exitSignal ? (
-                          <span style={{ ...styles.exitBadge, background: EXIT_COLOR[p.exitSignal.exitReason] }}>
-                            {EXIT_LABEL[p.exitSignal.exitReason]}
+                  <>
+                    {/* ── main data row ── */}
+                    <tr
+                      key={p.ticker}
+                      style={{ ...styles.row, background: (isEditing || isSelling) ? '#16162a' : hasExit ? '#1a1210' : undefined }}
+                    >
+                      <td style={{ ...styles.td, color: '#555', fontSize: 12 }}>{i + 1}</td>
+                      <td style={styles.td}>
+                        <div style={{ fontWeight: 700, color: '#e2e8f0' }}>{p.ticker}</div>
+                      </td>
+                      <td style={{ ...styles.td, color: '#888', fontSize: 12 }}>{fmtDate(p.entryDate)}</td>
+                      <td style={styles.td}>{p.sharesDisplay}</td>
+                      <td style={{ ...styles.td, textAlign: 'right' }}>${fmt(p.entryPrice)}</td>
+                      <td style={{ ...styles.td, textAlign: 'right' }}>
+                        {p.currentPrice ? `$${fmt(p.currentPrice)}` : '—'}
+                      </td>
+                      <td style={{ ...styles.td, textAlign: 'right' }}>${fmtMoney(p.totalCost)}</td>
+                      <td style={{ ...styles.td, textAlign: 'right' }}>
+                        {p.marketValue != null ? `$${fmtMoney(p.marketValue)}` : '—'}
+                      </td>
+                      <td style={{ ...styles.td, textAlign: 'right', color: gainColor, fontWeight: 600 }}>
+                        {p.gainDollar != null ? `${p.gainDollar >= 0 ? '+' : ''}$${fmtMoney(p.gainDollar)}` : '—'}
+                      </td>
+                      <td style={{ ...styles.td, textAlign: 'right', color: gainColor, fontWeight: 600 }}>
+                        {p.pnlPct != null ? `${p.pnlPct >= 0 ? '+' : ''}${fmt(p.pnlPct)}%` : '—'}
+                      </td>
+                      <td style={styles.td}>
+                        <div style={{ color: '#f87171' }}>${fmt(p.stopLoss)}</div>
+                        {p.originalStop && p.originalStop !== p.stopLoss && (
+                          <div style={styles.originalStop}>orig ${fmt(p.originalStop)}</div>
+                        )}
+                        {advisory?.recommendedStop && (
+                          <button
+                            style={{ ...styles.raiseBtn, opacity: isPending ? 0.5 : 1 }}
+                            disabled={isPending}
+                            onClick={() => handleRaiseStop(p.ticker, advisory.recommendedStop!)}
+                            title={advisory.stopReason ?? ''}
+                          >↑ ${fmt(advisory.recommendedStop)}</button>
+                        )}
+                      </td>
+                      <td style={{ ...styles.td, color: '#86efac' }}>
+                        ${fmt(p.takeProfit)}
+                        {p.takeProfit2 && <div style={{ color: '#4ade80', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(p.takeProfit2)}</div>}
+                      </td>
+                      {(() => {
+                        const rr      = (p.entryPrice - p.stopLoss) > 0 ? (p.takeProfit - p.entryPrice) / (p.entryPrice - p.stopLoss) : 0;
+                        const rrColor = rr >= 1.95 ? '#86efac' : rr >= 1.4 ? '#fbbf24' : '#f87171';
+                        return <td style={{ ...styles.td, color: rrColor, fontSize: 12 }}>{fmt(rr, 1)}x</td>;
+                      })()}
+                      <td style={styles.td}>
+                        {hasExit ? (
+                          <span style={{ ...styles.exitBadge, background: EXIT_COLOR[p.exitSignal!.exitReason] }}>
+                            {EXIT_LABEL[p.exitSignal!.exitReason]}
                           </span>
                         ) : (
-                          <span style={{ color: '#555', fontSize: 11 }}>Holding</span>
+                          <span style={{ color: '#555', fontSize: 11 }}>Open</span>
                         )}
-                        {advisory?.partialAvailable && p.currentPrice && (
-                          <button
-                            style={{ ...styles.halfBtn, opacity: isPending ? 0.5 : 1 }}
-                            disabled={isPending}
-                            onClick={() => handleTakeHalf(p.ticker, p.currentPrice!)}
-                            title={`Sell ${Math.floor((p.sharesRemaining ?? p.shares) / 2)} shares, move stop to breakeven`}
-                          >
-                            Take ½
-                          </button>
-                        )}
-                      </div>
-                    </td>
+                      </td>
 
-                    <td style={styles.td}>
-                      <button onClick={() => handleDelete(p.ticker)} style={styles.deleteBtn}>✕</button>
-                    </td>
-                  </tr>
+                      {/* ··· menu */}
+                      <td style={{ ...styles.td, position: 'relative', padding: '8px 6px' }}>
+                        <button
+                          style={styles.menuBtn}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (menuOpen) { setOpenMenu(null); return; }
+                            const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+                            setMenuPos({ top: rect.bottom + 4, left: rect.right - 134 });
+                            setOpenMenu(p.ticker);
+                          }}
+                        >···</button>
+                        {menuOpen && menuPos && (
+                          <div style={{ ...styles.menuDropdown, top: menuPos.top, left: menuPos.left }} onClick={(e) => e.stopPropagation()}>
+                            <button style={styles.menuItem} onClick={() => {
+                              setOpenMenu(null);
+                              setRowAction({ ticker: p.ticker, type: 'edit', shares: String(p.sharesDisplay), entryPrice: String(p.entryPrice), stopLoss: String(p.stopLoss) });
+                            }}>Edit Trade</button>
+                            <button style={styles.menuItem} onClick={() => {
+                              setOpenMenu(null);
+                              setRowAction({ ticker: p.ticker, type: 'sell', price: p.currentPrice ? String(p.currentPrice.toFixed(2)) : '', date: todayISO(), notes: '' });
+                            }}>Sell</button>
+                            <div style={styles.menuDivider} />
+                            <button style={{ ...styles.menuItem, ...styles.menuItemDanger }} onClick={() => { setOpenMenu(null); handleDelete(p.ticker); }}>Delete</button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+
+                    {/* ── expanded form row ── */}
+                    {(isEditing || isSelling) && (
+                      <tr key={`${p.ticker}-form`} style={{ background: '#13132a' }}>
+                        <td colSpan={COL_COUNT} style={{ padding: 0, borderBottom: '2px solid #3b3b5c' }}>
+                          {isEditing && rowAction?.type === 'edit' && (
+                            <div style={styles.expandForm}>
+                              <Field label="Shares">
+                                <input
+                                  className="no-spinner"
+                                  style={styles.expandInput}
+                                  type="number"
+                                  value={rowAction.shares}
+                                  onChange={(e) => setRowAction({ ...rowAction, shares: e.target.value })}
+                                />
+                              </Field>
+                              <Field label="Cost / Share">
+                                <input
+                                  className="no-spinner"
+                                  style={styles.expandInput}
+                                  type="number"
+                                  value={rowAction.entryPrice}
+                                  onChange={(e) => setRowAction({ ...rowAction, entryPrice: e.target.value })}
+                                />
+                              </Field>
+                              <Field label="Stop Loss">
+                                <input
+                                  className="no-spinner"
+                                  style={styles.expandInput}
+                                  type="number"
+                                  value={rowAction.stopLoss}
+                                  onChange={(e) => setRowAction({ ...rowAction, stopLoss: e.target.value })}
+                                  autoFocus
+                                />
+                              </Field>
+                              <div style={styles.expandBtns}>
+                                <button
+                                  style={{ ...styles.saveBtnLg, opacity: isPending ? 0.5 : 1 }}
+                                  disabled={isPending}
+                                  onClick={handleSaveEdit}
+                                >Save</button>
+                                <button style={styles.cancelBtnLg} onClick={() => setRowAction(null)}>Cancel</button>
+                              </div>
+                            </div>
+                          )}
+                          {isSelling && rowAction?.type === 'sell' && (
+                            <div style={styles.expandForm}>
+                              <Field label="Sell Price">
+                                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                  <input
+                                    className="no-spinner"
+                                    style={styles.expandInput}
+                                    type="number"
+                                    value={rowAction.price}
+                                    onChange={(e) => setRowAction({ ...rowAction, price: e.target.value })}
+                                    autoFocus
+                                  />
+                                  {p.currentPrice && (
+                                    <button
+                                      style={styles.todayPriceBtn}
+                                      onClick={() => setRowAction({ ...rowAction, price: String(p.currentPrice!.toFixed(2)) })}
+                                    >Today's price</button>
+                                  )}
+                                </div>
+                              </Field>
+                              <Field label="Date">
+                                <input
+                                  style={styles.expandInput}
+                                  type="date"
+                                  value={rowAction.date}
+                                  onChange={(e) => setRowAction({ ...rowAction, date: e.target.value })}
+                                />
+                              </Field>
+<div style={styles.expandBtns}>
+                                <button
+                                  style={{ ...styles.saveBtnLg, opacity: isPending ? 0.5 : 1 }}
+                                  disabled={isPending}
+                                  onClick={handleConfirmSell}
+                                >Save</button>
+                                <button style={styles.cancelBtnLg} onClick={() => setRowAction(null)}>Cancel</button>
+                              </div>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                  </>
                 );
               })}
             </tbody>
@@ -299,51 +408,93 @@ export function PositionsPanel() {
                 </td>
                 <td style={{ ...styles.summaryCell, textAlign: 'right' }}>${fmtMoney(totalCostAll)}</td>
                 <td style={{ ...styles.summaryCell, textAlign: 'right' }}>${fmtMoney(totalMarketAll)}</td>
-                <td style={{
-                  ...styles.summaryCell, textAlign: 'right', fontWeight: 700,
-                  color: totalGainAll >= 0 ? '#86efac' : '#f87171',
-                }}>
+                <td style={{ ...styles.summaryCell, textAlign: 'right', fontWeight: 700, color: totalGainAll >= 0 ? '#86efac' : '#f87171' }}>
                   {totalGainAll >= 0 ? '+' : ''}${fmtMoney(totalGainAll)}
                 </td>
-                <td style={{
-                  ...styles.summaryCell, textAlign: 'right', fontWeight: 700,
-                  color: totalGainPctAll >= 0 ? '#86efac' : '#f87171',
-                }}>
+                <td style={{ ...styles.summaryCell, textAlign: 'right', fontWeight: 700, color: totalGainPctAll >= 0 ? '#86efac' : '#f87171' }}>
                   {totalGainPctAll >= 0 ? '+' : ''}{fmt(totalGainPctAll)}%
                 </td>
-                <td colSpan={4} />
+                <td colSpan={5} />
               </tr>
             </tfoot>
           </table>
         </div>
       )}
 
-      {/* Partial exit history */}
-      {rows.some((r) => r.hasPartial) && (
-        <div style={styles.partialHistory}>
-          <div style={styles.partialHistoryTitle}>Partial Exit History</div>
-          {rows.filter((r) => r.hasPartial).map((r) =>
-            r.partialExits.map((ex, j) => {
-              const pnlPct = ((ex.price - r.entryPrice) / r.entryPrice) * 100;
-              return (
-                <div key={`${r.ticker}-${j}`} style={styles.partialHistoryRow}>
-                  <span style={{ fontWeight: 700, color: '#e2e8f0', minWidth: 50 }}>{r.ticker}</span>
-                  <span style={{ color: '#888' }}>
-                    {new Date(ex.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                  </span>
-                  <span style={{ color: '#94a3b8' }}>Sold {ex.shares} shares @ ${fmt(ex.price)}</span>
-                  <span style={{ color: pnlPct >= 0 ? '#86efac' : '#f87171', fontWeight: 600 }}>
-                    {pnlPct >= 0 ? '+' : ''}{fmt(pnlPct)}%
-                  </span>
-                  <span style={{ color: '#555', fontSize: 11 }}>
-                    ${fmtMoney(ex.shares * ex.price)} proceeds
-                  </span>
-                </div>
-              );
-            })
+      {/* Trade History */}
+      <div style={styles.historySection}>
+        <div style={styles.historyHeader}>
+          <span style={styles.historyTitle}>Trade History</span>
+          {trades.length > 0 && (
+            <span style={{ fontSize: 12, color: histPnlDollar >= 0 ? '#86efac' : '#f87171', fontWeight: 600 }}>
+              {histPnlPct >= 0 ? '+' : ''}{fmt(histPnlPct)}% · {histPnlDollar >= 0 ? '+' : ''}${fmtMoney(histPnlDollar)}
+            </span>
           )}
         </div>
-      )}
+        {trades.length === 0 ? (
+          <div style={{ color: '#444', fontSize: 12, padding: '12px 0' }}>
+            No closed trades yet. Use <strong style={{ color: '#666' }}>Sell</strong> (via ···) to record a trade.
+          </div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+          <table style={{ ...styles.table, marginTop: 0 }}>
+            <thead>
+              <tr style={styles.headerRow}>
+                <th style={styles.th}>Ticker</th>
+                <th style={styles.th}>Entry Date</th>
+                <th style={styles.th}>Exit Date</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Shares</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Entry</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Exit</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Gain %</th>
+                <th style={{ ...styles.th, textAlign: 'right' }}>Gain $</th>
+              </tr>
+            </thead>
+            <tbody>
+              {trades.map((t) => {
+                const c = t.pnlDollar >= 0 ? '#86efac' : '#f87171';
+                return (
+                  <tr key={t.id} style={styles.row}>
+                    <td style={{ ...styles.td, fontWeight: 700, color: '#e2e8f0' }}>{t.ticker}</td>
+                    <td style={{ ...styles.td, color: '#888', fontSize: 12 }}>{fmtDate(t.entryDate)}</td>
+                    <td style={{ ...styles.td, color: '#888', fontSize: 12 }}>{fmtDate(t.exitDate)}</td>
+                    <td style={{ ...styles.td, textAlign: 'right' }}>{t.shares}</td>
+                    <td style={{ ...styles.td, textAlign: 'right' }}>${fmt(t.entryPrice)}</td>
+                    <td style={{ ...styles.td, textAlign: 'right' }}>${fmt(t.exitPrice)}</td>
+                    <td style={{ ...styles.td, textAlign: 'right', color: c, fontWeight: 600 }}>
+                      {t.pnlPct >= 0 ? '+' : ''}{fmt(t.pnlPct)}%
+                    </td>
+                    <td style={{ ...styles.td, textAlign: 'right', color: c, fontWeight: 600 }}>
+                      {t.pnlDollar >= 0 ? '+' : ''}${fmtMoney(t.pnlDollar)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr style={styles.summaryRow}>
+                <td colSpan={6} style={styles.summaryLabel}>{trades.length} trade{trades.length !== 1 ? 's' : ''} closed</td>
+                <td style={{ ...styles.summaryCell, textAlign: 'right', fontWeight: 700, color: histPnlPct >= 0 ? '#86efac' : '#f87171' }}>
+                  {histPnlPct >= 0 ? '+' : ''}{fmt(histPnlPct)}%
+                </td>
+                <td style={{ ...styles.summaryCell, textAlign: 'right', fontWeight: 700, color: histPnlDollar >= 0 ? '#86efac' : '#f87171' }}>
+                  {histPnlDollar >= 0 ? '+' : ''}${fmtMoney(histPnlDollar)}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+      <label style={{ fontSize: 11, color: '#888', textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</label>
+      {children}
     </div>
   );
 }
@@ -372,15 +523,93 @@ const styles: Record<string, React.CSSProperties> = {
   summaryRow: { borderTop: '2px solid #2d2d3d', background: '#161626' },
   summaryLabel: { padding: '10px 12px', color: '#888', fontSize: 12, fontWeight: 600 },
   summaryCell:  { padding: '10px 12px', color: '#cbd5e1', fontSize: 13 },
-  deleteBtn:  { background: 'transparent', border: '1px solid #3d1515', color: '#f87171', borderRadius: 4, cursor: 'pointer', padding: '2px 7px', fontSize: 12 },
   empty:      { padding: 40, color: '#555', textAlign: 'center' as const, fontSize: 14 },
-  // Trailing stop
   originalStop: { fontSize: 10, color: '#555', marginTop: 2 },
-  raiseBtn:     { marginTop: 4, padding: '2px 7px', fontSize: 11, fontWeight: 700, background: '#1a2e1a', border: '1px solid #16a34a', color: '#86efac', borderRadius: 3, cursor: 'pointer', display: 'block' },
-  // Partial exit
-  halfBtn:       { padding: '2px 8px', fontSize: 11, fontWeight: 700, background: '#2a1e00', border: '1px solid #d97706', color: '#fbbf24', borderRadius: 3, cursor: 'pointer' },
-  partialTag:    { fontSize: 10, color: '#d97706', marginTop: 2 },
-  partialHistory: { marginTop: 20, background: '#111118', border: '1px solid #2d2d3d', borderRadius: 8, padding: 12 },
-  partialHistoryTitle: { fontSize: 12, color: '#888', fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 },
-  partialHistoryRow: { display: 'flex', gap: 16, alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #1e1e2e', fontSize: 12, flexWrap: 'wrap' as const },
+  raiseBtn:   { marginTop: 4, padding: '2px 7px', fontSize: 11, fontWeight: 700, background: '#1a2e1a', border: '1px solid #16a34a', color: '#86efac', borderRadius: 3, cursor: 'pointer', display: 'block' },
+  // Expanded form row
+  expandForm: {
+    display: 'flex',
+    gap: 20,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    padding: '14px 20px',
+    flexWrap: 'wrap',
+  } as React.CSSProperties,
+  expandInput: {
+    background: '#0f0f1a',
+    border: '1px solid #3b3b5c',
+    color: '#e2e8f0',
+    borderRadius: 4,
+    padding: '6px 10px',
+    fontSize: 13,
+    width: 120,
+    outline: 'none',
+  } as React.CSSProperties,
+  expandTextarea: {
+    background: '#0f0f1a',
+    border: '1px solid #3b3b5c',
+    color: '#e2e8f0',
+    borderRadius: 4,
+    padding: '6px 10px',
+    fontSize: 13,
+    width: 200,
+    resize: 'vertical' as const,
+    outline: 'none',
+    fontFamily: 'inherit',
+  } as React.CSSProperties,
+  todayPriceBtn: {
+    padding: '6px 12px',
+    background: '#2563eb',
+    color: '#fff',
+    border: 'none',
+    borderRadius: 4,
+    cursor: 'pointer',
+    fontSize: 12,
+    fontWeight: 600,
+    whiteSpace: 'nowrap',
+  } as React.CSSProperties,
+  expandBtns: { display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 1 },
+  saveBtnLg:  { padding: '6px 20px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 13, fontWeight: 600 },
+  sellBtnLg:  { padding: '6px 20px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 13, fontWeight: 600 },
+  cancelBtnLg: { padding: '6px 16px', background: 'transparent', border: '1px solid #3b3b5c', color: '#94a3b8', borderRadius: 4, cursor: 'pointer', fontSize: 13 },
+  // ··· context menu
+  menuBtn: {
+    background: '#2d2d4a',
+    border: '1px solid #3b3b5c',
+    color: '#94a3b8',
+    borderRadius: 4,
+    cursor: 'pointer',
+    padding: '2px 8px',
+    fontSize: 15,
+    lineHeight: 1,
+    letterSpacing: 2,
+    fontWeight: 700,
+  } as React.CSSProperties,
+  menuDropdown: {
+    position: 'fixed',
+    zIndex: 1000,
+    background: '#1e1e2e',
+    border: '1px solid #2d2d4a',
+    borderRadius: 6,
+    boxShadow: '0 4px 20px rgba(0,0,0,0.6)',
+    minWidth: 134,
+    padding: '4px 0',
+  } as React.CSSProperties,
+  menuItem: {
+    display: 'block',
+    width: '100%',
+    padding: '7px 14px',
+    background: 'transparent',
+    border: 'none',
+    color: '#cbd5e1',
+    fontSize: 13,
+    textAlign: 'left',
+    cursor: 'pointer',
+  } as React.CSSProperties,
+  menuItemDanger: { color: '#f87171' } as React.CSSProperties,
+  menuDivider: { height: 1, background: '#2d2d3d', margin: '3px 0' } as React.CSSProperties,
+  // Trade history
+  historySection: { marginTop: 28, borderTop: '1px solid #2d2d3d', paddingTop: 20 },
+  historyHeader:  { display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10 },
+  historyTitle:   { fontSize: 13, color: '#888', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 },
 };

@@ -140,7 +140,20 @@ export interface SignalsResponse {
   signals: Signal[];
 }
 
-export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT' | 'RS_DECAY';
+export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT';
+
+export interface ClosedTrade {
+  id:         string;
+  ticker:     string;
+  entryDate:  string;
+  exitDate:   string;
+  entryPrice: number;
+  exitPrice:  number;
+  shares:     number;
+  pnlDollar:  number;
+  pnlPct:     number;
+  notes?:     string;
+}
 
 export interface PartialExit {
   shares: number;

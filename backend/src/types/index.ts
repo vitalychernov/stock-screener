@@ -150,4 +150,5 @@ export interface AppCache {
   refreshProcessed: number;
   screener: ScreenerState;
   positions: import('./positions').OpenPosition[];
+  trades:    import('./positions').ClosedTrade[];
 }

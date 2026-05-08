@@ -75,7 +75,7 @@ export async function fetchScreenerStatus(): Promise<ScreenerState> {
   return get<ScreenerState>('/screener/status');
 }
 
-import { ScreenerState, OpenPosition, PositionWithStatus } from '../types';
+import { ScreenerState, OpenPosition, PositionWithStatus, ClosedTrade } from '../types';
 
 export async function fetchPositions(): Promise<{ count: number; positions: PositionWithStatus[] }> {
   return get('/positions');
@@ -111,6 +111,30 @@ export async function takePartialExit(ticker: string, price: number): Promise<vo
     body: JSON.stringify({ price }),
   });
   if (!res.ok) throw new Error('Failed to record partial exit');
+}
+
+export async function sellPosition(ticker: string, price: number, notes?: string): Promise<ClosedTrade> {
+  const res = await fetch(`${BASE}/positions/${ticker}/sell`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ price, notes }),
+  });
+  if (!res.ok) throw new Error('Failed to sell position');
+  const data = await res.json();
+  return data.trade as ClosedTrade;
+}
+
+export async function updatePosition(ticker: string, fields: { stopLoss?: number; shares?: number; entryPrice?: number }): Promise<void> {
+  const res = await fetch(`${BASE}/positions/${ticker}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(fields),
+  });
+  if (!res.ok) throw new Error('Failed to update position');
+}
+
+export async function fetchTradeHistory(): Promise<{ count: number; trades: ClosedTrade[] }> {
+  return get('/positions/history');
 }
 
 export async function refreshSingleTicker(ticker: string): Promise<Signal> {

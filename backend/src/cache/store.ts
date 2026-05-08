@@ -10,6 +10,7 @@ export const cache: AppCache = {
   refreshTotal: 0,
   refreshProcessed: 0,
   positions: [],
+  trades: [],
   screener: {
     status: 'idle',
     tickers: [],
