@@ -314,13 +314,13 @@ export async function generateSignal(
   if (fund.passesScreen) {
     if (nearEarnings && score.total >= config.recoveryScoreMin) {
       signal = 'HOLD';
-    } else if (score.total >= config.buyScoreMin && breakout) {
+    } else if (score.total >= config.buyScoreMin && breakout && riskRewardRatio >= 2.0) {
       signal = 'BUY';
       entryType = 'BREAKOUT';
-    } else if (score.total >= config.buyScoreMin && pullback) {
+    } else if (score.total >= config.buyScoreMin && pullback && riskRewardRatio >= 2.0) {
       signal = 'BUY';
       entryType = 'PULLBACK';
-    } else if (score.total >= config.recoveryScoreMin && recovery) {
+    } else if (score.total >= config.recoveryScoreMin && recovery && riskRewardRatio >= 2.0) {
       signal = 'BUY';
       entryType = 'RECOVERY';
     } else if (score.total >= config.recoveryScoreMin) {

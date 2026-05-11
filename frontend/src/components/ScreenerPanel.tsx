@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScreenerState } from '../types';
+import { ScreenerState, Signal } from '../types';
 import { fetchScreenerStatus } from '../api/client';
 import { SignalTable } from './SignalTable';
+
+function applyScreenerFilters(signals: Signal[]): Signal[] {
+  const bySector: Record<string, Signal[]> = {};
+  for (const s of signals) {
+    if (s.signal === 'SKIP') continue;
+    const sector = s.sector || 'Other';
+    if (!bySector[sector]) bySector[sector] = [];
+    if (bySector[sector].length < 5) bySector[sector].push(s);
+  }
+  return Object.values(bySector).flat();
+}
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -91,7 +102,7 @@ export function ScreenerPanel() {
       )}
 
       {(state?.signals?.length ?? 0) > 0 && (
-        <SignalTable signals={state!.signals} />
+        <SignalTable signals={applyScreenerFilters(state!.signals)} />
       )}
     </div>
   );
