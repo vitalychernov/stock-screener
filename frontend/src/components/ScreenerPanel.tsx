@@ -53,8 +53,8 @@ export function ScreenerPanel() {
         <div>
           <h2 style={styles.title}>Market Screener</h2>
           <p style={styles.subtitle}>
-            Finviz pre-filters by P/E &lt; 20, P/B &lt; 3, ROE &gt; 10%, growth &gt; 0 →{' '}
-            then our scoring pipeline ranks results. Runs automatically after watchlist refresh.
+            Curated universe of ~50 quality US stocks — scoring pipeline ranks by fundamentals,
+            momentum, and macro. Runs automatically after watchlist refresh.
           </p>
         </div>
       </div>
@@ -67,7 +67,7 @@ export function ScreenerPanel() {
             {state.tickers.length > 0 && (
               <> from <strong style={{ color: '#e2e8f0' }}>{state.tickers.length}</strong> candidates
               {state.totalAvailable !== null && (
-                <span style={{ color: '#666' }}> ({state.totalAvailable} total available on Finviz)</span>
+                <span style={{ color: '#666' }}> ({state.totalAvailable} in universe)</span>
               )}</>
             )}
           </span>
@@ -80,7 +80,7 @@ export function ScreenerPanel() {
             Found <strong style={{ color: '#e2e8f0' }}>{state.signals.length}</strong> signals
             from <strong style={{ color: '#e2e8f0' }}>{state.tickers.length}</strong> analyzed
             {state.totalAvailable !== null && (
-              <span style={{ color: '#666' }}> ({state.totalAvailable} total available on Finviz)</span>
+              <span style={{ color: '#666' }}> ({state.totalAvailable} in universe)</span>
             )}
           </span>
           {state.finishedAt && (

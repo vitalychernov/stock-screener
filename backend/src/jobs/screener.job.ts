@@ -34,26 +34,12 @@ export async function runScreenerPipeline(): Promise<void> {
     return;
   }
 
-  // 1. Fetch candidate tickers from Finviz
-  console.log('[screener] Fetching candidates from Finviz...');
-  let tickers: string[] = [];
-  try {
-    const result = await runFinvizScreener();
-    tickers = result.tickers;
-    cache.screener.tickers = tickers;
-    cache.screener.totalAvailable = result.totalAvailable;
-    console.log(`[screener] Finviz returned ${tickers.length} candidates (${result.totalAvailable ?? '?'} total available)`);
-  } catch (err: any) {
-    cache.screener.status = 'error';
-    cache.screener.error = `Finviz fetch failed: ${err.message}`;
-    return;
-  }
-
-  if (tickers.length === 0) {
-    cache.screener.status = 'error';
-    cache.screener.error = 'Finviz returned 0 tickers. Filters may be too strict or Finviz is unreachable.';
-    return;
-  }
+  // 1. Load candidate universe
+  const result = await runFinvizScreener();
+  const tickers = result.tickers;
+  cache.screener.tickers = tickers;
+  cache.screener.totalAvailable = result.totalAvailable;
+  console.log(`[screener] Universe: ${tickers.length} candidates`);
 
   // 2. Run pipeline on each ticker
   const signals: Signal[] = [];
