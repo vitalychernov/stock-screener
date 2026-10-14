@@ -282,7 +282,8 @@ export async function generateSignal(
   const tpBuf = 0.2 * price.atr;
   const measuredMove = price.price + (price.price - price.recentSwingLow);
   const atYearHigh = price.high52w <= price.high63d * 1.02;
-  // No resistance above a year-high breakout: target by risk multiple (measuredMove here would give R:R < 1 by construction)
+  // No resistance above (year-high breakout, recovery above the 3-month high): target by risk multiple,
+  // measuredMove here would give R:R < 1 by construction
   const risk = price.price - stopLoss;
   const tp63d  = price.high63d  - tpBuf;
   const tp52w  = price.high52w  - tpBuf;
@@ -291,7 +292,7 @@ export async function generateSignal(
     : pullback
     ? (tp63d > price.price ? tp63d : tp52w)
     : recovery
-    ? (tp63d > price.price ? tp63d : measuredMove)
+    ? (tp63d > price.price ? tp63d : price.price + 2.001 * risk)
     : (tp63d > price.price ? tp63d : tp52w);
 
   // TP2: extended target with same buffer
@@ -300,7 +301,7 @@ export async function generateSignal(
     : pullback
     ? (tp52w > takeProfit ? tp52w : undefined)
     : recovery
-    ? (tp52w > takeProfit ? tp52w : measuredMove)
+    ? (tp52w > takeProfit ? tp52w : price.price + 3 * risk)
     : (tp52w > takeProfit ? tp52w : undefined);
 
   const riskRewardRatio = price.atr > 0
