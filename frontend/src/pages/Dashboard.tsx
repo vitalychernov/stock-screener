@@ -4,7 +4,7 @@ import { useStore } from '../store/useStore';
 import { MacroBar } from '../components/MacroBar';
 import { FilterBar } from '../components/FilterBar';
 import { SignalTable } from '../components/SignalTable';
-import { ScreenerPanel, applyScreenerFilters } from '../components/ScreenerPanel';
+import { ScreenerPanel } from '../components/ScreenerPanel';
 import { fetchScreenerStatus } from '../api/client';
 import { PositionsPanel } from '../components/PositionsPanel';
 
@@ -35,7 +35,7 @@ export function Dashboard() {
       try {
         const s = await fetchScreenerStatus();
         if (cancelled) return;
-        setScreenerCount(applyScreenerFilters(s.signals).length);
+        setScreenerCount(s.signals.length);
         if (s.status === 'running') timer = setTimeout(load, 3000);
       } catch { /* label stays as is */ }
     };

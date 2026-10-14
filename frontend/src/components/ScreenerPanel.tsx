@@ -3,7 +3,7 @@ import { ScreenerState, Signal } from '../types';
 import { fetchScreenerStatus } from '../api/client';
 import { SignalTable } from './SignalTable';
 
-export function applyScreenerFilters(signals: Signal[]): Signal[] {
+function applyScreenerFilters(signals: Signal[]): Signal[] {
   const bySector: Record<string, Signal[]> = {};
   for (const s of signals) {
     if (s.signal === 'SKIP') continue;
