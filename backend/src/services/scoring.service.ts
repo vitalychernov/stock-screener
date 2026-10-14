@@ -77,14 +77,15 @@ function scoreValuation(fund: FundamentalData, price?: number): number {
   let score = 0;
 
   // P/E (max 15 pts) — original weight preserved
-  if (fund.pe != null && fund.pe > 0) {
+  if (fund.pe == null) {
+    score += 5; // no P/E data = neutral
+  } else if (fund.pe > 0) {
     if (fund.pe < 10) score += 15;
     else if (fund.pe < 15) score += 12;
-    else if (fund.pe < config.peMax) score += 8;
+    else if (fund.pe < 20) score += 8;
     else if (fund.pe < 30) score += 3;
-  } else {
-    score += 5; // no P/E data = neutral
   }
+  // P/E <= 0 (losses) — no points
 
   // P/B (max 8 pts) — снижен с 15: плохо работает в tech (NVDA P/B=40 ≠ плохая компания)
   // Высвобожденные 7pts перераспределены в P/S и analyst upside — более универсальные метрики
