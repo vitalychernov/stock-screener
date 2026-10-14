@@ -10,7 +10,7 @@ import { generateSignal } from '../services/signal.service';
 import { runScreenerPipeline } from './screener.job';
 import { notifyDailySummary } from '../services/telegram.service';
 import { checkExitSignal, computeAdvisory } from '../services/exit.service';
-import { runAutoTrade } from '../services/autotrade.service';
+import { runAutoTrade, startAutoTradeJobs } from '../services/autotrade.service';
 
 // Finnhub free tier: 60 req/min
 // 5 calls per ticker (profile, metrics, price-target, recommendation, earnings)
@@ -143,7 +143,9 @@ export function startRefreshJob(): void {
 
   // Morning refresh at 9:45 AM EST — no Telegram notification
   console.log(`[refresh] Morning cron scheduled: ${config.refreshCronMorning}`);
-  cron.schedule(config.refreshCronMorning, () => runRefreshThenScreener(false, true).catch((err) => console.error('[refresh] Morning run error:', err)));
+  cron.schedule(config.refreshCronMorning, () => runRefreshThenScreener(false).catch((err) => console.error('[refresh] Morning run error:', err)));
+
+  startAutoTradeJobs();
 
   // Start immediately on boot without Telegram notification
   runRefreshThenScreener(false).catch((err) => console.error('[refresh] Run error:', err));

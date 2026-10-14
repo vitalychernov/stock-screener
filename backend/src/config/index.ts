@@ -63,6 +63,9 @@ export const config = {
   maxPositions:   parseInt(process.env.MAX_POSITIONS || '8'),
   maxOpenRiskPct: 5,
   maxPerSector:   2,
+  // Buys execute at the next open on the evening signals; monitor checks stops / targets during the session (America/New_York)
+  executeCron:    process.env.EXECUTE_CRON || '40 9 * * 1-5',
+  monitorCron:    process.env.MONITOR_CRON || '*/30 10-15 * * 1-5',
 
   universe: ([
     // Mega cap tech

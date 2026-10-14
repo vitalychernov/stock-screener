@@ -29,11 +29,11 @@ export async function notifyExitAlerts(ticker: string, reason: string, pnlPct: n
   await sendMessage(text);
 }
 
-export async function notifyAutoBuy(pos: OpenPosition, score: number): Promise<void> {
+export async function notifyAutoBuy(pos: OpenPosition, score: number, signalPrice?: number): Promise<void> {
   const text = [
     `🟢 <b>BUY ${pos.ticker}</b> (paper)`,
     `${pos.shares} шт. × $${pos.entryPrice.toFixed(2)} = $${(pos.shares * pos.entryPrice).toFixed(0)} · Score ${score}`,
-    `Stop $${pos.stopLoss.toFixed(2)} · TP $${pos.takeProfit.toFixed(2)}`,
+    `Stop $${pos.stopLoss.toFixed(2)} · TP $${pos.takeProfit.toFixed(2)}` + (signalPrice ? ` · сигнал $${signalPrice.toFixed(2)}` : ''),
   ].join('\n');
   await sendMessage(text);
 }
