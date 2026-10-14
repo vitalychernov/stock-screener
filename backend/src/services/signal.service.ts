@@ -1,5 +1,5 @@
 import { FundamentalData, MacroState, PriceData, Signal, SignalType, EntryType } from '../types';
-import { computeScore } from './scoring.service';
+import { computeScore, volumeScore, MOMENTUM_MAX } from './scoring.service';
 import { calcPositionSize } from './position.service';
 import { config } from '../config';
 import { isNearEarnings } from './earnings.service';
@@ -312,6 +312,11 @@ export async function generateSignal(
     fund.ticker, config.fmpApiKey, 7,
   );
 
+  // Volume points reward a spike; for a pullback the healthy pattern is the dry-up (< 1.2x) that detectPullback
+  // already requires, so it gets the full volume points instead of being penalised for low volume
+  const pullbackScore = score.total - score.momentum
+    + Math.min(MOMENTUM_MAX, score.momentum - volumeScore(price.volumeRatio) + 5);
+
   let signal: SignalType = 'SKIP';
   let entryType: EntryType = null;
 
@@ -321,7 +326,7 @@ export async function generateSignal(
     } else if (score.total >= config.buyScoreMin && breakout && riskRewardRatio >= 2.0) {
       signal = 'BUY';
       entryType = 'BREAKOUT';
-    } else if (score.total >= config.buyScoreMin && pullback && riskRewardRatio >= 2.0) {
+    } else if (pullbackScore >= config.buyScoreMin && pullback && riskRewardRatio >= 2.0) {
       signal = 'BUY';
       entryType = 'PULLBACK';
     } else if (score.total >= config.recoveryScoreMin && recovery && riskRewardRatio >= 2.0) {
