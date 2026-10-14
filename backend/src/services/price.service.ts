@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { PriceData } from '../types';
+import { toGicsSector } from '../data/industry-sectors';
 
 const YAHOO_BASE = 'https://query1.finance.yahoo.com/v8/finance/chart';
 
@@ -51,9 +52,9 @@ async function getSpxReturn20d(): Promise<number> {
   return return20d;
 }
 
-async function getSectorReturn20d(sector: string): Promise<number> {
-  const etf = SECTOR_ETF[sector];
-  if (!etf) return 1; // unknown sector — neutral
+async function getSectorReturn20d(sector: string): Promise<number | null> {
+  const etf = SECTOR_ETF[toGicsSector(sector)];
+  if (!etf) return null; // unknown sector — caller treats RS vs sector as neutral
 
   const cached = sectorCache.get(etf);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
@@ -278,7 +279,7 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
     : [1, 1];
   const rsVsSpx    = spxReturn20d    > 0 ? stockReturn20d / spxReturn20d    : 1;
   const rsVsSpxSlope = spxReturn20d  > 0 ? rsVsSpx - stockReturn20d_10ago / spxReturn20d : 0;
-  const rsVsSector = sectorReturn20d > 0 ? stockReturn20d / sectorReturn20d : 1;
+  const rsVsSector = sectorReturn20d != null && sectorReturn20d > 0 ? stockReturn20d / sectorReturn20d : 1;
 
   // Recent swing low (wing=3) for structural stop placement
   let recentSwingLow = lows[lows.length - 1];

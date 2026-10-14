@@ -6,6 +6,7 @@ import { OpenPosition } from '../types/positions';
 import { checkExitSignal, computeAdvisory } from './exit.service';
 import { calcPositionSize } from './position.service';
 import { fetchPriceData } from './price.service';
+import { toGicsSector } from '../data/industry-sectors';
 import { openPosition, closePosition, savePositions, loadPending, savePending } from './portfolio.service';
 import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate } from './telegram.service';
 
@@ -105,7 +106,7 @@ export async function executePendingBuys(
     const state = portfolioState();
     if (state.open.length >= config.maxPositions) break;
 
-    const sector = signal.sector || 'Unknown';
+    const sector = toGicsSector(signal.sector || 'Unknown');
     if (state.open.filter((p) => (p.sector || 'Unknown') === sector).length >= config.maxPerSector) continue;
 
     const sized  = calcPositionSize({ ...signal, price: fill }, state.equity, 0.01, macro.vix);
