@@ -168,3 +168,29 @@ export function startAutoTradeJobs(): void {
   cron.schedule(config.executeCron, () => executePendingBuys().catch((err) => console.error('[autotrade] Execute error:', err.message)), { timezone: TZ });
   cron.schedule(config.monitorCron, () => runIntradayMonitor().catch((err) => console.error('[autotrade] Monitor error:', err.message)), { timezone: TZ });
 }
+
+// Balance of the virtual paper account (auto positions only)
+export function paperPortfolio() {
+  const { open, equity, cash, openRisk } = portfolioState();
+  const unrealized = open.reduce((sum, p) => {
+    const price = cache.prices.get(p.ticker)?.price ?? p.entryPrice;
+    return sum + (price - p.entryPrice) * p.sharesRemaining;
+  }, 0);
+  const closed = cache.trades.filter((t) => t.source === 'auto');
+  const r2 = (n: number) => parseFloat(n.toFixed(2));
+  return {
+    enabled:       config.autoTrade === 'paper',
+    capital:       config.paperCapital,
+    realizedPnl:   r2(equity - config.paperCapital),
+    unrealizedPnl: r2(unrealized),
+    equity:        r2(equity + unrealized),
+    cash:          r2(cash),
+    invested:      r2(equity - cash),
+    openRisk:      r2(openRisk),
+    openRiskPct:   r2((openRisk / equity) * 100),
+    positions:     open.length,
+    maxPositions:  config.maxPositions,
+    closedTrades:  closed.length,
+    wins:          closed.filter((t) => t.pnlDollar > 0).length,
+  };
+}

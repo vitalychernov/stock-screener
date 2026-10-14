@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { cache } from '../cache/store';
 import { checkExitSignal, computeAdvisory } from '../services/exit.service';
 import { OpenPosition, ClosedTrade } from '../types/positions';
+import { paperPortfolio } from '../services/autotrade.service';
 import { loadPositions, savePositions, loadTrades, saveTrades, storageName, openPosition, closePosition } from '../services/portfolio.service';
 
 // Load persisted data into cache on startup
@@ -42,6 +43,11 @@ positionsRouter.get('/', (_req: Request, res: Response) => {
   });
 
   res.json({ count: result.length, positions: result });
+});
+
+// GET /positions/portfolio — paper account balance (auto positions only)
+positionsRouter.get('/portfolio', (_req: Request, res: Response) => {
+  res.json(paperPortfolio());
 });
 
 // GET /positions/history — list closed trades

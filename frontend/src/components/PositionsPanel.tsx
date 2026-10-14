@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { PositionWithStatus, OpenPosition, ExitReason, ClosedTrade } from '../types';
+import { PositionWithStatus, OpenPosition, ExitReason, ClosedTrade, PaperPortfolio } from '../types';
 import {
   fetchPositions, addPosition, deletePosition,
-  updatePositionStop, sellPosition, updatePosition, fetchTradeHistory,
+  updatePositionStop, sellPosition, updatePosition, fetchTradeHistory, fetchPaperPortfolio,
 } from '../api/client';
 
 const EXIT_COLOR: Record<ExitReason, string> = {
@@ -34,6 +34,7 @@ type RowAction =
 export function PositionsPanel() {
   const [positions, setPositions]   = useState<PositionWithStatus[]>([]);
   const [trades, setTrades]         = useState<ClosedTrade[]>([]);
+  const [portfolio, setPortfolio]   = useState<PaperPortfolio | null>(null);
   const [loading, setLoading]       = useState(true);
   const [showForm, setShowForm]     = useState(false);
   const [form, setForm]             = useState({ ticker: '', entryPrice: '', stopLoss: '', takeProfit: '', shares: '' });
@@ -52,8 +53,8 @@ export function PositionsPanel() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchPositions(), fetchTradeHistory()])
-      .then(([pos, hist]) => { setPositions(pos.positions); setTrades(hist.trades); })
+    Promise.all([fetchPositions(), fetchTradeHistory(), fetchPaperPortfolio()])
+      .then(([pos, hist, pf]) => { setPositions(pos.positions); setTrades(hist.trades); setPortfolio(pf); })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   };
@@ -155,6 +156,19 @@ export function PositionsPanel() {
 
       {error && <div style={styles.error}>{error}</div>}
 
+      {portfolio?.enabled && (
+        <div style={styles.portfolio}>
+          <Stat label="Paper equity" value={`$${fmtMoney(portfolio.equity)}`} sub={`start $${fmtMoney(portfolio.capital)}`} />
+          <Stat label="Cash" value={`$${fmtMoney(portfolio.cash)}`} />
+          <Stat label="Invested" value={`$${fmtMoney(portfolio.invested)}`} />
+          <Stat label="Realized" value={`${portfolio.realizedPnl >= 0 ? '+' : ''}$${fmtMoney(portfolio.realizedPnl)}`} color={portfolio.realizedPnl >= 0 ? '#86efac' : '#f87171'} />
+          <Stat label="Unrealized" value={`${portfolio.unrealizedPnl >= 0 ? '+' : ''}$${fmtMoney(portfolio.unrealizedPnl)}`} color={portfolio.unrealizedPnl >= 0 ? '#86efac' : '#f87171'} />
+          <Stat label="Open risk" value={`$${fmtMoney(portfolio.openRisk)}`} sub={`${fmt(portfolio.openRiskPct, 1)}% of equity`} />
+          <Stat label="Positions" value={`${portfolio.positions} / ${portfolio.maxPositions}`} />
+          <Stat label="Win rate" value={portfolio.closedTrades > 0 ? `${Math.round((portfolio.wins / portfolio.closedTrades) * 100)}%` : '—'} sub={`${portfolio.closedTrades} closed`} />
+        </div>
+      )}
+
       {showForm && (
         <div style={styles.form}>
           {(['ticker', 'entryPrice', 'shares', 'stopLoss', 'takeProfit'] as const).map((f) => (
@@ -232,7 +246,10 @@ export function PositionsPanel() {
                     >
                       <td style={{ ...styles.td, color: '#555', fontSize: 12 }}>{i + 1}</td>
                       <td style={styles.td}>
-                        <div style={{ fontWeight: 700, color: '#e2e8f0' }}>{p.ticker}</div>
+                        <div style={{ fontWeight: 700, color: '#e2e8f0' }}>
+                          {p.ticker}
+                          {p.source === 'auto' && <span style={styles.autoBadge}>AUTO</span>}
+                        </div>
                       </td>
                       <td style={{ ...styles.td, color: '#888', fontSize: 12 }}>{fmtDate(p.entryDate)}</td>
                       <td style={styles.td}>{p.sharesDisplay}</td>
@@ -490,6 +507,16 @@ export function PositionsPanel() {
   );
 }
 
+function Stat({ label, value, sub, color }: { label: string; value: string; sub?: string; color?: string }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <span style={{ fontSize: 11, color: '#888', textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</span>
+      <span style={{ fontSize: 16, fontWeight: 700, color: color ?? '#e2e8f0' }}>{value}</span>
+      {sub && <span style={{ fontSize: 11, color: '#666' }}>{sub}</span>}
+    </div>
+  );
+}
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -511,6 +538,8 @@ const styles: Record<string, React.CSSProperties> = {
   formLabel:  { fontSize: 11, color: '#888', textTransform: 'uppercase' },
   input:      { background: '#0f0f1a', border: '1px solid #2d2d3d', color: '#e2e8f0', borderRadius: 4, padding: '5px 8px', fontSize: 13, width: 100 },
   submitBtn:  { padding: '6px 16px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 600, fontSize: 13 },
+  portfolio:  { display: 'flex', gap: 28, flexWrap: 'wrap', background: '#161626', border: '1px solid #2d2d3d', borderRadius: 8, padding: '12px 16px', marginBottom: 16 },
+  autoBadge:  { marginLeft: 6, padding: '1px 5px', borderRadius: 3, fontSize: 9, fontWeight: 700, background: '#1e3a5f', color: '#93c5fd', verticalAlign: 'middle' },
   alertsBox:  { background: '#1a1410', border: '1px solid #92400e', borderRadius: 8, padding: 12, marginBottom: 16 },
   alertsTitle: { fontWeight: 700, color: '#fbbf24', fontSize: 13, marginBottom: 8 },
   alert:      { display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0 6px 10px', borderLeft: '3px solid', flexWrap: 'wrap' as const, marginBottom: 4 },
