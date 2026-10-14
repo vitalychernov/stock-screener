@@ -1,23 +1,7 @@
 // Finviz closed free data access (export requires Elite subscription, SPA no longer has
-// server-rendered ticker tables). Using a curated static universe instead.
-// Our pipeline applies the full quality screen (passesScreen + scoring) on every run.
-
-// ~50 high-quality US large/mid cap stocks across all sectors.
-const STATIC_UNIVERSE: string[] = [
-  // Technology
-  'AAPL', 'MSFT', 'NVDA', 'AVGO', 'ADBE', 'CRM', 'NOW', 'INTU', 'CDNS', 'SNPS',
-  'KLAC', 'ANET', 'PANW', 'CRWD', 'DDOG', 'FICO', 'MPWR', 'NET', 'FTNT',
-  // Communication / Internet
-  'GOOGL', 'META', 'NFLX', 'MELI', 'TTD',
-  // Financials
-  'V', 'MA', 'SPGI', 'MCO', 'MSCI', 'ICE',
-  // Healthcare / Life Sciences
-  'TMO', 'IDXX', 'ISRG', 'EW', 'VEEV', 'IQVIA', 'RMD',
-  // Consumer
-  'NKE', 'LULU', 'COST', 'MNST', 'TJX',
-  // Industrials / Other
-  'AXON', 'CPRT', 'ODFL', 'ROP', 'WST',
-];
+// server-rendered ticker tables). Using the static S&P 500 list instead; the screener job
+// narrows it down with a cheap price-only prefilter before running the full pipeline.
+import { SP500 } from '../data/sp500';
 
 export interface FinvizScreenerResult {
   tickers: string[];
@@ -28,12 +12,12 @@ export interface FinvizScreenerResult {
 }
 
 export async function runFinvizScreener(): Promise<FinvizScreenerResult> {
-  console.log(`[screener] Using static universe of ${STATIC_UNIVERSE.length} candidates`);
+  console.log(`[screener] Using static universe of ${SP500.length} candidates`);
   return {
-    tickers: [...STATIC_UNIVERSE],
+    tickers: [...SP500],
     fetchedAt: new Date().toISOString(),
-    totalFound: STATIC_UNIVERSE.length,
-    totalAvailable: STATIC_UNIVERSE.length,
+    totalFound: SP500.length,
+    totalAvailable: SP500.length,
     pages: 1,
   };
 }

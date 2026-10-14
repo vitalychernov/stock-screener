@@ -75,7 +75,7 @@ export async function fetchScreenerStatus(): Promise<ScreenerState> {
   return get<ScreenerState>('/screener/status');
 }
 
-import { ScreenerState, OpenPosition, PositionWithStatus, ClosedTrade } from '../types';
+import { ScreenerState, OpenPosition, PositionWithStatus, ClosedTrade, PaperPortfolio } from '../types';
 
 export async function fetchPositions(): Promise<{ count: number; positions: PositionWithStatus[] }> {
   return get('/positions');
@@ -131,6 +131,10 @@ export async function updatePosition(ticker: string, fields: { stopLoss?: number
     body: JSON.stringify(fields),
   });
   if (!res.ok) throw new Error('Failed to update position');
+}
+
+export async function fetchPaperPortfolio(): Promise<PaperPortfolio> {
+  return get('/positions/portfolio');
 }
 
 export async function fetchTradeHistory(): Promise<{ count: number; trades: ClosedTrade[] }> {

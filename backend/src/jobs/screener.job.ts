@@ -4,13 +4,25 @@ import { runFinvizScreener } from '../services/finviz.service';
 import { fetchFundamentals } from '../services/fundamentals.service';
 import { fetchPriceData } from '../services/price.service';
 import { generateSignal } from '../services/signal.service';
-import { Signal } from '../types';
+import { Signal, PriceData } from '../types';
 
 // Finnhub: 60 req/min, 5 calls/ticker → 5000ms delay = ~12 tickers/min (safe)
 const TICKER_DELAY_MS = 5000;
 
+// Price-only prefilter: 1 Yahoo request per ticker, no Finnhub quota used
+const PREFILTER_CONCURRENCY = 10;
+const PREFILTER_DELAY_MS = 300;
+
 function delay(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+// Deliberately looser than the signal rules: keeps anything that could turn into a pullback / breakout / recovery
+function passesPrefilter(p: PriceData): boolean {
+  if (p.price <= p.ma200 || p.ma50 <= p.ma200) return false;
+  if (p.rsi < 35 || p.rsi > 75) return false;
+  const near = (level: number) => Math.abs(p.price - level) / level < 0.05;
+  return near(p.ma20) || near(p.ma50) || p.price >= p.high63d * 0.95;
 }
 
 export async function runScreenerPipeline(): Promise<void> {
@@ -34,12 +46,28 @@ export async function runScreenerPipeline(): Promise<void> {
     return;
   }
 
-  // 1. Load candidate universe
+  // 1. Load universe and narrow it down with the cheap price-only prefilter
   const result = await runFinvizScreener();
-  const tickers = result.tickers;
-  cache.screener.tickers = tickers;
+  const universe = result.tickers;
   cache.screener.totalAvailable = result.totalAvailable;
-  console.log(`[screener] Universe: ${tickers.length} candidates`);
+  console.log(`[screener] Universe: ${universe.length} tickers, running prefilter`);
+
+  const tickers: string[] = [];
+  let failed = 0;
+  for (let i = 0; i < universe.length; i += PREFILTER_CONCURRENCY) {
+    await Promise.all(
+      universe.slice(i, i + PREFILTER_CONCURRENCY).map(async (ticker) => {
+        try {
+          if (passesPrefilter(await fetchPriceData(ticker, false))) tickers.push(ticker);
+        } catch {
+          failed += 1;
+        }
+      }),
+    );
+    await delay(PREFILTER_DELAY_MS);
+  }
+  cache.screener.tickers = tickers;
+  console.log(`[screener] Prefilter: ${tickers.length} candidates from ${universe.length} (${failed} failed)`);
 
   // 2. Run pipeline on each ticker
   const signals: Signal[] = [];

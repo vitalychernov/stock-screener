@@ -7,6 +7,7 @@ import { macroRouter } from './routes/macro.route';
 import { screenerRouter } from './routes/screener.route';
 import { positionsRouter } from './routes/positions.route';
 import { universeRouter } from './routes/universe.route';
+import { funnelRouter } from './routes/funnel.route';
 import { startRefreshJob } from './jobs/refresh.job';
 import { authMiddleware } from './middleware/auth';
 
@@ -43,6 +44,7 @@ app.use('/macro', macroRouter);
 app.use('/screener', screenerRouter);
 app.use('/positions', positionsRouter);
 app.use('/universe', universeRouter);
+app.use('/funnel', funnelRouter);
 
 app.post('/refresh-data', async (_req, res) => {
   const { cache } = await import('./cache/store');

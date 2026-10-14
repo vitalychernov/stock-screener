@@ -153,6 +153,7 @@ export interface ClosedTrade {
   pnlDollar:  number;
   pnlPct:     number;
   notes?:     string;
+  source?:    'auto' | 'manual';
 }
 
 export interface PartialExit {
@@ -173,6 +174,7 @@ export interface OpenPosition {
   sharesRemaining: number;
   entryAtr:        number;
   partialExits:    PartialExit[];
+  source?:         'auto' | 'manual';
 }
 
 export interface ExitSignal {
@@ -188,6 +190,22 @@ export interface PositionAdvisory {
   recommendedStop:  number | null;
   stopReason:       string | null;
   partialAvailable: boolean;
+}
+
+export interface PaperPortfolio {
+  enabled:       boolean;
+  capital:       number;
+  realizedPnl:   number;
+  unrealizedPnl: number;
+  equity:        number;
+  cash:          number;
+  invested:      number;
+  openRisk:      number;
+  openRiskPct:   number;
+  positions:     number;
+  maxPositions:  number;
+  closedTrades:  number;
+  wins:          number;
 }
 
 export interface PositionWithStatus extends OpenPosition {

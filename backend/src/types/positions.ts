@@ -9,6 +9,8 @@ export interface ClosedTrade {
   pnlDollar:  number;
   pnlPct:     number;
   notes?:     string;
+  source?:    'auto' | 'manual';
+  sector?:    string;
 }
 
 export interface PartialExit {
@@ -29,6 +31,8 @@ export interface OpenPosition {
   sharesRemaining: number;   // decreases after partial exits
   entryAtr:        number;   // ATR at entry — used for trailing stop math
   partialExits:    PartialExit[];
+  source?:         'auto' | 'manual';
+  sector?:         string;
 }
 
 export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT';
