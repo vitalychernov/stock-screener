@@ -10,6 +10,7 @@ import { generateSignal } from '../services/signal.service';
 import { runScreenerPipeline } from './screener.job';
 import { notifyDailySummary } from '../services/telegram.service';
 import { checkExitSignal, computeAdvisory } from '../services/exit.service';
+import { runAutoTrade } from '../services/autotrade.service';
 
 // Finnhub free tier: 60 req/min
 // 5 calls per ticker (profile, metrics, price-target, recommendation, earnings)
@@ -91,7 +92,7 @@ export async function runRefresh(): Promise<void> {
   await runRealRefresh();
 }
 
-async function runRefreshThenScreener(notify: boolean): Promise<void> {
+async function runRefreshThenScreener(notify: boolean, autoTrade = false): Promise<void> {
   if (cache.refreshing) {
     console.warn('[refresh] Already running, skipping duplicate call');
     return;
@@ -111,7 +112,9 @@ async function runRefreshThenScreener(notify: boolean): Promise<void> {
     console.error('[screener] Auto-run error:', err);
   }
 
-  if (notify) {
+  if (autoTrade) await runAutoTrade();
+
+  if (notify && config.autoTrade !== 'paper') {
     const watchlistSignals = cache.signals;
     const screenerSignals  = cache.screener.signals;
     const macro            = cache.macro!;
@@ -136,11 +139,11 @@ export async function runRefreshThenScreenerManual(): Promise<void> {
 
 export function startRefreshJob(): void {
   console.log(`[refresh] Cron scheduled: ${config.refreshCron}`);
-  cron.schedule(config.refreshCron, () => runRefreshThenScreener(true).catch((err) => console.error('[refresh] Run error:', err)));
+  cron.schedule(config.refreshCron, () => runRefreshThenScreener(true, true).catch((err) => console.error('[refresh] Run error:', err)));
 
   // Morning refresh at 9:45 AM EST — no Telegram notification
   console.log(`[refresh] Morning cron scheduled: ${config.refreshCronMorning}`);
-  cron.schedule(config.refreshCronMorning, () => runRefreshThenScreener(false).catch((err) => console.error('[refresh] Morning run error:', err)));
+  cron.schedule(config.refreshCronMorning, () => runRefreshThenScreener(false, true).catch((err) => console.error('[refresh] Morning run error:', err)));
 
   // Start immediately on boot without Telegram notification
   runRefreshThenScreener(false).catch((err) => console.error('[refresh] Run error:', err));

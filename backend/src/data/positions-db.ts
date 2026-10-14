@@ -30,10 +30,10 @@ export async function savePositionsToDb(positions: OpenPosition[]): Promise<void
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('DELETE FROM positions');
+    await client.query('DELETE FROM positions WHERE ticker <> ALL($1::text[])', [positions.map(p => p.ticker)]);
     for (const pos of positions) {
       await client.query(
-        'INSERT INTO positions (ticker, data) VALUES ($1, $2)',
+        'INSERT INTO positions (ticker, data) VALUES ($1, $2) ON CONFLICT (ticker) DO UPDATE SET data = EXCLUDED.data',
         [pos.ticker, JSON.stringify(pos)]
       );
     }

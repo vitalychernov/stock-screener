@@ -2,37 +2,19 @@ import { Router, Request, Response } from 'express';
 import { cache } from '../cache/store';
 import { checkExitSignal, computeAdvisory } from '../services/exit.service';
 import { OpenPosition, ClosedTrade } from '../types/positions';
-import { loadPositionsFromDb, savePositionsToDb } from '../data/positions-db';
-import { loadPositionsFromFile, savePositionsToFile } from '../data/positions-file';
-import { loadTradesFromDb, saveTradesToDb } from '../data/trades-db';
-import { loadTradesFromFile, saveTradesToFile } from '../data/trades-file';
-
-const useDb = !!process.env.DATABASE_URL;
-
-async function loadPositions() {
-  return useDb ? loadPositionsFromDb() : Promise.resolve(loadPositionsFromFile());
-}
-async function savePositions(positions: OpenPosition[]) {
-  return useDb ? savePositionsToDb(positions) : Promise.resolve(savePositionsToFile(positions));
-}
-async function loadTrades() {
-  return useDb ? loadTradesFromDb() : Promise.resolve(loadTradesFromFile());
-}
-async function saveTrades(trades: ClosedTrade[]) {
-  return useDb ? saveTradesToDb(trades) : Promise.resolve(saveTradesToFile(trades));
-}
+import { loadPositions, savePositions, loadTrades, saveTrades, storageName, openPosition, closePosition } from '../services/portfolio.service';
 
 // Load persisted data into cache on startup
 loadPositions().then(positions => {
   cache.positions = positions;
-  console.log(`[positions] Loaded ${positions.length} positions from ${useDb ? 'DB' : 'file'}`);
+  console.log(`[positions] Loaded ${positions.length} positions from ${storageName}`);
 }).catch(err => {
   console.error('[positions] Failed to load positions:', err.message);
 });
 
 loadTrades().then(trades => {
   cache.trades = trades;
-  console.log(`[trades] Loaded ${trades.length} closed trades from ${useDb ? 'DB' : 'file'}`);
+  console.log(`[trades] Loaded ${trades.length} closed trades from ${storageName}`);
 }).catch(err => {
   console.error('[trades] Failed to load trades:', err.message);
 });
@@ -94,14 +76,7 @@ positionsRouter.post('/', async (req: Request, res: Response) => {
     partialExits:    [],
   };
 
-  const existing = cache.positions.findIndex((p) => p.ticker === position.ticker);
-  if (existing >= 0) {
-    cache.positions[existing] = position;
-  } else {
-    cache.positions.push(position);
-  }
-
-  await savePositions(cache.positions);
+  await openPosition(position);
   res.json({ ok: true, position });
 });
 
@@ -161,34 +136,12 @@ positionsRouter.post('/:ticker/sell', async (req: Request, res: Response) => {
     return;
   }
 
-  const pos = cache.positions.find((p) => p.ticker === ticker);
-  if (!pos) {
+  const trade = await closePosition(ticker, Number(price), notes);
+  if (!trade) {
     res.status(404).json({ error: `Position not found: ${ticker}` });
     return;
   }
 
-  const exitPrice  = parseFloat(Number(price).toFixed(2));
-  const shares     = pos.sharesRemaining;
-  const pnlDollar  = parseFloat(((exitPrice - pos.entryPrice) * shares).toFixed(2));
-  const pnlPct     = parseFloat((((exitPrice - pos.entryPrice) / pos.entryPrice) * 100).toFixed(2));
-
-  const trade: ClosedTrade = {
-    id:         `${ticker}_${Date.now()}`,
-    ticker,
-    entryDate:  pos.entryDate,
-    exitDate:   new Date().toISOString(),
-    entryPrice: pos.entryPrice,
-    exitPrice,
-    shares,
-    pnlDollar,
-    pnlPct,
-    notes:      notes?.trim() || undefined,
-  };
-
-  cache.trades.unshift(trade);  // newest first
-  cache.positions = cache.positions.filter((p) => p.ticker !== ticker);
-
-  await Promise.all([savePositions(cache.positions), saveTrades(cache.trades)]);
   res.json({ ok: true, trade });
 });
 

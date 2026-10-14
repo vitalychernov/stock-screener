@@ -57,6 +57,13 @@ export const config = {
   // Morning refresh: 9:45 AM EST = 14:45 UTC, weekdays only
   refreshCronMorning: process.env.REFRESH_CRON_MORNING || '45 14 * * 1-5',
 
+  // Paper trading (auto mode)
+  autoTrade:      (process.env.AUTO_TRADE || 'off') as 'off' | 'paper',
+  paperCapital:   parseFloat(process.env.PAPER_CAPITAL || '10000'),
+  maxPositions:   parseInt(process.env.MAX_POSITIONS || '8'),
+  maxOpenRiskPct: 5,
+  maxPerSector:   2,
+
   universe: ([
     // Mega cap tech
     // 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'AVGO',

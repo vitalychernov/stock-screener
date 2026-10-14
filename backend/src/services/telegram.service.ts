@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { Signal } from '../types';
-import { PositionWithStatus } from '../types/positions';
+import { PositionWithStatus, OpenPosition, ClosedTrade, ExitReason } from '../types/positions';
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const CHAT_ID   = process.env.TELEGRAM_CHAT_ID   || '';
@@ -27,6 +27,30 @@ export async function notifyExitAlerts(ticker: string, reason: string, pnlPct: n
   const emoji = pnlPct >= 0 ? '✅' : '🛑';
   const text  = `${emoji} <b>${ticker}</b> Exit: ${reason} · P&L ${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%`;
   await sendMessage(text);
+}
+
+export async function notifyAutoBuy(pos: OpenPosition, score: number): Promise<void> {
+  const text = [
+    `🟢 <b>BUY ${pos.ticker}</b> (paper)`,
+    `${pos.shares} шт. × $${pos.entryPrice.toFixed(2)} = $${(pos.shares * pos.entryPrice).toFixed(0)} · Score ${score}`,
+    `Stop $${pos.stopLoss.toFixed(2)} · TP $${pos.takeProfit.toFixed(2)}`,
+  ].join('\n');
+  await sendMessage(text);
+}
+
+export async function notifyAutoSell(trade: ClosedTrade, reason: ExitReason): Promise<void> {
+  const emoji = trade.pnlDollar >= 0 ? '✅' : '🛑';
+  const sign  = trade.pnlDollar >= 0 ? '+' : '-';
+  const text  = [
+    `${emoji} <b>SELL ${trade.ticker}</b> (paper) · ${reason}`,
+    `${trade.shares} шт. · $${trade.entryPrice.toFixed(2)} → $${trade.exitPrice.toFixed(2)}`,
+    `P&L ${sign}$${Math.abs(trade.pnlDollar).toFixed(2)} (${sign}${Math.abs(trade.pnlPct).toFixed(1)}%)`,
+  ].join('\n');
+  await sendMessage(text);
+}
+
+export async function notifyTrailUpdate(ticker: string, oldStop: number, newStop: number, reason: string): Promise<void> {
+  await sendMessage(`📈 <b>${ticker}</b> trailing stop $${oldStop.toFixed(2)} → $${newStop.toFixed(2)} · ${reason}`);
 }
 
 export async function notifyDailySummary(
