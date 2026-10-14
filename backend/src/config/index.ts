@@ -48,6 +48,8 @@ export const config = {
 
   // Risk/reward (2:1 R:R — 2.0×ATR stop gives room beyond normal noise)
   stopLossAtrMultiplier: 2.0,
+  stopMinAtr: 1.0,               // structural stop kept within 1–3×ATR of the entry price
+  stopMaxAtr: 3.0,
   takeProfitAtrMultiplier: 4.0,
   recoveryTakeProfitMultiplier: 3.0,  // more conservative — trend not yet confirmed
 

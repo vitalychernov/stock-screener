@@ -269,11 +269,13 @@ export async function generateSignal(
   const pullback = detectPullback(price);
   const recovery = detectRecovery(price);
 
-  // Structural stop: recentSwingLow − 0.3×ATR, capped at 3×ATR from price
-  // Hides stop behind swing low but prevents unreasonably wide stops in volatile/corrected markets
+  // Structural stop: recentSwingLow − 0.3×ATR, kept within 1–3×ATR of price.
+  // Closer than 1 ATR sits inside daily noise; farther than 3 ATR turns the R:R gate into a lottery on the swing low.
   const atrStop = price.price - config.stopLossAtrMultiplier * price.atr;
   const swingStop = price.recentSwingLow - 0.3 * price.atr;
-  const stopLoss = swingStop < price.price ? swingStop : atrStop;
+  const stopLoss = swingStop < price.price
+    ? Math.min(price.price - config.stopMinAtr * price.atr, Math.max(price.price - config.stopMaxAtr * price.atr, swingStop))
+    : atrStop;
 
   // Take profit anchored to real resistance levels, with 0.2×ATR buffer below level
   // (don't sit exactly at resistance — exit just before it)
