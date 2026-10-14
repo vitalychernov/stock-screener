@@ -33,9 +33,7 @@ export function checkExitSignal(
     const daysHeld = Math.floor(
       (Date.now() - new Date(position.entryDate).getTime()) / (1000 * 60 * 60 * 24),
     );
-    const oneR = position.entryAtr > 0
-      ? position.entryAtr * config.stopLossAtrMultiplier
-      : (position.entryPrice - position.originalStop);
+    const oneR = position.entryPrice - position.originalStop;
     const gain = currentPrice - position.entryPrice;
     if (daysHeld >= 42 && gain < oneR) {
       exitReason = 'TIME_EXIT';
@@ -58,9 +56,9 @@ export function checkExitSignal(
 /**
  * Compute trailing stop recommendation and partial-exit availability.
  *
- * Trailing logic (ATR-based with R milestones):
- *   oneR   = entryAtr × stopLossAtrMultiplier  (distance from entry to original stop)
- *   trail  = currentPrice − oneR               (pure ATR trail)
+ * Trailing logic (R milestones, R = the trade's real initial risk):
+ *   oneR   = entryPrice − originalStop
+ *   trail  = currentPrice − entryAtr × stopLossAtrMultiplier  (distance by volatility, not by R)
  *   +1R hit → trail = max(trail, entryPrice)   (raise to breakeven)
  *   +2R hit → trail = max(trail, entry + oneR) (lock in +1R profit)
  *
@@ -70,17 +68,17 @@ export function computeAdvisory(
   position: OpenPosition,
   currentPrice: number,
 ): PositionAdvisory {
-  const oneR = position.entryAtr * config.stopLossAtrMultiplier;
+  const oneR = position.entryPrice - position.originalStop;
 
   // Legacy positions without entryAtr — no trailing available
-  if (oneR <= 0) {
+  if (position.entryAtr <= 0 || oneR <= 0) {
     return { recommendedStop: null, stopReason: null, partialAvailable: false };
   }
 
   const gain = currentPrice - position.entryPrice;
 
   // Start with pure ATR trail
-  let trailing = currentPrice - oneR;
+  let trailing = currentPrice - position.entryAtr * config.stopLossAtrMultiplier;
   let stopReason: string | null = null;
 
   if (gain >= 2 * oneR) {
