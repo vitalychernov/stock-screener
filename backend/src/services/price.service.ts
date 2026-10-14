@@ -260,9 +260,10 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   // isUptrend: MA stack + ADX(14) > 20 + +DI > -DI (replaces HH/HL swing detection)
   const isUptrend = detectUptrend(highs, lows, closes, ma20, ma50, ma200, ma20Slope);
 
-  // Breakout confirmation: last 2 closes both above 3-month high (avoids 1-day false breakouts)
-  const last2closes = closes.slice(-2);
-  const breakoutConfirmed = last2closes.every((c) => c > high63d);
+  // Breakout confirmation: last 2 closes both above the 3-month high that preceded them (avoids 1-day false breakouts).
+  // The level excludes the last 2 bars — high63d includes yesterday's bar, whose close can never exceed its own high.
+  const breakoutLevel = Math.max(...highs.slice(-65, -2));
+  const breakoutConfirmed = closes.slice(-2).every((c) => c > breakoutLevel);
 
   // Relative strength vs SPX and sector ETF over last 20 days
   const stockReturn20d = closes.length >= 21
