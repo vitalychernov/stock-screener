@@ -120,6 +120,22 @@ export interface Signal {
   updatedAt: string;
 }
 
+export interface FunnelEntry {
+  date:       string;          // trading day, America/New_York
+  vix:        number;
+  riskOn:     boolean;
+  universe:   number | null;   // tickers in the static list
+  candidates: number;          // passed the price-only prefilter
+  analyzed:   number;          // full pipeline signals (watchlist + screener)
+  buy:        number;
+  hold:       number;
+  skip:       number;
+  strong:     number;          // not SKIP and score >= BUY threshold
+  strongRrBelow2: number;      // of strong, how many fail R:R >= 2
+  buys:       string[];
+  nearMisses: { ticker: string; sector: string; score: number; rr: number; waitFor: string | null }[];
+}
+
 export interface StockDetail {
   fundamental: FundamentalData;
   price: PriceData;

@@ -11,6 +11,7 @@ import { runScreenerPipeline } from './screener.job';
 import { notifyDailySummary } from '../services/telegram.service';
 import { checkExitSignal, computeAdvisory } from '../services/exit.service';
 import { runAutoTrade, startAutoTradeJobs } from '../services/autotrade.service';
+import { logFunnel } from '../services/funnel.service';
 
 // Finnhub free tier: 60 req/min
 // 5 calls per ticker (profile, metrics, price-target, recommendation, earnings)
@@ -112,7 +113,10 @@ async function runRefreshThenScreener(notify: boolean, autoTrade = false): Promi
     console.error('[screener] Auto-run error:', err);
   }
 
-  if (autoTrade) await runAutoTrade();
+  if (autoTrade) {
+    await logFunnel();
+    await runAutoTrade();
+  }
 
   if (notify && config.autoTrade !== 'paper') {
     const watchlistSignals = cache.signals;
