@@ -53,8 +53,9 @@ export function ScreenerPanel() {
         <div>
           <h2 style={styles.title}>Market Screener</h2>
           <p style={styles.subtitle}>
-            Curated universe of ~50 quality US stocks — scoring pipeline ranks by fundamentals,
-            momentum, and macro. Runs automatically after watchlist refresh.
+            S&P 500 universe — a price-only prefilter keeps stocks in an uptrend near their moving averages
+            or 3-month high, then the scoring pipeline ranks them by fundamentals, momentum, and macro.
+            Runs automatically after watchlist refresh.
           </p>
         </div>
       </div>
@@ -78,7 +79,7 @@ export function ScreenerPanel() {
         <div style={styles.meta}>
           <span>
             Found <strong style={{ color: '#e2e8f0' }}>{state.signals.length}</strong> signals
-            from <strong style={{ color: '#e2e8f0' }}>{state.tickers.length}</strong> analyzed
+            from <strong style={{ color: '#e2e8f0' }}>{state.tickers.length}</strong> candidates
             {state.totalAvailable !== null && (
               <span style={{ color: '#666' }}> ({state.totalAvailable} in universe)</span>
             )}
