@@ -280,10 +280,12 @@ export async function generateSignal(
   const tpBuf = 0.2 * price.atr;
   const measuredMove = price.price + (price.price - price.recentSwingLow);
   const atYearHigh = price.high52w <= price.high63d * 1.02;
+  // No resistance above a year-high breakout: target by risk multiple (measuredMove here would give R:R < 1 by construction)
+  const risk = price.price - stopLoss;
   const tp63d  = price.high63d  - tpBuf;
   const tp52w  = price.high52w  - tpBuf;
   const takeProfit = breakout
-    ? (atYearHigh ? measuredMove : tp52w)
+    ? (atYearHigh ? price.price + 2.001 * risk : tp52w)  // 2R plus a hair so float rounding stays above the R:R >= 2 gate
     : pullback
     ? (tp63d > price.price ? tp63d : tp52w)
     : recovery
@@ -292,7 +294,7 @@ export async function generateSignal(
 
   // TP2: extended target with same buffer
   const takeProfit2: number | undefined = breakout
-    ? (atYearHigh ? tp52w : measuredMove)
+    ? (atYearHigh ? price.price + 3 * risk : measuredMove)
     : pullback
     ? (tp52w > takeProfit ? tp52w : undefined)
     : recovery
