@@ -61,6 +61,7 @@ export const config = {
   autoTrade:      (process.env.AUTO_TRADE || 'off') as 'off' | 'paper',
   paperCapital:   parseFloat(process.env.PAPER_CAPITAL || '10000'),
   maxPositions:   parseInt(process.env.MAX_POSITIONS || '8'),
+  maxPositionPct: parseFloat(process.env.MAX_POSITION_PCT || '20'),  // cap on one position's value, % of equity
   maxOpenRiskPct: 5,
   maxPerSector:   2,
   // Buys execute at the next open on the evening signals; monitor checks stops / targets during the session (America/New_York)

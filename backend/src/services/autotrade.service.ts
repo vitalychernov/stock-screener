@@ -109,7 +109,11 @@ export async function executePendingBuys(
     if (state.open.filter((p) => (p.sector || 'Unknown') === sector).length >= config.maxPerSector) continue;
 
     const sized  = calcPositionSize({ ...signal, price: fill }, state.equity, 0.01, macro.vix);
-    const shares = Math.min(sized.shares, Math.floor(state.cash / fill));
+    const shares = Math.min(
+      sized.shares,
+      Math.floor(state.cash / fill),
+      Math.floor((state.equity * config.maxPositionPct) / 100 / fill),
+    );
     if (shares < 1) continue;
 
     const newRisk = (fill - signal.stopLoss) * shares;
