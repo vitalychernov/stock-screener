@@ -6,15 +6,12 @@ import { OpenPosition } from '../types/positions';
 import { checkExitSignal, computeAdvisory } from './exit.service';
 import { calcPositionSize } from './position.service';
 import { fetchPriceData } from './price.service';
-import { openPosition, closePosition, savePositions } from './portfolio.service';
+import { openPosition, closePosition, savePositions, loadPending, savePending } from './portfolio.service';
 import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate } from './telegram.service';
 
 const TZ = 'America/New_York';
 const COOLDOWN_DAYS = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-// BUY signals from the evening run, executed at the next market open
-let pendingBuys: Signal[] = [];
 
 const autoPositions = () => cache.positions.filter((p) => p.source === 'auto');
 
@@ -62,22 +59,25 @@ export async function runAutoTrail(): Promise<void> {
   }
 }
 
-export function queueAutoBuys(): void {
+// BUY signals from the evening run are stored (DB / file) and executed at the next market open
+export async function queueAutoBuys(): Promise<void> {
   const candidates = new Map<string, Signal>();
   for (const s of [...cache.signals, ...cache.screener.signals]) {
     if (s.signal === 'BUY' && !candidates.has(s.ticker)) candidates.set(s.ticker, s);
   }
-  pendingBuys = [...candidates.values()].sort((a, b) => b.score.total - a.score.total);
-  console.log(`[autotrade] Queued ${pendingBuys.length} BUY signals for next open`);
+  const queue = [...candidates.values()].sort((a, b) => b.score.total - a.score.total);
+  await savePending(queue);
+  console.log(`[autotrade] Queued ${queue.length} BUY signals for next open`);
 }
 
 export async function executePendingBuys(
   quote: (ticker: string) => Promise<PriceData> = (t) => fetchPriceData(t, false),
 ): Promise<void> {
   const macro = cache.macro;
-  const queue = pendingBuys;
-  pendingBuys = [];
-  if (!macro || queue.length === 0) return;
+  if (!macro) return;
+  const queue = await loadPending();
+  if (queue.length === 0) return;
+  await savePending([]);
 
   const held     = new Set(cache.positions.map((p) => p.ticker));
   const cooldown = new Set(
@@ -156,7 +156,7 @@ export async function runAutoTrade(): Promise<void> {
   if (config.autoTrade !== 'paper') return;
   try {
     await runAutoTrail();
-    queueAutoBuys();
+    await queueAutoBuys();
   } catch (err: any) {
     console.error('[autotrade] Error:', err.message);
   }

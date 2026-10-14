@@ -1,9 +1,12 @@
 import { cache } from '../cache/store';
+import { Signal } from '../types';
 import { OpenPosition, ClosedTrade } from '../types/positions';
 import { loadPositionsFromDb, savePositionsToDb } from '../data/positions-db';
 import { loadPositionsFromFile, savePositionsToFile } from '../data/positions-file';
 import { loadTradesFromDb, saveTradesToDb } from '../data/trades-db';
 import { loadTradesFromFile, saveTradesToFile } from '../data/trades-file';
+import { loadPendingFromDb, savePendingToDb } from '../data/pending-db';
+import { loadPendingFromFile, savePendingToFile } from '../data/pending-file';
 
 const useDb = !!process.env.DATABASE_URL;
 
@@ -18,6 +21,13 @@ export async function loadTrades() {
 }
 export async function saveTrades(trades: ClosedTrade[]) {
   return useDb ? saveTradesToDb(trades) : Promise.resolve(saveTradesToFile(trades));
+}
+
+export async function loadPending() {
+  return useDb ? loadPendingFromDb() : Promise.resolve(loadPendingFromFile());
+}
+export async function savePending(signals: Signal[]) {
+  return useDb ? savePendingToDb(signals) : Promise.resolve(savePendingToFile(signals));
 }
 
 export const storageName = useDb ? 'DB' : 'file';
