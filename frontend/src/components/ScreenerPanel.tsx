@@ -47,6 +47,8 @@ export function ScreenerPanel() {
   }, []);
 
   const isRunning = state?.status === 'running';
+  const counts = { BUY: 0, HOLD: 0, SKIP: 0 };
+  for (const sig of state?.signals ?? []) counts[sig.signal] += 1;
 
   return (
     <div style={styles.container}>
@@ -79,8 +81,11 @@ export function ScreenerPanel() {
       {state?.status === 'done' && (
         <div style={styles.meta}>
           <span>
-            Found <strong style={{ color: '#e2e8f0' }}>{state.signals.length}</strong> signals
-            from <strong style={{ color: '#e2e8f0' }}>{state.tickers.length}</strong> candidates
+            Found <strong style={{ color: '#e2e8f0' }}>{counts.BUY + counts.HOLD}</strong> signals
+            <span style={{ color: '#86efac' }}> · BUY {counts.BUY}</span>
+            <span style={{ color: '#fbbf24' }}> · HOLD {counts.HOLD}</span>
+            <span style={{ color: '#666' }}> · SKIP {counts.SKIP}</span>
+            <span style={{ color: '#666' }}> — from {state.tickers.length} candidates</span>
             {state.totalAvailable !== null && (
               <span style={{ color: '#666' }}> ({state.totalAvailable} in universe)</span>
             )}
