@@ -58,7 +58,7 @@ export function checkExitSignal(
  *
  * Trailing logic (R milestones, R = the trade's real initial risk):
  *   oneR   = entryPrice − originalStop
- *   trail  = currentPrice − entryAtr × stopLossAtrMultiplier  (distance by volatility, not by R)
+ *   trail  = currentPrice − max(oneR, entryAtr × stopLossAtrMultiplier)  (never tighter than the initial risk)
  *   +1R hit → trail = max(trail, entryPrice)   (raise to breakeven)
  *   +2R hit → trail = max(trail, entry + oneR) (lock in +1R profit)
  *
@@ -77,8 +77,9 @@ export function computeAdvisory(
 
   const gain = currentPrice - position.entryPrice;
 
-  // Start with pure ATR trail
-  let trailing = currentPrice - position.entryAtr * config.stopLossAtrMultiplier;
+  // Start with pure ATR trail — never tighter than the initial risk, otherwise a structural stop wider than
+  // 2×ATR would be pulled in on the first evening without any gain
+  let trailing = currentPrice - Math.max(oneR, position.entryAtr * config.stopLossAtrMultiplier);
   let stopReason: string | null = null;
 
   if (gain >= 2 * oneR) {
