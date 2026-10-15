@@ -83,10 +83,16 @@ function hasBullishCandle(price: PriceData): boolean {
   return isHammer || isEngulfing || isStrongClose;
 }
 
+// Всплеск объёма бывает в день пробоя или в день подтверждения — берём сильнейший из двух
+function breakoutVolumeRatio(price: PriceData): number {
+  const last2 = price.priceHistory.slice(-2).map((b) => b.volume);
+  return price.avgVolume20d > 0 ? Math.max(...last2) / price.avgVolume20d : price.volumeRatio;
+}
+
 function detectBreakout(price: PriceData): boolean {
   return (
     price.breakoutConfirmed &&                       // 2 закрытия выше уровня — защита от ложного пробоя
-    price.volumeRatio >= config.volumeSpikeMultiplier &&
+    breakoutVolumeRatio(price) >= config.volumeSpikeMultiplier &&
     price.rsi < config.rsiOverbought &&
     price.rsVsSpx >= 1.0
   );
@@ -173,7 +179,7 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
   const breakoutLevel = price.high63d;
   if (!price.breakoutConfirmed)
     bkMissing.push(`Нужен пробой 3М хая $${price.high63d.toFixed(2)} и закрытие выше 2 дня`);
-  if (price.volumeRatio < config.volumeSpikeMultiplier)
+  if (breakoutVolumeRatio(price) < config.volumeSpikeMultiplier)
     bkMissing.push('Низкие объёмы — нужен всплеск на пробое');
   if (price.rsi >= config.rsiOverbought)
     bkMissing.push(`RSI ${price.rsi.toFixed(0)} — перекуплен`);
