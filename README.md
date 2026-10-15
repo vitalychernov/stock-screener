@@ -61,7 +61,10 @@ npm run dev
 | Переменная | Описание |
 |---|---|
 | `PORT` | Порт сервера (default: 3001) |
-| `APP_PASSWORD` | Пароль для входа в UI |
+| `APP_PASSWORD` | Пароль для входа в UI (если не задан и нет `APP_PASSWORD_HASH` — вход отключён) |
+| `APP_PASSWORD_HASH` | Хэш пароля вместо открытого `APP_PASSWORD` (приоритетнее), см. ниже |
+| `AUTH_SECRET` | Секрет подписи токенов входа; без него все выходят из системы при каждом перезапуске |
+| `CORS_ORIGINS` | Сайты, которым разрешено обращаться к API, через запятую (default: Vercel-сайт и `http://localhost:5173`) |
 | `FRED_API_KEY` | FRED API ключ |
 | `FINNHUB_API_KEY` | Finnhub API ключ |
 | `FINNHUB_API_KEY_2` | Второй Finnhub ключ (опционально) |
@@ -88,6 +91,20 @@ npm run dev
 - Лимиты: макс. позиций, 2 в одном секторе, суммарный открытый риск 5%, пауза 5 дней после закрытия тикера.
 - В Telegram приходят только BUY, SELL и сдвиги trailing stop.
 - `GET /funnel` — история ежедневной воронки отбора (сколько бумаг прошло каждый этап).
+
+## Вход в приложение
+
+- После ввода пароля выдаётся подписанный токен на 7 дней; кнопка **Logout** отзывает его.
+- 5 неверных паролей с одного IP блокируют вход на 15 минут.
+- Если токен истёк или отозван, приложение само возвращает на страницу входа.
+
+Хэш пароля для `APP_PASSWORD_HASH`:
+
+```bash
+node -e "const c=require('crypto');const s=c.randomBytes(16).toString('hex');console.log('scrypt\$'+s+'\$'+c.scryptSync(process.argv[1],s,64).toString('hex'))" 'ваш-пароль'
+```
+
+Секрет для `AUTH_SECRET`: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
 
 ## Вкладки интерфейса
 

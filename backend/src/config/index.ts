@@ -3,6 +3,9 @@ dotenv.config();
 
 export const config = {
   port: parseInt(process.env.PORT || '3001'),
+  // Frontend origins allowed to call the API (comma-separated)
+  corsOrigins: (process.env.CORS_ORIGINS || 'https://stock-screener-xi.vercel.app,http://localhost:5173')
+    .split(',').map((s) => s.trim()),
 
   fredApiKey:    process.env.FRED_API_KEY    || '',
   // Finnhub: 60 req/min free, no daily limit — replaces FMP
