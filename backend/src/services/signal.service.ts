@@ -233,6 +233,32 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
   return `${best.label}: ${best.missing.slice(0, 2).join(' · ')}`;
 }
 
+const SETUP_LABEL: Record<NonNullable<EntryType>, string> = {
+  BREAKOUT: 'Пробой',
+  PULLBACK: 'Откат',
+  RECOVERY: 'Отскок',
+};
+
+function blockedReason(
+  blockedBy: NonNullable<SetupBlock>,
+  setup: NonNullable<EntryType>,
+  rr: number,
+  score: number,
+  earningsDate: string | null,
+): string {
+  if (blockedBy === 'rr') {
+    // Round down so 1.97 shows as 1.9, not a confusing "2.0 < 2"
+    return `R:R ${(Math.max(0, Math.floor(rr * 10)) / 10).toFixed(1)} < 2`;
+  }
+  if (blockedBy === 'score') {
+    return `скор ${score} < ${setup === 'RECOVERY' ? config.recoveryScoreMin : config.buyScoreMin}`;
+  }
+  if (blockedBy === 'earnings') {
+    return earningsDate ? `отчёт ${earningsDate.slice(8, 10)}.${earningsDate.slice(5, 7)}` : 'скоро отчёт';
+  }
+  return 'не прошла фильтр';
+}
+
 function buildReasons(
   fund: FundamentalData,
   price: PriceData,
@@ -351,10 +377,6 @@ export async function generateSignal(
     macro.vix,
   );
 
-  const waitFor = (signal === 'HOLD' || signal === 'SKIP') && entryType === null
-    ? buildWaitFor(price, earningsDate)
-    : null;
-
   // Same priority as the take-profit choice above
   const setup: EntryType = breakout ? 'BREAKOUT' : pullback ? 'PULLBACK' : recovery ? 'RECOVERY' : null;
   const blockedBy: SetupBlock = !setup || signal === 'BUY' ? null
@@ -362,6 +384,13 @@ export async function generateSignal(
     : nearEarnings ? 'earnings'
     : riskRewardRatio < 2.0 ? 'rr'
     : 'score';
+
+  // A pattern that formed but was stopped says so ("Откат · R:R 1.3 < 2"); otherwise hint what to wait for
+  const waitFor = setup && blockedBy
+    ? `${SETUP_LABEL[setup]} · ${blockedReason(blockedBy, setup, riskRewardRatio, score.total, earningsDate)}`
+    : (signal === 'HOLD' || signal === 'SKIP') && entryType === null
+    ? buildWaitFor(price, earningsDate)
+    : null;
 
   return {
     ticker: fund.ticker,

@@ -50,6 +50,7 @@ export interface Signal {
   reasons: string[];
   earningsDate: string | null;
   waitFor: string | null;
+  setup?: EntryType;            // pattern that formed even if it did not become BUY
   updatedAt: string;
 }
 

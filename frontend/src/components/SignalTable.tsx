@@ -240,6 +240,8 @@ interface RowProps {
 }
 
 function SignalRow({ s, added, inUniverse, isLoading, onNavigate, onAdd, onRemove }: RowProps) {
+  // Stop / target / R:R are a trade plan only for BUY or a pattern that formed; otherwise they are hypothetical
+  const hasPlan = s.signal === 'BUY' || !!s.setup;
   return (
     <tr style={{ ...styles.row, opacity: isLoading ? 0.6 : 1 }} onClick={isLoading ? undefined : onNavigate}>
       <td style={styles.td}>
@@ -269,14 +271,24 @@ function SignalRow({ s, added, inUniverse, isLoading, onNavigate, onAdd, onRemov
       </td>
       <td style={styles.td}><ScoreMini score={s.score.total} /></td>
       <td style={styles.td}>${fmt(s.price)}</td>
-      <td style={{ ...styles.td, color: '#f87171' }}>${fmt(s.stopLoss)}</td>
-      <td style={{ ...styles.td, color: '#86efac' }}>
-        ${fmt(s.takeProfit)}
-        {s.takeProfit2 && <div style={{ color: '#4ade80', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(s.takeProfit2)}</div>}
-      </td>
-      <td style={{ ...styles.td, color: s.riskRewardRatio >= 1.95 ? '#86efac' : s.riskRewardRatio >= 1.4 ? '#fbbf24' : '#f87171', fontSize: 12 }}>
-        {fmt(s.riskRewardRatio, 1)}x
-      </td>
+      {hasPlan ? (
+        <>
+          <td style={{ ...styles.td, color: '#f87171' }}>${fmt(s.stopLoss)}</td>
+          <td style={{ ...styles.td, color: '#86efac' }}>
+            ${fmt(s.takeProfit)}
+            {s.takeProfit2 && <div style={{ color: '#4ade80', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(s.takeProfit2)}</div>}
+          </td>
+          <td style={{ ...styles.td, color: s.riskRewardRatio >= 1.95 ? '#86efac' : s.riskRewardRatio >= 1.4 ? '#fbbf24' : '#f87171', fontSize: 12 }}>
+            {fmt(s.riskRewardRatio, 1)}x
+          </td>
+        </>
+      ) : (
+        <>
+          <td style={{ ...styles.td, color: '#555' }}>—</td>
+          <td style={{ ...styles.td, color: '#555' }}>—</td>
+          <td style={{ ...styles.td, color: '#555' }}>—</td>
+        </>
+      )}
       <td style={{ ...styles.td, color: '#94a3b8', fontSize: 12 }}>{s.sector}</td>
       <td style={{ ...styles.td, whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
