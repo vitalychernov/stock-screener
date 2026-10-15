@@ -221,6 +221,17 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   const rawLows:   (number | null)[] = quote.low   ?? [];
   const rawVolumes: (number | null)[] = quote.volume ?? [];
 
+  // Yahoo sometimes leaves the latest bar's close null (seen for ~10% of tickers, also after the close) while
+  // meta has the last price; without this the whole bar is dropped and the ticker is analysed on yesterday's data.
+  // Only filled when the meta price is from the same day as that bar.
+  const last = timestamps.length - 1;
+  const metaPrice: number | undefined = result.meta?.regularMarketPrice;
+  const metaTime: number | undefined = result.meta?.regularMarketTime;
+  const utcDay = (sec: number) => new Date(sec * 1000).toISOString().split('T')[0];
+  if (last >= 0 && rawCloses[last] == null && metaPrice != null && metaTime != null && utcDay(metaTime) === utcDay(timestamps[last])) {
+    rawCloses[last] = metaPrice;
+  }
+
   // Filter nulls
   const valid = timestamps
     .map((t, i) => ({
