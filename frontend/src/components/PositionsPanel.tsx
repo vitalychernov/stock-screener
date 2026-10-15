@@ -163,8 +163,8 @@ export function PositionsPanel() {
           <Stat label="Invested" value={`$${fmtMoney(portfolio.invested)}`} />
           <Stat label="Realized" value={`${portfolio.realizedPnl >= 0 ? '+' : ''}$${fmtMoney(portfolio.realizedPnl)}`} color={portfolio.realizedPnl >= 0 ? '#86efac' : '#f87171'} />
           <Stat label="Unrealized" value={`${portfolio.unrealizedPnl >= 0 ? '+' : ''}$${fmtMoney(portfolio.unrealizedPnl)}`} color={portfolio.unrealizedPnl >= 0 ? '#86efac' : '#f87171'} />
-          <Stat label="Open risk" value={`$${fmtMoney(portfolio.openRisk)}`} sub={`${fmt(portfolio.openRiskPct, 1)}% of equity`} />
-          <Stat label="Positions" value={`${portfolio.positions} / ${portfolio.maxPositions}`} />
+          <Stat label="Open risk" value={`$${fmtMoney(portfolio.openRisk)}`} sub={`${fmt(portfolio.openRiskPct, 1)}% из ${portfolio.maxOpenRiskPct}% капитала`} />
+          <Stat label="Positions" value={String(portfolio.positions)} />
           <Stat label="Win rate" value={portfolio.closedTrades > 0 ? `${Math.round((portfolio.wins / portfolio.closedTrades) * 100)}%` : '—'} sub={`${portfolio.closedTrades} closed`} />
         </div>
       )}

@@ -193,8 +193,8 @@ export function paperPortfolio() {
     invested:      r2(equity - cash),
     openRisk:      r2(openRisk),
     openRiskPct:   r2((openRisk / equity) * 100),
+    maxOpenRiskPct: config.maxOpenRiskPct,
     positions:     open.length,
-    maxPositions:  config.maxPositions,
     closedTrades:  closed.length,
     wins:          closed.filter((t) => t.pnlDollar > 0).length,
   };

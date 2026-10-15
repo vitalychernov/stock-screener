@@ -93,7 +93,7 @@ export async function notifyWeeklySummary(w: {
   setups: NonNullable<FunnelEntry['setups']>;
   closed: ClosedTrade[];
   opened: number;
-  portfolio: { capital: number; equity: number; cash: number; positions: number; maxPositions: number };
+  portfolio: { capital: number; equity: number; cash: number; positions: number; openRiskPct: number; maxOpenRiskPct: number };
 }): Promise<void> {
   const pnl  = w.closed.reduce((sum, t) => sum + t.pnlDollar, 0);
   const wins = w.closed.filter((t) => t.pnlDollar > 0).length;
@@ -107,7 +107,7 @@ export async function notifyWeeklySummary(w: {
     ...setupLines(w.setups),
     `Сделки: открыто ${w.opened} · закрыто ${w.closed.length}` +
       (w.closed.length ? `, в плюс ${wins}, P&L ${sign(pnl)}${fmtUsd(Math.abs(pnl))}` : ''),
-    `Счёт: ${fmtUsd(w.portfolio.equity)} (${sign(ret)}${Math.abs(ret).toFixed(1)}%) · кэш ${fmtUsd(w.portfolio.cash)} · позиций ${w.portfolio.positions}/${w.portfolio.maxPositions}`,
+    `Счёт: ${fmtUsd(w.portfolio.equity)} (${sign(ret)}${Math.abs(ret).toFixed(1)}%) · кэш ${fmtUsd(w.portfolio.cash)} · позиций ${w.portfolio.positions} · риск ${w.portfolio.openRiskPct.toFixed(1)}% из ${w.portfolio.maxOpenRiskPct}%`,
   ];
   await sendMessage(lines.join('\n'));
 }
