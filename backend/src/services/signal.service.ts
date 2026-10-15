@@ -1,4 +1,4 @@
-import { FundamentalData, MacroState, PriceData, Signal, SignalType, EntryType } from '../types';
+import { FundamentalData, MacroState, PriceData, Signal, SignalType, EntryType, SetupBlock } from '../types';
 import { computeScore, volumeScore, MOMENTUM_MAX } from './scoring.service';
 import { calcPositionSize } from './position.service';
 import { config } from '../config';
@@ -355,6 +355,14 @@ export async function generateSignal(
     ? buildWaitFor(price, earningsDate)
     : null;
 
+  // Same priority as the take-profit choice above
+  const setup: EntryType = breakout ? 'BREAKOUT' : pullback ? 'PULLBACK' : recovery ? 'RECOVERY' : null;
+  const blockedBy: SetupBlock = !setup || signal === 'BUY' ? null
+    : !fund.passesScreen ? 'screen'
+    : nearEarnings ? 'earnings'
+    : riskRewardRatio < 2.0 ? 'rr'
+    : 'score';
+
   return {
     ticker: fund.ticker,
     companyName: fund.companyName,
@@ -372,6 +380,8 @@ export async function generateSignal(
     reasons: buildReasons(fund, price, macro, entryType, signal, earningsDate),
     earningsDate,
     waitFor,
+    setup,
+    blockedBy,
     updatedAt: new Date().toISOString(),
   };
 }

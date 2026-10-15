@@ -91,6 +91,7 @@ export interface ScoreBreakdown {
 
 export type SignalType = 'BUY' | 'HOLD' | 'SKIP';
 export type EntryType = 'BREAKOUT' | 'PULLBACK' | 'RECOVERY' | null;
+export type SetupBlock = 'screen' | 'earnings' | 'score' | 'rr' | null;
 
 export interface PositionSize {
   shares: number;
@@ -117,6 +118,8 @@ export interface Signal {
   reasons: string[];
   earningsDate: string | null;  // nearest upcoming earnings (null = none within 7 days)
   waitFor: string | null;       // what to wait for before entering (HOLD signals)
+  setup: EntryType;             // pattern that matched even if it did not become BUY (breakout > pullback > recovery)
+  blockedBy: SetupBlock;        // why the matched pattern did not become BUY
   updatedAt: string;
 }
 
@@ -134,6 +137,17 @@ export interface FunnelEntry {
   strongRrBelow2: number;      // of strong, how many fail R:R >= 2
   buys:       string[];
   nearMisses: { ticker: string; sector: string; score: number; rr: number; waitFor: string | null }[];
+  // per pattern: how many names matched it and what stopped the rest (absent in entries before this field existed)
+  setups?: Record<'BREAKOUT' | 'PULLBACK' | 'RECOVERY', SetupStats>;
+}
+
+export interface SetupStats {
+  matched:  number;
+  buy:      number;
+  rr:       number;   // blocked by R:R < 2
+  score:    number;   // blocked by the score threshold
+  earnings: number;   // blocked by an upcoming report
+  screen:   number;   // blocked by the fundamental screen
 }
 
 export interface StockDetail {
