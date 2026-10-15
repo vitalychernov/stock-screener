@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import { MacroBar } from '../components/MacroBar';
-import { FilterBar } from '../components/FilterBar';
 import { SignalTable } from '../components/SignalTable';
 import { ScreenerPanel } from '../components/ScreenerPanel';
 import { fetchScreenerStatus } from '../api/client';
@@ -73,7 +72,6 @@ export function Dashboard() {
 
       {tab === 'watchlist' && (
         <>
-          <FilterBar />
           <div style={styles.content}>
             <div style={styles.listHeader}>
               <h2 style={styles.title}>Signals</h2>
