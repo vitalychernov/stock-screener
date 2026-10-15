@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MacroState } from '../types';
+import { logout } from '../api/client';
 
 interface Props {
   macro: MacroState | null;
@@ -86,6 +87,9 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
           {loading && <span style={styles.spinner} />}
           Refresh
         </button>
+        <button onClick={() => logout()} style={styles.logoutButton} title="Выйти">
+          Logout
+        </button>
       </div>
     </div>
   );
@@ -161,6 +165,15 @@ const styles: Record<string, React.CSSProperties> = {
   value:  { fontSize: 14, color: '#e2e8f0', fontWeight: 600 },
   timestamp: { fontSize: 11, color: '#666' },
   notice: { fontSize: 11, color: '#94a3b8' },
+  logoutButton: {
+    padding: '5px 12px',
+    background: 'transparent',
+    color: '#94a3b8',
+    border: '1px solid #3b3b5c',
+    borderRadius: 6,
+    cursor: 'pointer',
+    fontSize: 13,
+  },
   button: {
     padding: '5px 14px',
     background: '#3b82f6',

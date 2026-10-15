@@ -23,7 +23,8 @@ export function Login({ onLogin }: Props) {
         body: JSON.stringify({ password }),
       });
       if (!res.ok) {
-        setError('Invalid password');
+        const body = await res.json().catch(() => ({}));
+        setError(res.status === 429 ? (body.error ?? 'Too many attempts') : 'Invalid password');
         return;
       }
       const data = await res.json();
