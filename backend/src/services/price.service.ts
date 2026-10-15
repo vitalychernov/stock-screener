@@ -96,7 +96,7 @@ function rsi(closes: number[], period = 14): number {
  * Возвращает { adx, plusDI, minusDI } — все значения в диапазоне 0–100.
  *
  * Заменяет определение аптренда через HH/HL (давало ложные отрицания на CTRA, CF, NEM).
- * isUptrend = MA20>MA50>MA200 И наклон МА20>0 И ADX(14)>20 И +DI>-DI
+ * isUptrend = MA20>MA50>MA200 И наклон МА20>0 И ADX(14)>20
  */
 function computeADX(
   highs: number[],
@@ -176,9 +176,10 @@ function detectUptrend(
   if (!(ma20 > ma50 && ma50 > ma200)) return false;
   // МА20 должна расти (не выравниваться)
   if (ma20Slope <= 0) return false;
-  // ADX подтверждает тренд (не боковик) + покупатели контролируют движение
-  const { adx, plusDI, minusDI } = computeADX(highs, lows, closes);
-  return adx > 20 && plusDI > minusDI;
+  // ADX подтверждает тренд (не боковик). +DI > −DI не требуем: на откате −DI временно сильнее по определению,
+  // а направление тренда уже задают выравнивание МА и наклон МА20
+  const { adx } = computeADX(highs, lows, closes);
+  return adx > 20;
 }
 
 function atr(highs: number[], lows: number[], closes: number[], period = 14): number {
@@ -258,7 +259,7 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   const ma20_5ago = sma(closes.slice(0, -5), 20);
   const ma20Slope = ma20_5ago > 0 ? ((ma20 - ma20_5ago) / ma20_5ago) * 100 : 0;
 
-  // isUptrend: MA stack + ADX(14) > 20 + +DI > -DI (replaces HH/HL swing detection)
+  // isUptrend: MA stack + rising MA20 + ADX(14) > 20 (replaces HH/HL swing detection)
   const isUptrend = detectUptrend(highs, lows, closes, ma20, ma50, ma200, ma20Slope);
 
   // Breakout confirmation: last 2 closes both above the 3-month high that preceded them (avoids 1-day false breakouts).
