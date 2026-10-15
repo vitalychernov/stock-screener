@@ -81,14 +81,10 @@ export function ScreenerPanel() {
       {state?.status === 'done' && (
         <div style={styles.meta}>
           <span>
-            Found <strong style={{ color: '#e2e8f0' }}>{counts.BUY + counts.HOLD}</strong> signals
+            Found <strong style={{ color: '#e2e8f0' }}>{state.signals.length}</strong> signals
             <span style={{ color: '#86efac' }}> · BUY {counts.BUY}</span>
             <span style={{ color: '#fbbf24' }}> · HOLD {counts.HOLD}</span>
             <span style={{ color: '#666' }}> · SKIP {counts.SKIP}</span>
-            <span style={{ color: '#666' }}> — from {state.tickers.length} candidates</span>
-            {state.totalAvailable !== null && (
-              <span style={{ color: '#666' }}> ({state.totalAvailable} in universe)</span>
-            )}
           </span>
           {state.finishedAt && (
             <span style={{ color: '#666' }}>
