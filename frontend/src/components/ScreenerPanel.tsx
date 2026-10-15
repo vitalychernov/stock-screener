@@ -56,9 +56,9 @@ export function ScreenerPanel() {
         <div>
           <h2 style={styles.title}>Market Screener</h2>
           <p style={styles.subtitle}>
-            Scans all S&P 500 stocks. Keeps those in an uptrend that are near support or a recent high,
-            then scores them on company quality, price momentum and the overall market.
-            Updates every evening after the market closes.
+            Сканирует все акции S&P 500. Оставляет те, что растут и находятся у поддержки или недавнего
+            максимума, затем оценивает качество компании, динамику цены и состояние рынка.
+            Обновляется каждый вечер после закрытия рынка.
           </p>
         </div>
       </div>
