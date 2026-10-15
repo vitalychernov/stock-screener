@@ -56,9 +56,9 @@ export function ScreenerPanel() {
         <div>
           <h2 style={styles.title}>Market Screener</h2>
           <p style={styles.subtitle}>
-            S&P 500 universe — a price-only prefilter keeps stocks in an uptrend near their moving averages
-            or 3-month high, then the scoring pipeline ranks them by fundamentals, momentum, and macro.
-            Runs automatically after watchlist refresh.
+            Scans all S&P 500 stocks. Keeps those in an uptrend that are near support or a recent high,
+            then scores them on company quality, price momentum and the overall market.
+            Updates every evening after the market closes.
           </p>
         </div>
       </div>
