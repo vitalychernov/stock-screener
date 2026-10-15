@@ -66,7 +66,7 @@ function setupLines(setups: NonNullable<FunnelEntry['setups']>): string[] {
     const parts = [
       s.buy      ? `BUY ${s.buy}`           : '',
       s.rr       ? `R:R ${s.rr}`            : '',
-      s.score    ? `скор ${s.score}`        : '',
+      s.score    ? `score ${s.score}`       : '',
       s.earnings ? `отчёт ${s.earnings}`    : '',
       s.screen   ? `фундамент ${s.screen}`  : '',
     ].filter(Boolean);

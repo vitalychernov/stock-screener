@@ -251,7 +251,7 @@ function blockedReason(
     return `R:R ${(Math.max(0, Math.floor(rr * 10)) / 10).toFixed(1)} < 2`;
   }
   if (blockedBy === 'score') {
-    return `скор ${score} < ${setup === 'RECOVERY' ? config.recoveryScoreMin : config.buyScoreMin}`;
+    return `score ${score} < ${setup === 'RECOVERY' ? config.recoveryScoreMin : config.buyScoreMin}`;
   }
   if (blockedBy === 'earnings') {
     return earningsDate ? `отчёт ${earningsDate.slice(8, 10)}.${earningsDate.slice(5, 7)}` : 'скоро отчёт';
