@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScreenerState, Signal } from '../types';
 import { fetchScreenerStatus } from '../api/client';
-import { SignalTable } from './SignalTable';
+import { SignalTable, compareSignals } from './SignalTable';
 
+// SKIP скрыт, не больше 5 на отрасль; BUY показываем всегда, остальные места заполняются по compareSignals
 function applyScreenerFilters(signals: Signal[]): Signal[] {
   const bySector: Record<string, Signal[]> = {};
-  for (const s of signals) {
+  for (const s of [...signals].sort(compareSignals)) {
     if (s.signal === 'SKIP') continue;
     const sector = s.sector || 'Other';
     if (!bySector[sector]) bySector[sector] = [];
-    if (bySector[sector].length < 5) bySector[sector].push(s);
+    if (s.signal === 'BUY' || bySector[sector].length < 5) bySector[sector].push(s);
   }
   return Object.values(bySector).flat();
 }
@@ -46,6 +47,8 @@ export function ScreenerPanel() {
   }, []);
 
   const isRunning = state?.status === 'running';
+  const counts = { BUY: 0, HOLD: 0, SKIP: 0 };
+  for (const sig of state?.signals ?? []) counts[sig.signal] += 1;
 
   return (
     <div style={styles.container}>
@@ -79,10 +82,9 @@ export function ScreenerPanel() {
         <div style={styles.meta}>
           <span>
             Found <strong style={{ color: '#e2e8f0' }}>{state.signals.length}</strong> signals
-            from <strong style={{ color: '#e2e8f0' }}>{state.tickers.length}</strong> candidates
-            {state.totalAvailable !== null && (
-              <span style={{ color: '#666' }}> ({state.totalAvailable} in universe)</span>
-            )}
+            <span style={{ color: '#86efac' }}> · BUY {counts.BUY}</span>
+            <span style={{ color: '#fbbf24' }}> · HOLD {counts.HOLD}</span>
+            <span style={{ color: '#666' }}> · SKIP {counts.SKIP}</span>
           </span>
           {state.finishedAt && (
             <span style={{ color: '#666' }}>

@@ -204,7 +204,7 @@ export interface PaperPortfolio {
   openRisk:      number;
   openRiskPct:   number;
   positions:     number;
-  maxPositions:  number;
+  maxOpenRiskPct: number;
   closedTrades:  number;
   wins:          number;
 }
