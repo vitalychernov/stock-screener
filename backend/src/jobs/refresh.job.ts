@@ -149,10 +149,6 @@ export function startRefreshJob(): void {
   console.log(`[refresh] Cron scheduled: ${config.refreshCron}`);
   cron.schedule(config.refreshCron, () => runRefreshThenScreener(true, true).catch((err) => console.error('[refresh] Run error:', err)));
 
-  // Morning refresh at 9:45 AM EST — no Telegram notification
-  console.log(`[refresh] Morning cron scheduled: ${config.refreshCronMorning}`);
-  cron.schedule(config.refreshCronMorning, () => runRefreshThenScreener(false).catch((err) => console.error('[refresh] Morning run error:', err)));
-
   startAutoTradeJobs();
 
   // Start immediately on boot without Telegram notification
