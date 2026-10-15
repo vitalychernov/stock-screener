@@ -26,6 +26,9 @@ function fmt(n: number, decimals = 2) {
   return n.toFixed(decimals);
 }
 
+// Ticker, Signal, Entry, Score, Price, Stop, Target, R:R, Sector, actions
+const COL_WIDTHS = [190, 80, 260, 90, 90, 90, 100, 70, 160, 110];
+
 // Порядок: BUY, затем сигналы с подтверждённым паттерном (но без BUY), затем остальные; внутри групп по score ↓
 function signalRank(s: Signal): number {
   if (s.signal === 'BUY') return 0;
@@ -166,6 +169,10 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
 
       {visibleSignals.length > 0 && <div style={styles.wrapper}>
         <table style={styles.table}>
+          {/* Fixed widths so Watchlist and Market Screener line up regardless of content */}
+          <colgroup>
+            {COL_WIDTHS.map((w, i) => <col key={i} style={{ width: w }} />)}
+          </colgroup>
           <thead>
             <tr style={styles.headerRow}>
               <th style={styles.th}>Ticker</th>
@@ -196,7 +203,7 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
             {grouped && groups.map(({ sector, rows }) => (
               <>
                 <tr key={`sector-${sector}`} style={styles.sectorRow}>
-                  <td colSpan={9} style={styles.sectorCell}>
+                  <td colSpan={COL_WIDTHS.length} style={styles.sectorCell}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={styles.sectorName}>{sector}</span>
                       <span style={styles.sectorCount}>
@@ -259,14 +266,14 @@ function SignalRow({ s, added, inUniverse, isLoading, onNavigate, onAdd, onRemov
           <span style={{ fontWeight: 700, color: '#e2e8f0' }}>{s.ticker}</span>
           {isLoading && <span style={styles.rowSpinner} />}
         </div>
-        <div style={{ fontSize: 11, color: '#888' }}>{s.companyName}</div>
+        <div style={{ fontSize: 11, color: '#888', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.companyName}>{s.companyName}</div>
       </td>
       <td style={styles.td}>
         <span style={{ ...styles.signalBadge, background: SIGNAL_COLOR[s.signal] }}>
           {s.signal}
         </span>
       </td>
-      <td style={{ ...styles.td, fontSize: 12, maxWidth: 220 }}>
+      <td style={{ ...styles.td, fontSize: 12 }}>
         {s.entryType
           ? <span style={{
               color: s.entryType === 'RECOVERY' ? '#fb923c'
@@ -336,7 +343,7 @@ function ScoreMini({ score }: { score: number }) {
 
 const styles: Record<string, React.CSSProperties> = {
   wrapper:   { overflowX: 'auto' },
-  table:     { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
+  table:     { width: '100%', minWidth: COL_WIDTHS.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 },
   headerRow: { borderBottom: '1px solid #2d2d3d' },
   th: {
     padding: '8px 12px',
