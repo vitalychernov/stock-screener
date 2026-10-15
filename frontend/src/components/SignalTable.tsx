@@ -26,7 +26,17 @@ function fmt(n: number, decimals = 2) {
   return n.toFixed(decimals);
 }
 
-// Группируем по сектору, внутри сортируем по скору ↓, сектора — по лучшему скору ↓
+// Порядок: BUY, затем сигналы с подтверждённым паттерном (но без BUY), затем остальные; внутри групп по score ↓
+function signalRank(s: Signal): number {
+  if (s.signal === 'BUY') return 0;
+  return s.setup ? 1 : 2;
+}
+
+export function compareSignals(a: Signal, b: Signal): number {
+  return signalRank(a) - signalRank(b) || b.score.total - a.score.total;
+}
+
+// Группируем по сектору, внутри сортируем по compareSignals, сектора — по лучшей строке
 function groupBySector(signals: Signal[]): { sector: string; rows: Signal[] }[] {
   const map = new Map<string, Signal[]>();
   for (const s of signals) {
@@ -35,11 +45,11 @@ function groupBySector(signals: Signal[]): { sector: string; rows: Signal[] }[] 
     map.get(key)!.push(s);
   }
   for (const rows of map.values()) {
-    rows.sort((a, b) => b.score.total - a.score.total);
+    rows.sort(compareSignals);
   }
   return Array.from(map.entries())
     .map(([sector, rows]) => ({ sector, rows }))
-    .sort((a, b) => b.rows[0].score.total - a.rows[0].score.total);
+    .sort((a, b) => compareSignals(a.rows[0], b.rows[0]));
 }
 
 export function SignalTable({ signals, showAddTicker = false }: Props) {
@@ -110,7 +120,7 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
   const allSignals = [
     ...signals,
     ...extraSignals.filter(s => !existingTickers.has(s.ticker)),
-  ].sort((a, b) => b.score.total - a.score.total);
+  ].sort(compareSignals);
   // Фильтр по universe применяем только в watchlist-режиме (showAddTicker)
   const visibleSignals = (!showAddTicker || universe === null)
     ? allSignals

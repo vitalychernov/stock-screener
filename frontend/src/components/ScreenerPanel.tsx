@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScreenerState, Signal } from '../types';
 import { fetchScreenerStatus } from '../api/client';
-import { SignalTable } from './SignalTable';
+import { SignalTable, compareSignals } from './SignalTable';
 
+// SKIP скрыт, не больше 5 на отрасль; BUY показываем всегда, остальные места заполняются по compareSignals
 function applyScreenerFilters(signals: Signal[]): Signal[] {
   const bySector: Record<string, Signal[]> = {};
-  for (const s of signals) {
+  for (const s of [...signals].sort(compareSignals)) {
     if (s.signal === 'SKIP') continue;
     const sector = s.sector || 'Other';
     if (!bySector[sector]) bySector[sector] = [];
-    if (bySector[sector].length < 5) bySector[sector].push(s);
+    if (s.signal === 'BUY' || bySector[sector].length < 5) bySector[sector].push(s);
   }
   return Object.values(bySector).flat();
 }
