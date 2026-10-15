@@ -71,20 +71,24 @@ function sma(data: number[], period: number): number {
   return slice.reduce((a, b) => a + b, 0) / period;
 }
 
+// Wilder's RSI (same as broker charts / TradingView): seed with a simple average, then smooth over the full history
 function rsi(closes: number[], period = 14): number {
   if (closes.length < period + 1) return 50;
 
-  const gains: number[] = [];
-  const losses: number[] = [];
-
-  for (let i = closes.length - period; i < closes.length; i++) {
+  let avgGain = 0;
+  let avgLoss = 0;
+  for (let i = 1; i <= period; i++) {
     const diff = closes[i] - closes[i - 1];
-    gains.push(diff > 0 ? diff : 0);
-    losses.push(diff < 0 ? Math.abs(diff) : 0);
+    if (diff > 0) avgGain += diff; else avgLoss -= diff;
   }
+  avgGain /= period;
+  avgLoss /= period;
 
-  const avgGain = gains.reduce((a, b) => a + b, 0) / period;
-  const avgLoss = losses.reduce((a, b) => a + b, 0) / period;
+  for (let i = period + 1; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    avgGain = (avgGain * (period - 1) + Math.max(diff, 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + Math.max(-diff, 0)) / period;
+  }
 
   if (avgLoss === 0) return 100;
   const rs = avgGain / avgLoss;
