@@ -173,6 +173,10 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
     pbMissing.push(`RSI ${price.rsi.toFixed(0)} — перегрет, ждём снижения до ${config.rsiPullbackMax}`);
   if (price.rsi < config.rsiPullbackMin)
     pbMissing.push(`RSI ${price.rsi.toFixed(0)} — слишком низкий, ждём отскока`);
+  if (!price.priceHistory.slice(-6, -1).some((d) => d.close > price.ma20))
+    pbMissing.push('Цена не была выше МА20 за последние 5 дней — это не откат от силы');
+  if (!hasBullishCandle(price))
+    pbMissing.push('Нет бычьей свечи (молот, поглощение или закрытие в верхней части дня)');
 
   // — Что мешает входу по пробою —
   const bkMissing: string[] = [];
@@ -206,6 +210,17 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
     recMissing.push(`RSI ${price.rsi.toFixed(0)} — перегрет для восстановления`);
   if (price.rsVsSpx < config.recoveryRsMin)
     recMissing.push(`Акция слабее рынка (RS ${price.rsVsSpx.toFixed(2)}x)`);
+  if (price.ma20Slope <= 0)
+    recMissing.push('МА20 падает — тренд не восстановился');
+  // Correction / fresh-crossover checks only make sense once the price is back above MA50
+  if (price.ma50 > price.ma200 && price.price > price.ma50) {
+    const barsBelow = price.priceHistory.slice(-21, -1).filter((b) => b.close < price.ma50).length;
+    if (barsBelow < config.recoveryBarsBelow)
+      recMissing.push(`Коррекции не было: ниже МА50 только ${barsBelow} из 20 баров (нужно ≥${config.recoveryBarsBelow})`);
+    const crossedRecently = price.priceHistory.slice(-(config.recoveryCrossoverWindow + 1), -1).some((b) => b.close < price.ma50);
+    if (!crossedRecently)
+      recMissing.push('Пересечение МА50 не свежее — цена уже давно выше');
+  }
 
   // Distance to entry trigger — used as tiebreaker when missing counts are equal
   // Prefer the setup that requires the smallest price move to trigger
@@ -228,9 +243,10 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
       : a.dist - b.dist,   // tiebreaker: closer trigger wins
   );
 
+  // Pattern name is dropped on purpose: the pattern is not confirmed, so only what is missing is shown
   const best = candidates[0];
   if (best.missing.length === 0) return null;
-  return `${best.label}: ${best.missing.slice(0, 2).join(' · ')}`;
+  return best.missing.slice(0, 2).join(' · ');
 }
 
 const SETUP_LABEL: Record<NonNullable<EntryType>, string> = {
