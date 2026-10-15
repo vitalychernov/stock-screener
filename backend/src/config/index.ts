@@ -3,6 +3,9 @@ dotenv.config();
 
 export const config = {
   port: parseInt(process.env.PORT || '3001'),
+  // Frontend origins allowed to call the API (comma-separated)
+  corsOrigins: (process.env.CORS_ORIGINS || 'https://stock-screener-xi.vercel.app,http://localhost:5173')
+    .split(',').map((s) => s.trim()),
 
   fredApiKey:    process.env.FRED_API_KEY    || '',
   // Finnhub: 60 req/min free, no daily limit — replaces FMP
@@ -56,8 +59,6 @@ export const config = {
   // Cron schedule: 5:30 PM EDT = 21:30 UTC, weekdays only (Mon–Fri)
   // Runs ~90 min after market close so Yahoo Finance has final EOD data
   refreshCron: process.env.REFRESH_CRON || '30 21 * * 1-5',
-  // Morning refresh: 9:45 AM EST = 14:45 UTC, weekdays only
-  refreshCronMorning: process.env.REFRESH_CRON_MORNING || '45 14 * * 1-5',
 
   // Paper trading (auto mode)
   autoTrade:      (process.env.AUTO_TRADE || 'off') as 'off' | 'paper',

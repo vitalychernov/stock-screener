@@ -1,5 +1,5 @@
 import { AiVerdict, MacroState, Signal, SignalsResponse, StockDetail } from '../types';
-import { getToken } from '../auth';
+import { getToken, clearToken } from '../auth';
 
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
@@ -8,8 +8,24 @@ function authHeaders(): Record<string, string> {
   return token ? { 'Authorization': `Bearer ${token}` } : {};
 }
 
+// Expired, revoked or old-format token: drop it and go back to the login screen
+async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(input, init);
+  if (res.status === 401 && getToken()) {
+    clearToken();
+    window.location.reload();
+  }
+  return res;
+}
+
+export async function logout(): Promise<void> {
+  await apiFetch(`${BASE}/auth/logout`, { method: 'POST', headers: authHeaders() }).catch(() => {});
+  clearToken();
+  window.location.reload();
+}
+
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { headers: authHeaders() });
+  const res = await apiFetch(`${BASE}${path}`, { headers: authHeaders() });
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${path}`);
   return res.json() as Promise<T>;
 }
@@ -48,7 +64,7 @@ export async function fetchAiSystemPrompt(): Promise<string> {
 }
 
 export async function fetchAiAnalysis(ticker: string): Promise<{ verdict: AiVerdict; analysis: string; generatedAt: string; cached: boolean; provider: string }> {
-  const res = await fetch(`${BASE}/stock/${ticker}/ai-analysis`, { method: 'POST', headers: authHeaders() });
+  const res = await apiFetch(`${BASE}/stock/${ticker}/ai-analysis`, { method: 'POST', headers: authHeaders() });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error((body as any).error ?? `AI analysis failed for ${ticker}`);
@@ -57,14 +73,14 @@ export async function fetchAiAnalysis(ticker: string): Promise<{ verdict: AiVerd
 }
 
 export async function triggerRefresh(): Promise<void> {
-  const res = await fetch(`${BASE}/refresh-data`, { method: 'POST', headers: authHeaders() });
+  const res = await apiFetch(`${BASE}/refresh-data`, { method: 'POST', headers: authHeaders() });
   if (!res.ok) throw new Error('Refresh failed');
   const body = await res.json().catch(() => ({}));
   if (body.ok === false) throw new Error(body.message ?? 'Refresh failed');
 }
 
 export async function runScreener(): Promise<void> {
-  const res = await fetch(`${BASE}/screener/run`, { method: 'POST', headers: authHeaders() });
+  const res = await apiFetch(`${BASE}/screener/run`, { method: 'POST', headers: authHeaders() });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error((body as any).error ?? 'Screener failed');
@@ -82,7 +98,7 @@ export async function fetchPositions(): Promise<{ count: number; positions: Posi
 }
 
 export async function addPosition(pos: Omit<OpenPosition, 'entryDate' | 'originalStop' | 'sharesRemaining' | 'partialExits'> & { entryAtr?: number }): Promise<void> {
-  const res = await fetch(`${BASE}/positions`, {
+  const res = await apiFetch(`${BASE}/positions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(pos),
@@ -91,12 +107,12 @@ export async function addPosition(pos: Omit<OpenPosition, 'entryDate' | 'origina
 }
 
 export async function deletePosition(ticker: string): Promise<void> {
-  const res = await fetch(`${BASE}/positions/${ticker}`, { method: 'DELETE', headers: authHeaders() });
+  const res = await apiFetch(`${BASE}/positions/${ticker}`, { method: 'DELETE', headers: authHeaders() });
   if (!res.ok) throw new Error('Failed to delete position');
 }
 
 export async function updatePositionStop(ticker: string, stopLoss: number): Promise<void> {
-  const res = await fetch(`${BASE}/positions/${ticker}/stop`, {
+  const res = await apiFetch(`${BASE}/positions/${ticker}/stop`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ stopLoss }),
@@ -105,7 +121,7 @@ export async function updatePositionStop(ticker: string, stopLoss: number): Prom
 }
 
 export async function takePartialExit(ticker: string, price: number): Promise<void> {
-  const res = await fetch(`${BASE}/positions/${ticker}/partial-exit`, {
+  const res = await apiFetch(`${BASE}/positions/${ticker}/partial-exit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ price }),
@@ -114,7 +130,7 @@ export async function takePartialExit(ticker: string, price: number): Promise<vo
 }
 
 export async function sellPosition(ticker: string, price: number, notes?: string): Promise<ClosedTrade> {
-  const res = await fetch(`${BASE}/positions/${ticker}/sell`, {
+  const res = await apiFetch(`${BASE}/positions/${ticker}/sell`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ price, notes }),
@@ -125,7 +141,7 @@ export async function sellPosition(ticker: string, price: number, notes?: string
 }
 
 export async function updatePosition(ticker: string, fields: { stopLoss?: number; shares?: number; entryPrice?: number }): Promise<void> {
-  const res = await fetch(`${BASE}/positions/${ticker}`, {
+  const res = await apiFetch(`${BASE}/positions/${ticker}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(fields),
@@ -145,7 +161,7 @@ export async function refreshSingleTicker(ticker: string): Promise<Signal> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30_000);
   try {
-    const res = await fetch(`${BASE}/signals/ticker/${ticker}`, {
+    const res = await apiFetch(`${BASE}/signals/ticker/${ticker}`, {
       method: 'POST',
       headers: authHeaders(),
       signal: controller.signal,
@@ -164,7 +180,7 @@ export async function fetchUniverse(): Promise<string[]> {
 }
 
 export async function addToUniverse(ticker: string): Promise<void> {
-  const res = await fetch(`${BASE}/universe`, {
+  const res = await apiFetch(`${BASE}/universe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ ticker }),
@@ -173,6 +189,6 @@ export async function addToUniverse(ticker: string): Promise<void> {
 }
 
 export async function removeFromUniverse(ticker: string): Promise<void> {
-  const res = await fetch(`${BASE}/universe/${ticker}`, { method: 'DELETE', headers: authHeaders() });
+  const res = await apiFetch(`${BASE}/universe/${ticker}`, { method: 'DELETE', headers: authHeaders() });
   if (!res.ok) throw new Error('Failed to remove ticker');
 }
