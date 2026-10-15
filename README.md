@@ -72,6 +72,7 @@ npm run dev
 | `AUTO_TRADE` | `off` (default) или `paper` — авто-торговля на виртуальном счёте |
 | `PAPER_CAPITAL` | Виртуальный капитал, USD (default: 10000) |
 | `MAX_POSITIONS` | Максимум одновременных авто-позиций (default: 8) |
+| `MAX_POSITION_PCT` | Максимальный размер одной позиции, % капитала (default: 20) |
 | `EXECUTE_CRON` | Расписание исполнения вечерней очереди, America/New_York (default: `40 9 * * 1-5`) |
 | `MONITOR_CRON` | Расписание дневного мониторинга стопов и тейков, America/New_York (default: `*/30 10-15 * * 1-5`) |
 

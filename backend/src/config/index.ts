@@ -48,6 +48,8 @@ export const config = {
 
   // Risk/reward (2:1 R:R — 2.0×ATR stop gives room beyond normal noise)
   stopLossAtrMultiplier: 2.0,
+  stopMinAtr: 1.0,               // structural stop kept within 1–3×ATR of the entry price
+  stopMaxAtr: 3.0,
   takeProfitAtrMultiplier: 4.0,
   recoveryTakeProfitMultiplier: 3.0,  // more conservative — trend not yet confirmed
 
@@ -61,6 +63,7 @@ export const config = {
   autoTrade:      (process.env.AUTO_TRADE || 'off') as 'off' | 'paper',
   paperCapital:   parseFloat(process.env.PAPER_CAPITAL || '10000'),
   maxPositions:   parseInt(process.env.MAX_POSITIONS || '8'),
+  maxPositionPct: parseFloat(process.env.MAX_POSITION_PCT || '20'),  // cap on one position's value, % of equity
   maxOpenRiskPct: 5,
   maxPerSector:   2,
   // Buys execute at the next open on the evening signals; monitor checks stops / targets during the session (America/New_York)

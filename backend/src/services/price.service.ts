@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { PriceData } from '../types';
+import { toGicsSector } from '../data/industry-sectors';
 
 const YAHOO_BASE = 'https://query1.finance.yahoo.com/v8/finance/chart';
 
@@ -51,9 +52,9 @@ async function getSpxReturn20d(): Promise<number> {
   return return20d;
 }
 
-async function getSectorReturn20d(sector: string): Promise<number> {
-  const etf = SECTOR_ETF[sector];
-  if (!etf) return 1; // unknown sector — neutral
+async function getSectorReturn20d(sector: string): Promise<number | null> {
+  const etf = SECTOR_ETF[toGicsSector(sector)];
+  if (!etf) return null; // unknown sector — caller treats RS vs sector as neutral
 
   const cached = sectorCache.get(etf);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
@@ -70,20 +71,24 @@ function sma(data: number[], period: number): number {
   return slice.reduce((a, b) => a + b, 0) / period;
 }
 
+// Wilder's RSI (same as broker charts / TradingView): seed with a simple average, then smooth over the full history
 function rsi(closes: number[], period = 14): number {
   if (closes.length < period + 1) return 50;
 
-  const gains: number[] = [];
-  const losses: number[] = [];
-
-  for (let i = closes.length - period; i < closes.length; i++) {
+  let avgGain = 0;
+  let avgLoss = 0;
+  for (let i = 1; i <= period; i++) {
     const diff = closes[i] - closes[i - 1];
-    gains.push(diff > 0 ? diff : 0);
-    losses.push(diff < 0 ? Math.abs(diff) : 0);
+    if (diff > 0) avgGain += diff; else avgLoss -= diff;
   }
+  avgGain /= period;
+  avgLoss /= period;
 
-  const avgGain = gains.reduce((a, b) => a + b, 0) / period;
-  const avgLoss = losses.reduce((a, b) => a + b, 0) / period;
+  for (let i = period + 1; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    avgGain = (avgGain * (period - 1) + Math.max(diff, 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + Math.max(-diff, 0)) / period;
+  }
 
   if (avgLoss === 0) return 100;
   const rs = avgGain / avgLoss;
@@ -95,7 +100,7 @@ function rsi(closes: number[], period = 14): number {
  * Возвращает { adx, plusDI, minusDI } — все значения в диапазоне 0–100.
  *
  * Заменяет определение аптренда через HH/HL (давало ложные отрицания на CTRA, CF, NEM).
- * isUptrend = MA20>MA50>MA200 И наклон МА20>0 И ADX(14)>20 И +DI>-DI
+ * isUptrend = MA20>MA50>MA200 И наклон МА20>0 И ADX(14)>20
  */
 function computeADX(
   highs: number[],
@@ -175,9 +180,10 @@ function detectUptrend(
   if (!(ma20 > ma50 && ma50 > ma200)) return false;
   // МА20 должна расти (не выравниваться)
   if (ma20Slope <= 0) return false;
-  // ADX подтверждает тренд (не боковик) + покупатели контролируют движение
-  const { adx, plusDI, minusDI } = computeADX(highs, lows, closes);
-  return adx > 20 && plusDI > minusDI;
+  // ADX подтверждает тренд (не боковик). +DI > −DI не требуем: на откате −DI временно сильнее по определению,
+  // а направление тренда уже задают выравнивание МА и наклон МА20
+  const { adx } = computeADX(highs, lows, closes);
+  return adx > 20;
 }
 
 function atr(highs: number[], lows: number[], closes: number[], period = 14): number {
@@ -257,12 +263,13 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   const ma20_5ago = sma(closes.slice(0, -5), 20);
   const ma20Slope = ma20_5ago > 0 ? ((ma20 - ma20_5ago) / ma20_5ago) * 100 : 0;
 
-  // isUptrend: MA stack + ADX(14) > 20 + +DI > -DI (replaces HH/HL swing detection)
+  // isUptrend: MA stack + rising MA20 + ADX(14) > 20 (replaces HH/HL swing detection)
   const isUptrend = detectUptrend(highs, lows, closes, ma20, ma50, ma200, ma20Slope);
 
-  // Breakout confirmation: last 2 closes both above 3-month high (avoids 1-day false breakouts)
-  const last2closes = closes.slice(-2);
-  const breakoutConfirmed = last2closes.every((c) => c > high63d);
+  // Breakout confirmation: last 2 closes both above the 3-month high that preceded them (avoids 1-day false breakouts).
+  // The level excludes the last 2 bars — high63d includes yesterday's bar, whose close can never exceed its own high.
+  const breakoutLevel = Math.max(...highs.slice(-65, -2));
+  const breakoutConfirmed = closes.slice(-2).every((c) => c > breakoutLevel);
 
   // Relative strength vs SPX and sector ETF over last 20 days
   const stockReturn20d = closes.length >= 21
@@ -277,7 +284,7 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
     : [1, 1];
   const rsVsSpx    = spxReturn20d    > 0 ? stockReturn20d / spxReturn20d    : 1;
   const rsVsSpxSlope = spxReturn20d  > 0 ? rsVsSpx - stockReturn20d_10ago / spxReturn20d : 0;
-  const rsVsSector = sectorReturn20d > 0 ? stockReturn20d / sectorReturn20d : 1;
+  const rsVsSector = sectorReturn20d != null && sectorReturn20d > 0 ? stockReturn20d / sectorReturn20d : 1;
 
   // Recent swing low (wing=3) for structural stop placement
   let recentSwingLow = lows[lows.length - 1];

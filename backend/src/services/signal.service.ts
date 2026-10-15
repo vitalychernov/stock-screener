@@ -1,5 +1,5 @@
-import { FundamentalData, MacroState, PriceData, Signal, SignalType, EntryType } from '../types';
-import { computeScore } from './scoring.service';
+import { FundamentalData, MacroState, PriceData, Signal, SignalType, EntryType, SetupBlock } from '../types';
+import { computeScore, volumeScore, MOMENTUM_MAX } from './scoring.service';
 import { calcPositionSize } from './position.service';
 import { config } from '../config';
 import { isNearEarnings } from './earnings.service';
@@ -83,10 +83,16 @@ function hasBullishCandle(price: PriceData): boolean {
   return isHammer || isEngulfing || isStrongClose;
 }
 
+// Всплеск объёма бывает в день пробоя или в день подтверждения — берём сильнейший из двух
+function breakoutVolumeRatio(price: PriceData): number {
+  const last2 = price.priceHistory.slice(-2).map((b) => b.volume);
+  return price.avgVolume20d > 0 ? Math.max(...last2) / price.avgVolume20d : price.volumeRatio;
+}
+
 function detectBreakout(price: PriceData): boolean {
   return (
     price.breakoutConfirmed &&                       // 2 закрытия выше уровня — защита от ложного пробоя
-    price.volumeRatio >= config.volumeSpikeMultiplier &&
+    breakoutVolumeRatio(price) >= config.volumeSpikeMultiplier &&
     price.rsi < config.rsiOverbought &&
     price.rsVsSpx >= 1.0
   );
@@ -173,7 +179,7 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
   const breakoutLevel = price.high63d;
   if (!price.breakoutConfirmed)
     bkMissing.push(`Нужен пробой 3М хая $${price.high63d.toFixed(2)} и закрытие выше 2 дня`);
-  if (price.volumeRatio < config.volumeSpikeMultiplier)
+  if (breakoutVolumeRatio(price) < config.volumeSpikeMultiplier)
     bkMissing.push('Низкие объёмы — нужен всплеск на пробое');
   if (price.rsi >= config.rsiOverbought)
     bkMissing.push(`RSI ${price.rsi.toFixed(0)} — перекуплен`);
@@ -227,6 +233,32 @@ function buildWaitFor(price: PriceData, earningsDate: string | null): string | n
   return `${best.label}: ${best.missing.slice(0, 2).join(' · ')}`;
 }
 
+const SETUP_LABEL: Record<NonNullable<EntryType>, string> = {
+  BREAKOUT: 'Пробой',
+  PULLBACK: 'Откат',
+  RECOVERY: 'Отскок',
+};
+
+function blockedReason(
+  blockedBy: NonNullable<SetupBlock>,
+  setup: NonNullable<EntryType>,
+  rr: number,
+  score: number,
+  earningsDate: string | null,
+): string {
+  if (blockedBy === 'rr') {
+    // Round down so 1.97 shows as 1.9, not a confusing "2.0 < 2"
+    return `R:R ${(Math.max(0, Math.floor(rr * 10)) / 10).toFixed(1)} < 2`;
+  }
+  if (blockedBy === 'score') {
+    return `score ${score} < ${setup === 'RECOVERY' ? config.recoveryScoreMin : config.buyScoreMin}`;
+  }
+  if (blockedBy === 'earnings') {
+    return earningsDate ? `отчёт ${earningsDate.slice(8, 10)}.${earningsDate.slice(5, 7)}` : 'скоро отчёт';
+  }
+  return 'не прошла фильтр';
+}
+
 function buildReasons(
   fund: FundamentalData,
   price: PriceData,
@@ -269,34 +301,39 @@ export async function generateSignal(
   const pullback = detectPullback(price);
   const recovery = detectRecovery(price);
 
-  // Structural stop: recentSwingLow − 0.3×ATR, capped at 3×ATR from price
-  // Hides stop behind swing low but prevents unreasonably wide stops in volatile/corrected markets
+  // Structural stop: recentSwingLow − 0.3×ATR, kept within 1–3×ATR of price.
+  // Closer than 1 ATR sits inside daily noise; farther than 3 ATR turns the R:R gate into a lottery on the swing low.
   const atrStop = price.price - config.stopLossAtrMultiplier * price.atr;
   const swingStop = price.recentSwingLow - 0.3 * price.atr;
-  const stopLoss = swingStop < price.price ? swingStop : atrStop;
+  const stopLoss = swingStop < price.price
+    ? Math.min(price.price - config.stopMinAtr * price.atr, Math.max(price.price - config.stopMaxAtr * price.atr, swingStop))
+    : atrStop;
 
   // Take profit anchored to real resistance levels, with 0.2×ATR buffer below level
   // (don't sit exactly at resistance — exit just before it)
   const tpBuf = 0.2 * price.atr;
   const measuredMove = price.price + (price.price - price.recentSwingLow);
   const atYearHigh = price.high52w <= price.high63d * 1.02;
+  // No resistance above (year-high breakout, recovery above the 3-month high): target by risk multiple,
+  // measuredMove here would give R:R < 1 by construction
+  const risk = price.price - stopLoss;
   const tp63d  = price.high63d  - tpBuf;
   const tp52w  = price.high52w  - tpBuf;
   const takeProfit = breakout
-    ? (atYearHigh ? measuredMove : tp52w)
+    ? (atYearHigh ? price.price + 2.001 * risk : tp52w)  // 2R plus a hair so float rounding stays above the R:R >= 2 gate
     : pullback
     ? (tp63d > price.price ? tp63d : tp52w)
     : recovery
-    ? (tp63d > price.price ? tp63d : measuredMove)
+    ? (tp63d > price.price ? tp63d : price.price + 2.001 * risk)
     : (tp63d > price.price ? tp63d : tp52w);
 
   // TP2: extended target with same buffer
   const takeProfit2: number | undefined = breakout
-    ? (atYearHigh ? tp52w : measuredMove)
+    ? (atYearHigh ? price.price + 3 * risk : measuredMove)
     : pullback
     ? (tp52w > takeProfit ? tp52w : undefined)
     : recovery
-    ? (tp52w > takeProfit ? tp52w : measuredMove)
+    ? (tp52w > takeProfit ? tp52w : price.price + 3 * risk)
     : (tp52w > takeProfit ? tp52w : undefined);
 
   const riskRewardRatio = price.atr > 0
@@ -308,6 +345,11 @@ export async function generateSignal(
     fund.ticker, config.fmpApiKey, 7,
   );
 
+  // Volume points reward a spike; for a pullback the healthy pattern is the dry-up (< 1.2x) that detectPullback
+  // already requires, so it gets the full volume points instead of being penalised for low volume
+  const pullbackScore = score.total - score.momentum
+    + Math.min(MOMENTUM_MAX, score.momentum - volumeScore(price.volumeRatio) + 5);
+
   let signal: SignalType = 'SKIP';
   let entryType: EntryType = null;
 
@@ -317,7 +359,7 @@ export async function generateSignal(
     } else if (score.total >= config.buyScoreMin && breakout && riskRewardRatio >= 2.0) {
       signal = 'BUY';
       entryType = 'BREAKOUT';
-    } else if (score.total >= config.buyScoreMin && pullback && riskRewardRatio >= 2.0) {
+    } else if (pullbackScore >= config.buyScoreMin && pullback && riskRewardRatio >= 2.0) {
       signal = 'BUY';
       entryType = 'PULLBACK';
     } else if (score.total >= config.recoveryScoreMin && recovery && riskRewardRatio >= 2.0) {
@@ -335,7 +377,18 @@ export async function generateSignal(
     macro.vix,
   );
 
-  const waitFor = (signal === 'HOLD' || signal === 'SKIP') && entryType === null
+  // Same priority as the take-profit choice above
+  const setup: EntryType = breakout ? 'BREAKOUT' : pullback ? 'PULLBACK' : recovery ? 'RECOVERY' : null;
+  const blockedBy: SetupBlock = !setup || signal === 'BUY' ? null
+    : !fund.passesScreen ? 'screen'
+    : nearEarnings ? 'earnings'
+    : riskRewardRatio < 2.0 ? 'rr'
+    : 'score';
+
+  // A pattern that formed but was stopped says so ("Откат · R:R 1.3 < 2"); otherwise hint what to wait for
+  const waitFor = setup && blockedBy
+    ? `${SETUP_LABEL[setup]} · ${blockedReason(blockedBy, setup, riskRewardRatio, score.total, earningsDate)}`
+    : (signal === 'HOLD' || signal === 'SKIP') && entryType === null
     ? buildWaitFor(price, earningsDate)
     : null;
 
@@ -356,6 +409,8 @@ export async function generateSignal(
     reasons: buildReasons(fund, price, macro, entryType, signal, earningsDate),
     earningsDate,
     waitFor,
+    setup,
+    blockedBy,
     updatedAt: new Date().toISOString(),
   };
 }

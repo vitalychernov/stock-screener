@@ -1,0 +1,53 @@
+// Finnhub returns an industry (finnhubIndustry), not a GICS sector.
+// Maps it to the GICS sector used for sector ETFs and the per-sector position limit.
+const INDUSTRY_TO_SECTOR: Record<string, string> = {
+  'Technology':                       'Information Technology',
+  'Semiconductors':                   'Information Technology',
+  'Communications':                   'Information Technology', // network equipment: ANET, CSCO, MSI
+  'Banking':                          'Financials',
+  'Insurance':                        'Financials',
+  'Financial Services':               'Financials',
+  'Health Care':                      'Health Care',
+  'Biotechnology':                    'Health Care',
+  'Pharmaceuticals':                  'Health Care',
+  'Life Sciences Tools & Services':   'Health Care',
+  'Retail':                           'Consumer Discretionary',
+  'Automobiles':                      'Consumer Discretionary',
+  'Auto Components':                  'Consumer Discretionary',
+  'Hotels, Restaurants & Leisure':    'Consumer Discretionary',
+  'Leisure Products':                 'Consumer Discretionary',
+  'Textiles, Apparel & Luxury Goods': 'Consumer Discretionary',
+  'Distributors':                     'Consumer Discretionary',
+  'Diversified Consumer Services':    'Consumer Discretionary',
+  'Beverages':                        'Consumer Staples',
+  'Food Products':                    'Consumer Staples',
+  'Tobacco':                          'Consumer Staples',
+  'Consumer products':                'Consumer Staples',
+  'Aerospace & Defense':              'Industrials',
+  'Airlines':                         'Industrials',
+  'Building':                         'Industrials',
+  'Commercial Services & Supplies':   'Industrials',
+  'Construction':                     'Industrials',
+  'Electrical Equipment':             'Industrials',
+  'Industrial Conglomerates':         'Industrials',
+  'Logistics & Transportation':       'Industrials',
+  'Machinery':                        'Industrials',
+  'Marine':                           'Industrials',
+  'Professional Services':            'Industrials',
+  'Road & Rail':                      'Industrials',
+  'Trading Companies & Distributors': 'Industrials',
+  'Transportation Infrastructure':    'Industrials',
+  'Chemicals':                        'Materials',
+  'Metals & Mining':                  'Materials',
+  'Packaging':                        'Materials',
+  'Paper & Forest':                   'Materials',
+  'Media':                            'Communication Services',
+  'Telecommunication':                'Communication Services',
+  'Energy':                           'Energy',
+  'Utilities':                        'Utilities',
+  'Real Estate':                      'Real Estate',
+};
+
+export function toGicsSector(industry: string): string {
+  return INDUSTRY_TO_SECTOR[industry] ?? industry;
+}

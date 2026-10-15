@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import { MacroBar } from '../components/MacroBar';
 import { FilterBar } from '../components/FilterBar';
 import { SignalTable } from '../components/SignalTable';
 import { ScreenerPanel } from '../components/ScreenerPanel';
+import { fetchScreenerStatus } from '../api/client';
 import { PositionsPanel } from '../components/PositionsPanel';
 
 type Tab = 'watchlist' | 'screener' | 'positions';
@@ -13,6 +14,7 @@ const VALID_TABS: Tab[] = ['watchlist', 'screener', 'positions'];
 export function Dashboard() {
   const { macro, signals, lastRefresh, loading, refreshing, refreshTotal, refreshProcessed, error, notice, loadDashboard, refresh } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [screenerCount, setScreenerCount] = useState(0);
   const rawTab = searchParams.get('tab') ?? 'watchlist';
   const tab: Tab = VALID_TABS.includes(rawTab as Tab) ? (rawTab as Tab) : 'watchlist';
 
@@ -23,6 +25,23 @@ export function Dashboard() {
   useEffect(() => {
     loadDashboard();
   }, []);
+
+  // Screener runs after the watchlist refresh: reload when a refresh ends, poll while it is running
+  useEffect(() => {
+    if (refreshing) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const s = await fetchScreenerStatus();
+        if (cancelled) return;
+        setScreenerCount(s.signals.length);
+        if (s.status === 'running') timer = setTimeout(load, 3000);
+      } catch { /* label stays as is */ }
+    };
+    load();
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [refreshing]);
 
   return (
     <div style={styles.page}>
@@ -42,6 +61,7 @@ export function Dashboard() {
           onClick={() => setTab('screener')}
         >
           Market Screener
+          <span style={styles.tabCount}>{screenerCount}</span>
         </button>
         <button
           style={{ ...styles.tab, ...(tab === 'positions' ? styles.tabActivePositions : {}) }}

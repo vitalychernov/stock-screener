@@ -8,10 +8,10 @@ import { fetchFundamentals } from '../services/fundamentals.service';
 import { fetchPriceData } from '../services/price.service';
 import { generateSignal } from '../services/signal.service';
 import { runScreenerPipeline } from './screener.job';
-import { notifyDailySummary } from '../services/telegram.service';
+import { notifyDailySummary, notifyRunSummary } from '../services/telegram.service';
 import { checkExitSignal, computeAdvisory } from '../services/exit.service';
 import { runAutoTrade, startAutoTradeJobs } from '../services/autotrade.service';
-import { logFunnel } from '../services/funnel.service';
+import { logFunnel, isFridayNY, sendWeeklySummary } from '../services/funnel.service';
 
 // Finnhub free tier: 60 req/min
 // 5 calls per ticker (profile, metrics, price-target, recommendation, earnings)
@@ -114,8 +114,12 @@ async function runRefreshThenScreener(notify: boolean, autoTrade = false): Promi
   }
 
   if (autoTrade) {
-    await logFunnel();
+    const entry = await logFunnel();
     await runAutoTrade();
+    if (entry && config.autoTrade === 'paper') {
+      await notifyRunSummary(entry);
+      if (isFridayNY()) await sendWeeklySummary();
+    }
   }
 
   if (notify && config.autoTrade !== 'paper') {

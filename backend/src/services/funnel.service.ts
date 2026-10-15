@@ -1,19 +1,46 @@
 import { cache } from '../cache/store';
 import { config } from '../config';
-import { Signal, FunnelEntry } from '../types';
+import { Signal, FunnelEntry, SetupStats } from '../types';
 import { loadFunnelFromDb, saveFunnelEntryToDb } from '../data/funnel-db';
 import { loadFunnelFromFile, saveFunnelEntryToFile } from '../data/funnel-file';
+import { paperPortfolio } from './autotrade.service';
+import { notifyWeeklySummary } from './telegram.service';
 
 const useDb = !!process.env.DATABASE_URL;
+const TZ = 'America/New_York';
+const SETUPS = ['BREAKOUT', 'PULLBACK', 'RECOVERY'] as const;
+
+const nyDate = (d: Date = new Date()) => d.toLocaleDateString('en-CA', { timeZone: TZ });
 
 export async function loadFunnel(): Promise<FunnelEntry[]> {
   return useDb ? loadFunnelFromDb() : loadFunnelFromFile();
 }
 
+function emptySetups(): Record<typeof SETUPS[number], SetupStats> {
+  const out = {} as Record<typeof SETUPS[number], SetupStats>;
+  for (const k of SETUPS) out[k] = { matched: 0, buy: 0, rr: 0, score: 0, earnings: 0, screen: 0 };
+  return out;
+}
+
+// A BUY counts under its entry type; any other matched pattern counts under the reason it was stopped
+function countSetups(signals: Signal[]) {
+  const out = emptySetups();
+  for (const s of signals) {
+    if (s.signal === 'BUY' && s.entryType) {
+      out[s.entryType].matched += 1;
+      out[s.entryType].buy += 1;
+    } else if (s.setup && s.blockedBy) {
+      out[s.setup].matched += 1;
+      out[s.setup][s.blockedBy] += 1;
+    }
+  }
+  return out;
+}
+
 // One row per trading day (evening run): how many names survive each stage and what blocks the strong ones
-export async function logFunnel(): Promise<void> {
+export async function logFunnel(): Promise<FunnelEntry | null> {
   const macro = cache.macro;
-  if (!macro) return;
+  if (!macro) return null;
 
   const byTicker = new Map<string, Signal>();
   for (const s of [...cache.signals, ...cache.screener.signals]) {
@@ -23,7 +50,7 @@ export async function logFunnel(): Promise<void> {
 
   const strong = signals.filter((s) => s.signal !== 'SKIP' && s.score.total >= config.buyScoreMin);
   const entry: FunnelEntry = {
-    date:       new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }),
+    date:       nyDate(),
     vix:        parseFloat(macro.vix.toFixed(1)),
     riskOn:     macro.riskOn,
     universe:   cache.screener.totalAvailable,
@@ -46,6 +73,7 @@ export async function logFunnel(): Promise<void> {
         rr:      parseFloat(s.riskRewardRatio.toFixed(2)),
         waitFor: s.waitFor,
       })),
+    setups:     countSetups(signals),
   };
 
   try {
@@ -55,4 +83,37 @@ export async function logFunnel(): Promise<void> {
   } catch (err: any) {
     console.error('[funnel] Save failed:', err.message);
   }
+  return entry;
+}
+
+export const isFridayNY = () => new Date().toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short' }) === 'Fri';
+
+// Last 7 calendar days: funnel rows, auto trades opened / closed, paper account
+export async function sendWeeklySummary(): Promise<void> {
+  const to   = nyDate();
+  const from = nyDate(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000));
+  const inWeek = (iso: string) => nyDate(new Date(iso)) >= from;
+
+  const entries = (await loadFunnel()).filter((e) => e.date >= from && e.date <= to);
+  const setups  = emptySetups();
+  for (const e of entries) {
+    if (!e.setups) continue;
+    for (const k of SETUPS) {
+      for (const f of Object.keys(setups[k]) as (keyof SetupStats)[]) setups[k][f] += e.setups[k][f];
+    }
+  }
+  const closed = cache.trades.filter((t) => t.source === 'auto' && inWeek(t.exitDate));
+  const opened = [...cache.positions, ...cache.trades].filter((p) => p.source === 'auto' && inWeek(p.entryDate)).length;
+
+  await notifyWeeklySummary({
+    from,
+    to,
+    runs:        entries.length,
+    daysWithBuy: entries.filter((e) => e.buy > 0).length,
+    buyTickers:  [...new Set(entries.flatMap((e) => e.buys))],
+    setups,
+    closed,
+    opened,
+    portfolio:   paperPortfolio(),
+  });
 }

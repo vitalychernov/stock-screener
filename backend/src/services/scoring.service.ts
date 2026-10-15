@@ -77,14 +77,15 @@ function scoreValuation(fund: FundamentalData, price?: number): number {
   let score = 0;
 
   // P/E (max 15 pts) — original weight preserved
-  if (fund.pe != null && fund.pe > 0) {
+  if (fund.pe == null) {
+    score += 5; // no P/E data = neutral
+  } else if (fund.pe > 0) {
     if (fund.pe < 10) score += 15;
     else if (fund.pe < 15) score += 12;
-    else if (fund.pe < config.peMax) score += 8;
+    else if (fund.pe < 20) score += 8;
     else if (fund.pe < 30) score += 3;
-  } else {
-    score += 5; // no P/E data = neutral
   }
+  // P/E <= 0 (losses) — no points
 
   // P/B (max 8 pts) — снижен с 15: плохо работает в tech (NVDA P/B=40 ≠ плохая компания)
   // Высвобожденные 7pts перераспределены в P/S и analyst upside — более универсальные метрики
@@ -118,6 +119,15 @@ function scoreValuation(fund: FundamentalData, price?: number): number {
   return clamp(score, 0, 30);
 }
 
+export const MOMENTUM_MAX = 28;
+
+export function volumeScore(volumeRatio: number): number {
+  if (volumeRatio > 2) return 5;
+  if (volumeRatio > 1.5) return 3;
+  if (volumeRatio > 1) return 1;
+  return 0;
+}
+
 function scoreMomentum(price: PriceData): number {
   let score = 0;
 
@@ -130,9 +140,7 @@ function scoreMomentum(price: PriceData): number {
   else if (price.rsi >= 40 && price.rsi < 50) score += 3;
 
   // Volume (max 5 pts)
-  if (price.volumeRatio > 2) score += 5;
-  else if (price.volumeRatio > 1.5) score += 3;
-  else if (price.volumeRatio > 1) score += 1;
+  score += volumeScore(price.volumeRatio);
 
   // Relative strength vs SPX over 20 days (max 5 pts) — вес повышен: RS = главный фильтр
   if (price.rsVsSpx >= 1.1) score += 5;        // явный лидер рынка
@@ -147,7 +155,7 @@ function scoreMomentum(price: PriceData): number {
   if (price.rsVsSpxSlope > 0.02) score += 2;  // RS line clearly rising
   else if (price.rsVsSpxSlope > 0) score += 1; // RS line slightly rising
 
-  return clamp(score, 0, 28);
+  return clamp(score, 0, MOMENTUM_MAX);
 }
 
 function scoreMacro(macro: MacroState): number {
