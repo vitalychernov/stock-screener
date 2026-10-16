@@ -30,6 +30,16 @@ async function get<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface LogLine {
+  time:  string;
+  level: 'info' | 'warn' | 'error';
+  msg:   string;
+}
+
+export async function fetchLogs(): Promise<{ lines: LogLine[] }> {
+  return get('/logs?limit=1000');
+}
+
 export async function fetchMacro(): Promise<MacroState> {
   return get<MacroState>('/macro/status');
 }

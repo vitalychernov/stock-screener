@@ -1,3 +1,5 @@
+// Must be first: starts capturing console output for the /logs page
+import './services/logs.service';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -8,6 +10,7 @@ import { screenerRouter } from './routes/screener.route';
 import { positionsRouter } from './routes/positions.route';
 import { universeRouter } from './routes/universe.route';
 import { funnelRouter } from './routes/funnel.route';
+import { logsRouter } from './routes/logs.route';
 import { startRefreshJob } from './jobs/refresh.job';
 import { authMiddleware, authEnabled, checkPassword, issueToken, revokeToken, loginLockout, recordLogin } from './middleware/auth';
 import { config } from './config';
@@ -60,6 +63,7 @@ app.use('/screener', screenerRouter);
 app.use('/positions', positionsRouter);
 app.use('/universe', universeRouter);
 app.use('/funnel', funnelRouter);
+app.use('/logs', logsRouter);
 
 app.post('/refresh-data', async (_req, res) => {
   const { cache } = await import('./cache/store');

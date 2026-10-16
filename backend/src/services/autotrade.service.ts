@@ -60,54 +60,77 @@ export async function runAutoTrail(): Promise<void> {
   }
 }
 
-// BUY signals from the evening run are stored (DB / file) and executed at the next market open
+// Limit order for the next session: the highest price that still gives R:R >= 2 against the signal's stop and
+// target, but no more than 0.5 ATR above the signal close (a bigger gap up means a different setup)
+export function limitPrice(signal: Signal): number {
+  // Rounded down to cents like a real order price, so R:R stays >= 2
+  return Math.floor(Math.min((signal.takeProfit + 2 * signal.stopLoss) / 3, signal.price + 0.5 * signal.atr) * 100) / 100;
+}
+
+// Evening: BUY signals become day limit orders for the next session (stored in DB / file, survives restarts).
+// Orders that were not filled today are dropped here and replaced by the new ones.
 export async function queueAutoBuys(): Promise<void> {
+  for (const old of await loadPending()) {
+    console.log(`[autotrade] EXPIRED ${old.ticker}: limit $${limitPrice(old).toFixed(2)} not reached`);
+  }
   const candidates = new Map<string, Signal>();
   for (const s of [...cache.signals, ...cache.screener.signals]) {
     if (s.signal === 'BUY' && !candidates.has(s.ticker)) candidates.set(s.ticker, s);
   }
   const queue = [...candidates.values()].sort((a, b) => b.score.total - a.score.total);
   await savePending(queue);
-  console.log(`[autotrade] Queued ${queue.length} BUY signals for next open`);
+  for (const s of queue) {
+    console.log(`[autotrade] ORDER ${s.ticker}: limit $${limitPrice(s).toFixed(2)} (close $${s.price.toFixed(2)}, stop $${s.stopLoss.toFixed(2)}, target $${s.takeProfit.toFixed(2)})`);
+  }
+  console.log(`[autotrade] Queued ${queue.length} BUY orders for next session`);
 }
 
-export async function executePendingBuys(
+// Runs at 9:40 ET and with every intraday monitor run. An order fills like a resting day limit order:
+// at the open if the session opened at or below the limit, otherwise at the limit once the day's low reaches it.
+export async function fillPendingOrders(
   quote: (ticker: string) => Promise<PriceData> = (t) => fetchPriceData(t, false),
 ): Promise<void> {
   const macro = cache.macro;
   if (!macro) return;
   const queue = await loadPending();
   if (queue.length === 0) return;
-  await savePending([]);
 
   const held     = new Set(cache.positions.map((p) => p.ticker));
   const cooldown = new Set(
     cache.trades.filter((t) => Date.now() - new Date(t.exitDate).getTime() < COOLDOWN_DAYS * DAY_MS).map((t) => t.ticker),
   );
+  const working: Signal[] = [];
+  const skip = (s: Signal, reason: string) => console.log(`[autotrade] SKIP ${s.ticker}: ${reason}`);
 
   for (const signal of queue) {
-    if (held.has(signal.ticker) || cooldown.has(signal.ticker)) continue;
+    if (held.has(signal.ticker)) { skip(signal, 'already in positions'); continue; }
+    if (cooldown.has(signal.ticker)) { skip(signal, `closed less than ${COOLDOWN_DAYS} days ago`); continue; }
 
     let price: PriceData;
     try {
       price = await quote(signal.ticker);
     } catch (err: any) {
       console.warn(`[autotrade] ${signal.ticker} quote failed: ${err.message}`);
+      working.push(signal);
       continue;
     }
-    if (!marketOpenToday(price)) continue;
+    if (!marketOpenToday(price)) { working.push(signal); continue; }   // holiday or no bar yet
     cache.prices.set(signal.ticker, price);
 
-    // Fill at the live price; the signal's stop/target stay, so R:R must still hold after a gap
-    const fill = price.price;
-    if (fill <= signal.stopLoss) continue;
-    if ((signal.takeProfit - fill) / (fill - signal.stopLoss) < 2) continue;
+    const bar   = price.priceHistory[price.priceHistory.length - 1];
+    const limit = limitPrice(signal);
+    if (bar.open <= signal.stopLoss) { skip(signal, `opened $${bar.open.toFixed(2)} below stop $${signal.stopLoss.toFixed(2)}`); continue; }
+    const fill = bar.open <= limit ? bar.open : bar.low <= limit ? limit : null;
+    if (fill === null) { working.push(signal); continue; }
 
     const state = portfolioState();
-    if (state.open.length >= config.maxPositions) break;
+    if (state.open.length >= config.maxPositions) { skip(signal, `max ${config.maxPositions} positions`); continue; }
 
     const sector = toGicsSector(signal.sector || 'Unknown');
-    if (state.open.filter((p) => (p.sector || 'Unknown') === sector).length >= config.maxPerSector) continue;
+    if (state.open.filter((p) => (p.sector || 'Unknown') === sector).length >= config.maxPerSector) {
+      skip(signal, `already ${config.maxPerSector} positions in ${sector}`);
+      continue;
+    }
 
     const sized  = calcPositionSize({ ...signal, price: fill }, state.equity, 0.01, macro.vix);
     const shares = Math.min(
@@ -115,10 +138,13 @@ export async function executePendingBuys(
       Math.floor(state.cash / fill),
       Math.floor((state.equity * config.maxPositionPct) / 100 / fill),
     );
-    if (shares < 1) continue;
+    if (shares < 1) { skip(signal, `not enough cash for one share at $${fill.toFixed(2)}`); continue; }
 
     const newRisk = (fill - signal.stopLoss) * shares;
-    if (((state.openRisk + newRisk) / state.equity) * 100 > config.maxOpenRiskPct) continue;
+    if (((state.openRisk + newRisk) / state.equity) * 100 > config.maxOpenRiskPct) {
+      skip(signal, `open risk would exceed ${config.maxOpenRiskPct}%`);
+      continue;
+    }
 
     const position: OpenPosition = {
       ticker:          signal.ticker,
@@ -137,15 +163,19 @@ export async function executePendingBuys(
     };
 
     await openPosition(position);
+    held.add(signal.ticker);
     await notifyAutoBuy(position, signal.score.total, signal.price);
-    console.log(`[autotrade] BUY ${signal.ticker} x${shares} @ ${fill} (signal ${signal.price})`);
+    console.log(`[autotrade] BUY ${signal.ticker} x${shares} @ ${fill.toFixed(2)} (limit ${limit.toFixed(2)}, signal ${signal.price.toFixed(2)})`);
   }
+
+  await savePending(working);
 }
 
-// Intraday exits: refresh prices of open auto positions only (1 Yahoo request each), then apply stop / take profit
+// Intraday: fill resting buy orders, then refresh prices of open auto positions (1 Yahoo request each) and apply stop / take profit
 export async function runIntradayMonitor(
   quote: (ticker: string) => Promise<PriceData> = (t) => fetchPriceData(t, false),
 ): Promise<void> {
+  await fillPendingOrders(quote);
   for (const pos of autoPositions()) {
     try {
       cache.prices.set(pos.ticker, await quote(pos.ticker));
@@ -170,7 +200,7 @@ export async function runAutoTrade(): Promise<void> {
 export function startAutoTradeJobs(): void {
   if (config.autoTrade !== 'paper') return;
   console.log(`[autotrade] Paper mode: execute ${config.executeCron}, monitor ${config.monitorCron} (${TZ})`);
-  cron.schedule(config.executeCron, () => executePendingBuys().catch((err) => console.error('[autotrade] Execute error:', err.message)), { timezone: TZ });
+  cron.schedule(config.executeCron, () => fillPendingOrders().catch((err) => console.error('[autotrade] Execute error:', err.message)), { timezone: TZ });
   cron.schedule(config.monitorCron, () => runIntradayMonitor().catch((err) => console.error('[autotrade] Monitor error:', err.message)), { timezone: TZ });
 }
 

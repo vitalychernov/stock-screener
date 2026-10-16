@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Dashboard } from './pages/Dashboard';
 import { StockDetail } from './pages/StockDetail';
 import { Login } from './pages/Login';
+import { Logs } from './pages/Logs';
 import { isLoggedIn } from './auth';
 
 export function App() {
@@ -17,6 +18,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/stock/:ticker" element={<StockDetail />} />
+        <Route path="/logs" element={<Logs />} />
       </Routes>
     </BrowserRouter>
   );
