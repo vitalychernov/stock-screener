@@ -182,10 +182,10 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
               <th style={styles.th}>Signal</th>
               <th style={styles.th} className="col-hide">Entry</th>
               <th style={styles.th}>Score</th>
-              <th style={{ ...styles.th, textAlign: 'right' }}>Price</th>
-              <th style={{ ...styles.th, textAlign: 'right' }} className="col-hide">Stop</th>
-              <th style={{ ...styles.th, textAlign: 'right' }} className="col-hide">Target</th>
-              <th style={{ ...styles.th, textAlign: 'right' }}>R:R</th>
+              <th style={styles.th}>Price</th>
+              <th style={styles.th} className="col-hide">Stop</th>
+              <th style={styles.th} className="col-hide">Target</th>
+              <th style={styles.th}>R:R</th>
               <th style={styles.th} className="col-hide">Sector</th>
               <th style={styles.th} className="col-hide"></th>
             </tr>
@@ -291,23 +291,23 @@ function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, on
         }
       </td>
       <td style={styles.td}><ScoreMini score={s.score.total} /></td>
-      <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text)', fontWeight: 600 }}>${fmt(s.price)}</td>
+      <td style={{ ...styles.td, color: 'var(--c-text)', fontWeight: 600 }}>${fmt(s.price)}</td>
       {hasPlan ? (
         <>
-          <td className="col-hide" style={{ ...styles.td, textAlign: 'right', color: 'var(--c-red)', fontWeight: 600 }}>${fmt(s.stopLoss)}</td>
-          <td className="col-hide" style={{ ...styles.td, textAlign: 'right', color: 'var(--c-green)', fontWeight: 600 }}>
+          <td className="col-hide" style={{ ...styles.td, color: 'var(--c-red)', fontWeight: 600 }}>${fmt(s.stopLoss)}</td>
+          <td className="col-hide" style={{ ...styles.td, color: 'var(--c-green)', fontWeight: 600 }}>
             ${fmt(s.takeProfit)}
             {s.takeProfit2 && <div style={{ color: 'var(--c-green-2)', fontSize: 12, fontWeight: 500 }}>↑ ${fmt(s.takeProfit2)}</div>}
           </td>
-          <td style={{ ...styles.td, textAlign: 'right', color: s.riskRewardRatio >= 1.95 ? 'var(--c-green)' : s.riskRewardRatio >= 1.4 ? 'var(--c-amber)' : 'var(--c-red)', fontSize: 13, fontWeight: 600 }}>
+          <td style={{ ...styles.td, color: s.riskRewardRatio >= 1.95 ? 'var(--c-green)' : s.riskRewardRatio >= 1.4 ? 'var(--c-amber)' : 'var(--c-red)', fontSize: 13, fontWeight: 600 }}>
             {fmt(s.riskRewardRatio, 1)}x
           </td>
         </>
       ) : (
         <>
-          <td className="col-hide" style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
-          <td className="col-hide" style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
-          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
+          <td className="col-hide" style={{ ...styles.td, color: 'var(--c-text-dim)' }}>—</td>
+          <td className="col-hide" style={{ ...styles.td, color: 'var(--c-text-dim)' }}>—</td>
+          <td style={{ ...styles.td, color: 'var(--c-text-dim)' }}>—</td>
         </>
       )}
       <td className="col-hide" style={{ ...styles.td, color: 'var(--c-text-2)', fontSize: 13 }}>{s.sector}</td>

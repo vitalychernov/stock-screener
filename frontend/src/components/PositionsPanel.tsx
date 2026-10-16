@@ -214,12 +214,12 @@ export function PositionsPanel() {
                 <th style={styles.th}>Ticker</th>
                 <th style={styles.th}>Date</th>
                 <th style={styles.th}>Shares</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Cost/Share</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Current</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Total Cost</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Market Value</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Gain $</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Gain %</th>
+                <th style={styles.th}>Cost/Share</th>
+                <th style={styles.th}>Current</th>
+                <th style={styles.th}>Total Cost</th>
+                <th style={styles.th}>Market Value</th>
+                <th style={styles.th}>Gain $</th>
+                <th style={styles.th}>Gain %</th>
                 <th style={styles.th}>Stop</th>
                 <th style={styles.th}>Target</th>
                 <th style={styles.th}>R:R</th>
@@ -253,18 +253,18 @@ export function PositionsPanel() {
                       </td>
                       <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(p.entryDate)}</td>
                       <td style={styles.td}>{p.sharesDisplay}</td>
-                      <td style={{ ...styles.td, textAlign: 'right' }}>${fmt(p.entryPrice)}</td>
-                      <td style={{ ...styles.td, textAlign: 'right' }}>
+                      <td style={styles.td}>${fmt(p.entryPrice)}</td>
+                      <td style={styles.td}>
                         {p.currentPrice ? `$${fmt(p.currentPrice)}` : '—'}
                       </td>
-                      <td style={{ ...styles.td, textAlign: 'right' }}>${fmtMoney(p.totalCost)}</td>
-                      <td style={{ ...styles.td, textAlign: 'right' }}>
+                      <td style={styles.td}>${fmtMoney(p.totalCost)}</td>
+                      <td style={styles.td}>
                         {p.marketValue != null ? `$${fmtMoney(p.marketValue)}` : '—'}
                       </td>
-                      <td style={{ ...styles.td, textAlign: 'right', color: gainColor, fontWeight: 600 }}>
+                      <td style={{ ...styles.td, color: gainColor, fontWeight: 600 }}>
                         {p.gainDollar != null ? `${p.gainDollar >= 0 ? '+' : ''}$${fmtMoney(p.gainDollar)}` : '—'}
                       </td>
-                      <td style={{ ...styles.td, textAlign: 'right', color: gainColor, fontWeight: 600 }}>
+                      <td style={{ ...styles.td, color: gainColor, fontWeight: 600 }}>
                         {p.pnlPct != null ? `${p.pnlPct >= 0 ? '+' : ''}${fmt(p.pnlPct)}%` : '—'}
                       </td>
                       <td style={styles.td}>
@@ -423,12 +423,12 @@ export function PositionsPanel() {
                 <td colSpan={6} style={styles.summaryLabel}>
                   Summary: {positions.length} position{positions.length !== 1 ? 's' : ''}
                 </td>
-                <td style={{ ...styles.summaryCell, textAlign: 'right' }}>${fmtMoney(totalCostAll)}</td>
-                <td style={{ ...styles.summaryCell, textAlign: 'right' }}>${fmtMoney(totalMarketAll)}</td>
-                <td style={{ ...styles.summaryCell, textAlign: 'right', fontWeight: 700, color: totalGainAll >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
+                <td style={styles.summaryCell}>${fmtMoney(totalCostAll)}</td>
+                <td style={styles.summaryCell}>${fmtMoney(totalMarketAll)}</td>
+                <td style={{ ...styles.summaryCell, fontWeight: 700, color: totalGainAll >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
                   {totalGainAll >= 0 ? '+' : ''}${fmtMoney(totalGainAll)}
                 </td>
-                <td style={{ ...styles.summaryCell, textAlign: 'right', fontWeight: 700, color: totalGainPctAll >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
+                <td style={{ ...styles.summaryCell, fontWeight: 700, color: totalGainPctAll >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
                   {totalGainPctAll >= 0 ? '+' : ''}{fmt(totalGainPctAll)}%
                 </td>
                 <td colSpan={5} />
@@ -460,11 +460,11 @@ export function PositionsPanel() {
                 <th style={styles.th}>Ticker</th>
                 <th style={styles.th}>Entry Date</th>
                 <th style={styles.th}>Exit Date</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Shares</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Entry</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Exit</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Gain %</th>
-                <th style={{ ...styles.th, textAlign: 'right' }}>Gain $</th>
+                <th style={styles.th}>Shares</th>
+                <th style={styles.th}>Entry</th>
+                <th style={styles.th}>Exit</th>
+                <th style={styles.th}>Gain %</th>
+                <th style={styles.th}>Gain $</th>
               </tr>
             </thead>
             <tbody>
@@ -475,13 +475,13 @@ export function PositionsPanel() {
                     <td style={{ ...styles.td, fontWeight: 600, color: 'var(--c-blue)' }}>{t.ticker}</td>
                     <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(t.entryDate)}</td>
                     <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(t.exitDate)}</td>
-                    <td style={{ ...styles.td, textAlign: 'right' }}>{t.shares}</td>
-                    <td style={{ ...styles.td, textAlign: 'right' }}>${fmt(t.entryPrice)}</td>
-                    <td style={{ ...styles.td, textAlign: 'right' }}>${fmt(t.exitPrice)}</td>
-                    <td style={{ ...styles.td, textAlign: 'right', color: c, fontWeight: 600 }}>
+                    <td style={styles.td}>{t.shares}</td>
+                    <td style={styles.td}>${fmt(t.entryPrice)}</td>
+                    <td style={styles.td}>${fmt(t.exitPrice)}</td>
+                    <td style={{ ...styles.td, color: c, fontWeight: 600 }}>
                       {t.pnlPct >= 0 ? '+' : ''}{fmt(t.pnlPct)}%
                     </td>
-                    <td style={{ ...styles.td, textAlign: 'right', color: c, fontWeight: 600 }}>
+                    <td style={{ ...styles.td, color: c, fontWeight: 600 }}>
                       {t.pnlDollar >= 0 ? '+' : ''}${fmtMoney(t.pnlDollar)}
                     </td>
                   </tr>
@@ -491,10 +491,10 @@ export function PositionsPanel() {
             <tfoot>
               <tr style={styles.summaryRow}>
                 <td colSpan={6} style={styles.summaryLabel}>{trades.length} trade{trades.length !== 1 ? 's' : ''} closed</td>
-                <td style={{ ...styles.summaryCell, textAlign: 'right', fontWeight: 700, color: histPnlPct >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
+                <td style={{ ...styles.summaryCell, fontWeight: 700, color: histPnlPct >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
                   {histPnlPct >= 0 ? '+' : ''}{fmt(histPnlPct)}%
                 </td>
-                <td style={{ ...styles.summaryCell, textAlign: 'right', fontWeight: 700, color: histPnlDollar >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
+                <td style={{ ...styles.summaryCell, fontWeight: 700, color: histPnlDollar >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
                   {histPnlDollar >= 0 ? '+' : ''}${fmtMoney(histPnlDollar)}
                 </td>
               </tr>
