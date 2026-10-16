@@ -138,7 +138,7 @@ export function PositionsPanel() {
   const COL_COUNT = 15;
 
   return (
-    <div style={styles.container}>
+    <div style={styles.container} className="page-pad">
       <style>{`
         .no-spinner::-webkit-outer-spin-button,
         .no-spinner::-webkit-inner-spin-button { -webkit-appearance: none !important; display: none !important; margin: 0; }
@@ -158,14 +158,14 @@ export function PositionsPanel() {
 
       {portfolio?.enabled && (
         <div style={styles.portfolio}>
-          <Stat label="Paper equity" value={`$${fmtMoney(portfolio.equity)}`} sub={`start $${fmtMoney(portfolio.capital)}`} />
+          <Stat label="Paper equity" value={`$${fmtMoney(portfolio.equity)}`} title={`Start $${fmtMoney(portfolio.capital)}`} />
           <Stat label="Cash" value={`$${fmtMoney(portfolio.cash)}`} />
-          <Stat label="Invested" value={`$${fmtMoney(portfolio.invested)}`} />
+          <Stat label="Invested" value={`$${fmtMoney(portfolio.invested)}`} className="desktop-only" />
           <Stat label="Realized" value={`${portfolio.realizedPnl >= 0 ? '+' : ''}$${fmtMoney(portfolio.realizedPnl)}`} color={portfolio.realizedPnl >= 0 ? 'var(--c-green)' : 'var(--c-red)'} />
           <Stat label="Unrealized" value={`${portfolio.unrealizedPnl >= 0 ? '+' : ''}$${fmtMoney(portfolio.unrealizedPnl)}`} color={portfolio.unrealizedPnl >= 0 ? 'var(--c-green)' : 'var(--c-red)'} />
-          <Stat label="Open risk" value={`$${fmtMoney(portfolio.openRisk)}`} sub={`${fmt(portfolio.openRiskPct, 1)}% из ${portfolio.maxOpenRiskPct}% капитала`} />
-          <Stat label="Positions" value={String(portfolio.positions)} />
-          <Stat label="Win rate" value={portfolio.closedTrades > 0 ? `${Math.round((portfolio.wins / portfolio.closedTrades) * 100)}%` : '—'} sub={`${portfolio.closedTrades} closed`} />
+          <Stat label="Open risk" value={`$${fmtMoney(portfolio.openRisk)}`} note={`${fmt(portfolio.openRiskPct, 1)}% / ${portfolio.maxOpenRiskPct}%`} title="Открытый риск: доля капитала, которую вы потеряете, если все позиции дойдут до стопов, из допустимых 5%" />
+          <Stat label="Positions" value={String(portfolio.positions)} className="desktop-only" />
+          <Stat label="Win rate" value={portfolio.closedTrades > 0 ? `${Math.round((portfolio.wins / portfolio.closedTrades) * 100)}%` : '—'} note={`(${portfolio.closedTrades})`} title={`${portfolio.closedTrades} closed trades`} />
         </div>
       )}
 
@@ -507,12 +507,14 @@ export function PositionsPanel() {
   );
 }
 
-function Stat({ label, value, sub, color }: { label: string; value: string; sub?: string; color?: string }) {
+function Stat({ label, value, note, title, color, className }: { label: string; value: string; note?: string; title?: string; color?: string; className?: string }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <span style={{ fontSize: 11, color: 'var(--c-text-muted)', textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</span>
-      <span style={{ fontSize: 16, fontWeight: 700, color: color ?? 'var(--c-text)' }}>{value}</span>
-      {sub && <span style={{ fontSize: 11, color: 'var(--c-text-dim)' }}>{sub}</span>}
+    <div className={className} title={title} style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <span style={{ fontSize: 10, color: 'var(--c-text-muted)', textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</span>
+      <span style={{ fontSize: 14, fontWeight: 700, color: color ?? 'var(--c-text)', whiteSpace: 'nowrap' }}>
+        {value}
+        {note && <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--c-text-dim)', marginLeft: 5 }}>{note}</span>}
+      </span>
     </div>
   );
 }
@@ -538,7 +540,7 @@ const styles: Record<string, React.CSSProperties> = {
   formLabel:  { fontSize: 11, color: 'var(--c-text-muted)', textTransform: 'uppercase' },
   input:      { background: 'var(--c-bg-page)', border: '1px solid var(--c-line)', color: 'var(--c-text)', borderRadius: 4, padding: '5px 8px', fontSize: 13, width: 100 },
   submitBtn:  { padding: '6px 16px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 600, fontSize: 13 },
-  portfolio:  { display: 'flex', gap: 28, flexWrap: 'wrap', background: 'var(--c-bg-row-alt)', border: '1px solid var(--c-line)', borderRadius: 8, padding: '12px 16px', marginBottom: 16 },
+  portfolio:  { display: 'flex', gap: '6px 22px', flexWrap: 'wrap', background: 'var(--c-bg-row-alt)', border: '1px solid var(--c-line)', borderRadius: 6, padding: '7px 12px', marginBottom: 12 },
   autoBadge:  { marginLeft: 6, padding: '1px 5px', borderRadius: 3, fontSize: 9, fontWeight: 700, background: 'var(--c-blue-bg)', color: 'var(--c-blue-2)', verticalAlign: 'middle' },
   alertsBox:  { background: 'var(--c-amber-bg2)', border: '1px solid var(--c-amber-line2)', borderRadius: 8, padding: 12, marginBottom: 16 },
   alertsTitle: { fontWeight: 700, color: 'var(--c-amber)', fontSize: 13, marginBottom: 8 },

@@ -13,8 +13,8 @@ interface Props {
 
 export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Props) {
   return (
-    <div style={styles.bar}>
-      <div style={styles.left}>
+    <div style={styles.bar} className="macro-bar">
+      <div style={styles.left} className="macro-left">
         {macro && (
           <>
             <Hint text="Индекс страха рынка. < 15 = спокойный рынок, идеально для входов. 15–20 = умеренная тревога, осторожность. > 20 = высокая волатильность, повышенный риск.">
@@ -50,15 +50,17 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
               </span>
             </Hint>
 
-            <Hint text="Доходность 10-летних облигаций США. Рост > +0.5% за 3 месяца = конкуренция с акциями растёт, оценки падают. Снижение = позитив для рынка.">
-              <span style={styles.metric}>
-                <span style={styles.label}>10Y</span>
-                <span style={styles.value}>
-                  {macro.treasury10y.toFixed(2)}%
-                  <TrendArrow change={macro.treasury10yChange} />
+            <span className="macro-10y" style={{ display: 'contents' }}>
+              <Hint text="Доходность 10-летних облигаций США. Рост > +0.5% за 3 месяца = конкуренция с акциями растёт, оценки падают. Снижение = позитив для рынка.">
+                <span style={styles.metric}>
+                  <span style={styles.label}>10Y</span>
+                  <span style={styles.value}>
+                    {macro.treasury10y.toFixed(2)}%
+                    <TrendArrow change={macro.treasury10yChange} />
+                  </span>
                 </span>
-              </span>
-            </Hint>
+              </Hint>
+            </span>
 
             {macro.hygPrice > 0 && (
               <Hint text="HYG — ETF высокодоходных облигаций, прокси кредитного рынка. Выше MA50 = кредитный рынок спокоен, спреды не расширяются. Ниже MA50 = кредитный стресс — часто опережает рост VIX на 1–2 недели.">
@@ -84,14 +86,14 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
             Updated: {new Date(lastRefresh).toLocaleString()}
           </span>
         )}
-        <button onClick={onRefresh} style={styles.button}>
+        <button onClick={onRefresh} style={styles.button} className="macro-btn">
           {loading && <span style={styles.spinner} />}
           Refresh
         </button>
         <ThemeToggle />
-        <a href="/logs" style={styles.logoutButton}>Logs</a>
-        <button onClick={() => logout()} style={styles.logoutButton} title="Выйти">
-          Logout
+        <a href="/logs" style={styles.logoutButton} className="macro-btn">Logs</a>
+        <button onClick={() => logout()} style={{ ...styles.logoutButton, ...styles.signOutButton }} className="macro-btn" title="Выйти">
+          Sign out
         </button>
       </div>
     </div>
@@ -168,6 +170,12 @@ const styles: Record<string, React.CSSProperties> = {
   value:  { fontSize: 15, color: 'var(--c-text)', fontWeight: 700 },
   timestamp: { fontSize: 11, color: 'var(--c-text-dim)' },
   notice: { fontSize: 11, color: 'var(--c-text-3)' },
+  signOutButton: {
+    background: '#dc2626',
+    color: '#fff',
+    border: '1px solid #dc2626',
+    fontWeight: 600,
+  },
   logoutButton: {
     padding: '5px 12px',
     background: 'transparent',
