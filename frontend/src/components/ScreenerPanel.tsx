@@ -67,11 +67,11 @@ export function ScreenerPanel() {
         <div style={styles.progress}>
           <div style={styles.spinner} />
           <span>
-            Scanning market... <strong style={{ color: '#e2e8f0' }}>{state.signals.length}</strong> signals found so far
+            Scanning market... <strong style={{ color: 'var(--c-text)' }}>{state.signals.length}</strong> signals found so far
             {state.tickers.length > 0 && (
-              <> from <strong style={{ color: '#e2e8f0' }}>{state.tickers.length}</strong> candidates
+              <> from <strong style={{ color: 'var(--c-text)' }}>{state.tickers.length}</strong> candidates
               {state.totalAvailable !== null && (
-                <span style={{ color: '#666' }}> ({state.totalAvailable} in universe)</span>
+                <span style={{ color: 'var(--c-text-dim)' }}> ({state.totalAvailable} in universe)</span>
               )}</>
             )}
           </span>
@@ -81,13 +81,13 @@ export function ScreenerPanel() {
       {state?.status === 'done' && (
         <div style={styles.meta}>
           <span>
-            Found <strong style={{ color: '#e2e8f0' }}>{state.signals.length}</strong> signals
-            <span style={{ color: '#86efac' }}> · BUY {counts.BUY}</span>
-            <span style={{ color: '#fbbf24' }}> · HOLD {counts.HOLD}</span>
-            <span style={{ color: '#666' }}> · SKIP {counts.SKIP}</span>
+            Found <strong style={{ color: 'var(--c-text)' }}>{state.signals.length}</strong> signals
+            <span style={{ color: 'var(--c-green)' }}> · BUY {counts.BUY}</span>
+            <span style={{ color: 'var(--c-amber)' }}> · HOLD {counts.HOLD}</span>
+            <span style={{ color: 'var(--c-text-dim)' }}> · SKIP {counts.SKIP}</span>
           </span>
           {state.finishedAt && (
-            <span style={{ color: '#666' }}>
+            <span style={{ color: 'var(--c-text-dim)' }}>
               Completed: {new Date(state.finishedAt).toLocaleTimeString()}
             </span>
           )}
@@ -114,12 +114,12 @@ export function ScreenerPanel() {
 const styles: Record<string, React.CSSProperties> = {
   container: { padding: '16px 20px' },
   header: { marginBottom: 16 },
-  title: { margin: 0, fontSize: 18, fontWeight: 700, color: '#e2e8f0' },
-  subtitle: { margin: '4px 0 0', fontSize: 12, color: '#666', maxWidth: 560 },
+  title: { margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--c-text)' },
+  subtitle: { margin: '4px 0 0', fontSize: 12, color: 'var(--c-text-dim)', maxWidth: 560 },
   progress: {
     display: 'flex', alignItems: 'center', gap: 10,
-    padding: '10px 14px', background: '#1e1e2e', border: '1px solid #2d2d3d',
-    borderRadius: 6, marginBottom: 12, color: '#94a3b8', fontSize: 13,
+    padding: '10px 14px', background: 'var(--c-bg-card)', border: '1px solid var(--c-line)',
+    borderRadius: 6, marginBottom: 12, color: 'var(--c-text-3)', fontSize: 13,
   },
   spinner: {
     width: 14, height: 14, borderRadius: '50%',
@@ -127,14 +127,14 @@ const styles: Record<string, React.CSSProperties> = {
     animation: 'spin 0.8s linear infinite', flexShrink: 0,
   },
   meta: {
-    display: 'flex', gap: 20, fontSize: 13, color: '#888',
+    display: 'flex', gap: 20, fontSize: 13, color: 'var(--c-text-muted)',
     marginBottom: 12, flexWrap: 'wrap' as const,
   },
   error: {
-    background: '#3b0a0a', border: '1px solid #7f1d1d', color: '#fca5a5',
+    background: 'var(--c-red-bg)', border: '1px solid var(--c-red-line)', color: 'var(--c-red-2)',
     padding: '10px 14px', borderRadius: 6, marginBottom: 12, fontSize: 13,
   },
   empty: {
-    padding: '40px 20px', color: '#555', textAlign: 'center' as const, fontSize: 14,
+    padding: '40px 20px', color: 'var(--c-text-faint)', textAlign: 'center' as const, fontSize: 14,
   },
 };

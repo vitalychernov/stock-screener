@@ -144,7 +144,7 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
               maxLength={10}
             />
             <button style={styles.addTickerBtn} onClick={handleAddTicker}>+ Add</button>
-            {addError && <span style={{ color: '#f87171', fontSize: 11 }}>{addError}</span>}
+            {addError && <span style={{ color: 'var(--c-red)', fontSize: 11 }}>{addError}</span>}
           </>}
         </div>
         <div style={{ display: 'flex', gap: 4 }}>
@@ -164,7 +164,7 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
       </div>
 
       {visibleSignals.length === 0 && (
-        <div style={{ padding: 40, color: '#666', textAlign: 'center' }}>No signals found.</div>
+        <div style={{ padding: 40, color: 'var(--c-text-dim)', textAlign: 'center' }}>No signals found.</div>
       )}
 
       {visibleSignals.length > 0 && <div style={styles.wrapper}>
@@ -263,10 +263,10 @@ function SignalRow({ s, added, inUniverse, isLoading, onNavigate, onAdd, onRemov
     <tr style={{ ...styles.row, opacity: isLoading ? 0.6 : 1 }} onClick={isLoading ? undefined : onNavigate}>
       <td style={styles.td}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontWeight: 700, color: '#e2e8f0' }}>{s.ticker}</span>
+          <span style={{ fontWeight: 700, color: 'var(--c-text)' }}>{s.ticker}</span>
           {isLoading && <span style={styles.rowSpinner} />}
         </div>
-        <div style={{ fontSize: 11, color: '#888', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.companyName}>{s.companyName}</div>
+        <div style={{ fontSize: 11, color: 'var(--c-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.companyName}>{s.companyName}</div>
       </td>
       <td style={styles.td}>
         <span style={{ ...styles.signalBadge, background: SIGNAL_COLOR[s.signal] }}>
@@ -276,37 +276,37 @@ function SignalRow({ s, added, inUniverse, isLoading, onNavigate, onAdd, onRemov
       <td style={{ ...styles.td, fontSize: 12 }}>
         {s.entryType
           ? <span style={{
-              color: s.entryType === 'RECOVERY' ? '#fb923c'
-                   : s.entryType === 'BREAKOUT' ? '#a78bfa'
-                   : '#86efac',
+              color: s.entryType === 'RECOVERY' ? 'var(--c-orange)'
+                   : s.entryType === 'BREAKOUT' ? 'var(--c-purple)'
+                   : 'var(--c-green)',
               fontWeight: 600,
             }}>{ENTRY_LABEL[s.entryType]}</span>
           : s.waitFor
-            ? <span style={{ color: '#f59e0b', fontSize: 11, lineHeight: 1.4, display: 'block' }}>⏳ {s.waitFor}</span>
-            : <span style={{ color: '#555' }}>—</span>
+            ? <span style={{ color: 'var(--c-amber-2)', fontSize: 11, lineHeight: 1.4, display: 'block' }}>⏳ {s.waitFor}</span>
+            : <span style={{ color: 'var(--c-text-faint)' }}>—</span>
         }
       </td>
       <td style={styles.td}><ScoreMini score={s.score.total} /></td>
       <td style={styles.td}>${fmt(s.price)}</td>
       {hasPlan ? (
         <>
-          <td style={{ ...styles.td, color: '#f87171' }}>${fmt(s.stopLoss)}</td>
-          <td style={{ ...styles.td, color: '#86efac' }}>
+          <td style={{ ...styles.td, color: 'var(--c-red)' }}>${fmt(s.stopLoss)}</td>
+          <td style={{ ...styles.td, color: 'var(--c-green)' }}>
             ${fmt(s.takeProfit)}
-            {s.takeProfit2 && <div style={{ color: '#4ade80', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(s.takeProfit2)}</div>}
+            {s.takeProfit2 && <div style={{ color: 'var(--c-green-2)', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(s.takeProfit2)}</div>}
           </td>
-          <td style={{ ...styles.td, color: s.riskRewardRatio >= 1.95 ? '#86efac' : s.riskRewardRatio >= 1.4 ? '#fbbf24' : '#f87171', fontSize: 12 }}>
+          <td style={{ ...styles.td, color: s.riskRewardRatio >= 1.95 ? 'var(--c-green)' : s.riskRewardRatio >= 1.4 ? 'var(--c-amber)' : 'var(--c-red)', fontSize: 12 }}>
             {fmt(s.riskRewardRatio, 1)}x
           </td>
         </>
       ) : (
         <>
-          <td style={{ ...styles.td, color: '#555' }}>—</td>
-          <td style={{ ...styles.td, color: '#555' }}>—</td>
-          <td style={{ ...styles.td, color: '#555' }}>—</td>
+          <td style={{ ...styles.td, color: 'var(--c-text-faint)' }}>—</td>
+          <td style={{ ...styles.td, color: 'var(--c-text-faint)' }}>—</td>
+          <td style={{ ...styles.td, color: 'var(--c-text-faint)' }}>—</td>
         </>
       )}
-      <td style={{ ...styles.td, color: '#94a3b8', fontSize: 12 }}>{s.sector}</td>
+      <td style={{ ...styles.td, color: 'var(--c-text-3)', fontSize: 12 }}>{s.sector}</td>
       <td style={{ ...styles.td, whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <div style={{ width: 70 }}>
@@ -333,7 +333,7 @@ function ScoreMini({ score }: { score: number }) {
   const color = score >= 70 ? '#16a34a' : score >= 50 ? '#ca8a04' : '#6b7280';
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      <div style={{ width: 36, height: 6, background: '#2d2d3d', borderRadius: 3, overflow: 'hidden' }}>
+      <div style={{ width: 36, height: 6, background: 'var(--c-line)', borderRadius: 3, overflow: 'hidden' }}>
         <div style={{ width: `${Math.min(score, 100)}%`, height: '100%', background: color, borderRadius: 3 }} />
       </div>
       <span style={{ color, fontWeight: 700, fontSize: 13 }}>{score}</span>
@@ -344,11 +344,11 @@ function ScoreMini({ score }: { score: number }) {
 const styles: Record<string, React.CSSProperties> = {
   wrapper:   { overflowX: 'auto' },
   table:     { width: '100%', minWidth: COL_WIDTHS.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 },
-  headerRow: { borderBottom: '1px solid #2d2d3d' },
+  headerRow: { borderBottom: '1px solid var(--c-line)' },
   th: {
     padding: '8px 12px',
     textAlign: 'left',
-    color: '#888',
+    color: 'var(--c-text-muted)',
     fontWeight: 600,
     fontSize: 11,
     textTransform: 'uppercase',
@@ -356,17 +356,17 @@ const styles: Record<string, React.CSSProperties> = {
   },
   // Строка-разделитель сектора
   sectorRow: {
-    background: 'linear-gradient(90deg, #16162a 0%, #0f0f1a 100%)',
-    borderTop: '2px solid #2d2d4a',
-    borderBottom: '1px solid #2d2d3d',
+    background: 'linear-gradient(90deg, var(--c-bg-row-alt2) 0%, var(--c-bg-page) 100%)',
+    borderTop: '2px solid var(--c-line-menu)',
+    borderBottom: '1px solid var(--c-line)',
   },
   sectorCell: {
     padding: '8px 12px',
-    borderLeft: '3px solid #3b4a6b',
+    borderLeft: '3px solid var(--c-line-accent)',
     verticalAlign: 'middle',
   },
   sectorName: {
-    color: '#94a3b8',
+    color: 'var(--c-text-3)',
     fontWeight: 700,
     fontSize: 12,
     textTransform: 'uppercase',
@@ -374,13 +374,13 @@ const styles: Record<string, React.CSSProperties> = {
     marginRight: 10,
   },
   sectorCount: {
-    color: '#475569',
+    color: 'var(--c-text-4)',
     fontSize: 11,
     marginRight: 8,
   },
   sectorBuyBadge: {
-    background: '#14532d',
-    color: '#86efac',
+    background: 'var(--c-green-bg)',
+    color: 'var(--c-green)',
     padding: '2px 7px',
     borderRadius: 3,
     fontSize: 10,
@@ -388,13 +388,13 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: 0.5,
   },
   row: {
-    borderBottom: '1px solid #1e1e2e',
+    borderBottom: '1px solid var(--c-line-soft)',
     cursor: 'pointer',
     transition: 'background 0.1s',
   },
   td: {
     padding: '10px 12px',
-    color: '#cbd5e1',
+    color: 'var(--c-text-2)',
     verticalAlign: 'middle',
   },
   signalBadge: {
@@ -408,43 +408,43 @@ const styles: Record<string, React.CSSProperties> = {
   addBtn: {
     padding: '3px 8px',
     background: 'transparent',
-    border: '1px solid #2d2d3d',
+    border: '1px solid var(--c-line)',
     borderRadius: 4,
-    color: '#888',
+    color: 'var(--c-text-muted)',
     cursor: 'pointer',
     fontSize: 11,
     fontWeight: 600,
     whiteSpace: 'nowrap' as const,
   },
   addBtnBuy: {
-    border: '1px solid #166534',
-    color: '#86efac',
+    border: '1px solid var(--c-green-line)',
+    color: 'var(--c-green)',
   },
   addedBadge: {
     fontSize: 11,
-    color: '#4ade80',
+    color: 'var(--c-green-2)',
     fontWeight: 600,
   },
   viewBtn: {
     padding: '3px 10px',
     background: 'transparent',
-    border: '1px solid #2d2d3d',
+    border: '1px solid var(--c-line)',
     borderRadius: 4,
-    color: '#555',
+    color: 'var(--c-text-faint)',
     cursor: 'pointer',
     fontSize: 11,
     fontWeight: 600,
   },
   viewBtnActive: {
-    background: '#1e1e2e',
-    border: '1px solid #4a4a6a',
-    color: '#94a3b8',
+    background: 'var(--c-bg-card)',
+    border: '1px solid var(--c-line-hover)',
+    color: 'var(--c-text-3)',
   },
   addInput: {
-    background: '#1e1e2e',
-    border: '1px solid #2d2d3d',
+    background: 'var(--c-bg-card)',
+    border: '1px solid var(--c-line)',
     borderRadius: 4,
-    color: '#e2e8f0',
+    color: 'var(--c-text)',
     padding: '3px 8px',
     fontSize: 12,
     fontWeight: 600,
@@ -453,19 +453,19 @@ const styles: Record<string, React.CSSProperties> = {
   },
   addTickerBtn: {
     padding: '3px 10px',
-    background: '#1e3a5f',
-    border: '1px solid #2d4a7a',
+    background: 'var(--c-blue-bg)',
+    border: '1px solid var(--c-blue-line)',
     borderRadius: 4,
-    color: '#60a5fa',
+    color: 'var(--c-blue)',
     cursor: 'pointer',
     fontSize: 11,
     fontWeight: 600,
   },
   removeTickerBtn: {
     background: 'none',
-    border: '1px solid #3d2020',
+    border: '1px solid var(--c-red-bg2)',
     borderRadius: 3,
-    color: '#6b4040',
+    color: 'var(--c-red-line2)',
     cursor: 'pointer',
     fontSize: 14,
     lineHeight: '1',

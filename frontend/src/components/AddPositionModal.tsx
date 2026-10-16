@@ -67,8 +67,8 @@ export function AddPositionModal({ signal, onClose, onAdded }: Props) {
 
         <div style={fieldRow}>
           <Field label="Entry Price" value={entryPrice} onChange={setEntryPrice} prefix="$" />
-          <Field label="Stop Loss" value={stopLoss} onChange={setStopLoss} prefix="$" color="#f87171" />
-          <Field label="Take Profit" value={takeProfit} onChange={setTakeProfit} prefix="$" color="#86efac" />
+          <Field label="Stop Loss" value={stopLoss} onChange={setStopLoss} prefix="$" color="var(--c-red)" />
+          <Field label="Take Profit" value={takeProfit} onChange={setTakeProfit} prefix="$" color="var(--c-green)" />
         </div>
 
         <div style={modeRow}>
@@ -125,9 +125,9 @@ function Field({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <label style={fieldLabel}>{label}</label>
       <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-        {prefix && <span style={{ ...prefixStyle, color: color ?? '#888' }}>{prefix}</span>}
+        {prefix && <span style={{ ...prefixStyle, color: color ?? 'var(--c-text-muted)' }}>{prefix}</span>}
         <input
-          style={{ ...inputStyle, color: color ?? '#e2e8f0', paddingLeft: prefix ? 18 : 8 }}
+          style={{ ...inputStyle, color: color ?? 'var(--c-text)', paddingLeft: prefix ? 18 : 8 }}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -141,30 +141,30 @@ const overlay: React.CSSProperties = {
   display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
 };
 const modal: React.CSSProperties = {
-  background: '#1a1a2e', border: '1px solid #2d2d3d', borderRadius: 10,
+  background: 'var(--c-bg-input-alt)', border: '1px solid var(--c-line)', borderRadius: 10,
   padding: 20, width: 400, maxWidth: '95vw', display: 'flex', flexDirection: 'column', gap: 14,
 };
 const modalHeader: React.CSSProperties = {
   display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
 };
 const tickerLabel: React.CSSProperties = {
-  fontWeight: 700, fontSize: 16, color: '#e2e8f0', marginRight: 8,
+  fontWeight: 700, fontSize: 16, color: 'var(--c-text)', marginRight: 8,
 };
 const companyLabel: React.CSSProperties = {
-  fontSize: 12, color: '#666',
+  fontSize: 12, color: 'var(--c-text-dim)',
 };
 const closeBtn: React.CSSProperties = {
-  background: 'transparent', border: 'none', color: '#666', cursor: 'pointer',
+  background: 'transparent', border: 'none', color: 'var(--c-text-dim)', cursor: 'pointer',
   fontSize: 14, padding: '0 4px',
 };
 const fieldRow: React.CSSProperties = {
   display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end',
 };
 const fieldLabel: React.CSSProperties = {
-  fontSize: 10, color: '#666', textTransform: 'uppercase', letterSpacing: 0.5,
+  fontSize: 10, color: 'var(--c-text-dim)', textTransform: 'uppercase', letterSpacing: 0.5,
 };
 const inputStyle: React.CSSProperties = {
-  background: '#0f0f1a', border: '1px solid #2d2d3d', borderRadius: 4,
+  background: 'var(--c-bg-page)', border: '1px solid var(--c-line)', borderRadius: 4,
   padding: '5px 8px', fontSize: 13, width: 90,
 };
 const prefixStyle: React.CSSProperties = {
@@ -174,32 +174,32 @@ const modeRow: React.CSSProperties = {
   display: 'flex', gap: 6, alignItems: 'center',
 };
 const modeLabel: React.CSSProperties = {
-  fontSize: 11, color: '#888', marginRight: 4,
+  fontSize: 11, color: 'var(--c-text-muted)', marginRight: 4,
 };
 const modeBtn: React.CSSProperties = {
-  padding: '3px 10px', background: '#1e1e2e', border: '1px solid #2d2d3d',
-  borderRadius: 4, color: '#888', cursor: 'pointer', fontSize: 12,
+  padding: '3px 10px', background: 'var(--c-bg-card)', border: '1px solid var(--c-line)',
+  borderRadius: 4, color: 'var(--c-text-muted)', cursor: 'pointer', fontSize: 12,
 };
 const modeBtnActive: React.CSSProperties = {
-  background: '#1e3a5f', border: '1px solid #2563eb', color: '#60a5fa',
+  background: 'var(--c-blue-bg)', border: '1px solid #2563eb', color: 'var(--c-blue)',
 };
 const calcInfo: React.CSSProperties = {
-  fontSize: 12, color: '#60a5fa', alignSelf: 'flex-end', paddingBottom: 6,
+  fontSize: 12, color: 'var(--c-blue)', alignSelf: 'flex-end', paddingBottom: 6,
 };
 const suggestion: React.CSSProperties = {
-  fontSize: 11, color: '#888', background: '#161626', borderRadius: 4,
-  padding: '6px 10px', borderLeft: '2px solid #2d2d3d',
+  fontSize: 11, color: 'var(--c-text-muted)', background: 'var(--c-bg-row-alt)', borderRadius: 4,
+  padding: '6px 10px', borderLeft: '2px solid var(--c-line)',
 };
 const errorBox: React.CSSProperties = {
-  background: '#3b0a0a', border: '1px solid #7f1d1d', color: '#fca5a5',
+  background: 'var(--c-red-bg)', border: '1px solid var(--c-red-line)', color: 'var(--c-red-2)',
   padding: '8px 12px', borderRadius: 4, fontSize: 12,
 };
 const actions: React.CSSProperties = {
   display: 'flex', gap: 8, justifyContent: 'flex-end',
 };
 const cancelBtn: React.CSSProperties = {
-  padding: '6px 14px', background: 'transparent', border: '1px solid #2d2d3d',
-  borderRadius: 4, color: '#888', cursor: 'pointer', fontSize: 13,
+  padding: '6px 14px', background: 'transparent', border: '1px solid var(--c-line)',
+  borderRadius: 4, color: 'var(--c-text-muted)', cursor: 'pointer', fontSize: 13,
 };
 const submitBtn: React.CSSProperties = {
   padding: '6px 16px', background: '#16a34a', color: '#fff', border: 'none',

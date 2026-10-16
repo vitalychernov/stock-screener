@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
+import './theme.css';
 
 const style = document.createElement('style');
 style.textContent = `
@@ -8,11 +9,11 @@ style.textContent = `
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Inter', sans-serif;
-    background: #0f0f1a;
-    color: #e2e8f0;
+    background: var(--c-bg-page);
+    color: var(--c-text);
   }
   a { color: inherit; text-decoration: none; }
-  table tr:hover { background: rgba(255,255,255,0.03); }
+  table tr:hover { background: var(--row-hover); }
   @keyframes spin { to { transform: rotate(360deg); } }
 `;
 document.head.appendChild(style);

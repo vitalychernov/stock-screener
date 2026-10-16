@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MacroState } from '../types';
 import { logout } from '../api/client';
+import { ThemeToggle } from './ThemeToggle';
 
 interface Props {
   macro: MacroState | null;
@@ -19,7 +20,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
             <Hint text="Индекс страха рынка. < 15 = спокойный рынок, идеально для входов. 15–20 = умеренная тревога, осторожность. > 20 = высокая волатильность, повышенный риск.">
               <span style={styles.metric}>
                 <span style={styles.label}>VIX</span>
-                <span style={{ ...styles.value, color: macro.vix > 20 ? '#f87171' : macro.vix > 15 ? '#fbbf24' : '#86efac' }}>
+                <span style={{ ...styles.value, color: macro.vix > 20 ? 'var(--c-red)' : macro.vix > 15 ? 'var(--c-amber)' : 'var(--c-green)' }}>
                   {macro.vix.toFixed(1)}
                 </span>
               </span>
@@ -29,9 +30,9 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
               <Hint text="S&P 500 vs его 200-дневная скользящая средняя. SPX выше MA200 = бычий рынок, стратегия активна. Ниже MA200 = медвежий режим, новые входы заблокированы.">
                 <span style={styles.metric}>
                   <span style={styles.label}>SPX / MA200</span>
-                  <span style={{ ...styles.value, color: macro.spxAboveMa200 ? '#86efac' : '#f87171' }}>
+                  <span style={{ ...styles.value, color: macro.spxAboveMa200 ? 'var(--c-green)' : 'var(--c-red)' }}>
                     {macro.spxPrice.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                    <span style={{ color: '#555', fontSize: 11, marginLeft: 3 }}>
+                    <span style={{ color: 'var(--c-text-faint)', fontSize: 11, marginLeft: 3 }}>
                       / {macro.spxMa200.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                     </span>
                   </span>
@@ -63,9 +64,9 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
               <Hint text="HYG — ETF высокодоходных облигаций, прокси кредитного рынка. Выше MA50 = кредитный рынок спокоен, спреды не расширяются. Ниже MA50 = кредитный стресс — часто опережает рост VIX на 1–2 недели.">
                 <span style={styles.metric}>
                   <span style={styles.label}>HYG / MA50</span>
-                  <span style={{ ...styles.value, color: macro.hygAboveMa50 ? '#86efac' : '#f87171' }}>
+                  <span style={{ ...styles.value, color: macro.hygAboveMa50 ? 'var(--c-green)' : 'var(--c-red)' }}>
                     {macro.hygPrice.toFixed(2)}
-                    <span style={{ color: '#555', fontSize: 10, marginLeft: 3 }}>
+                    <span style={{ color: 'var(--c-text-faint)', fontSize: 10, marginLeft: 3 }}>
                       / {macro.hygMa50.toFixed(2)}
                     </span>
                   </span>
@@ -87,6 +88,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
           {loading && <span style={styles.spinner} />}
           Refresh
         </button>
+        <ThemeToggle />
         <a href="/logs" style={styles.logoutButton}>Logs</a>
         <button onClick={() => logout()} style={styles.logoutButton} title="Выйти">
           Logout
@@ -110,9 +112,9 @@ function Hint({ text, children }: { text: string; children: React.ReactNode }) {
         <div style={{
           position: 'absolute', top: '100%', left: 0,
           marginTop: 6, zIndex: 100,
-          background: '#1e1e2e', border: '1px solid #2d2d4a',
+          background: 'var(--c-bg-card)', border: '1px solid var(--c-line-menu)',
           borderRadius: 6, padding: '8px 10px',
-          width: 240, fontSize: 11, color: '#94a3b8',
+          width: 240, fontSize: 11, color: 'var(--c-text-3)',
           lineHeight: 1.5, whiteSpace: 'normal',
           boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
           pointerEvents: 'none',
@@ -133,7 +135,7 @@ function TrendArrow({ change }: { change: number }) {
     <span style={{
       marginLeft: 3,
       fontSize: 10,
-      color: up ? (sharp ? '#f87171' : '#fbbf24') : '#86efac',
+      color: up ? (sharp ? 'var(--c-red)' : 'var(--c-amber)') : 'var(--c-green)',
     }}>
       {up ? '▲' : '▼'}{Math.abs(change).toFixed(2)}
     </span>
@@ -145,9 +147,9 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    background: '#1e1e2e',
+    background: 'var(--c-bg-card)',
     padding: '10px 20px',
-    borderBottom: '1px solid #2d2d3d',
+    borderBottom: '1px solid var(--c-line)',
     flexWrap: 'wrap',
     gap: 8,
   },
@@ -162,15 +164,15 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#fff',
   },
   metric: { display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 },
-  label:  { fontSize: 10, color: '#888', textTransform: 'uppercase' },
-  value:  { fontSize: 14, color: '#e2e8f0', fontWeight: 600 },
-  timestamp: { fontSize: 11, color: '#666' },
-  notice: { fontSize: 11, color: '#94a3b8' },
+  label:  { fontSize: 10, color: 'var(--c-text-muted)', textTransform: 'uppercase' },
+  value:  { fontSize: 14, color: 'var(--c-text)', fontWeight: 600 },
+  timestamp: { fontSize: 11, color: 'var(--c-text-dim)' },
+  notice: { fontSize: 11, color: 'var(--c-text-3)' },
   logoutButton: {
     padding: '5px 12px',
     background: 'transparent',
-    color: '#94a3b8',
-    border: '1px solid #3b3b5c',
+    color: 'var(--c-text-3)',
+    border: '1px solid var(--c-line-strong)',
     borderRadius: 6,
     cursor: 'pointer',
     fontSize: 13,
