@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchLogs, LogLine } from '../api/client';
-import { ThemeToggle } from '../components/ThemeToggle';
 
 const LEVEL_COLOR: Record<LogLine['level'], string> = {
   info:  'var(--c-text-3)',
@@ -52,7 +51,6 @@ export function Logs() {
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> auto-refresh 10s
         </label>
         <button style={styles.button} onClick={load}>Refresh</button>
-        <ThemeToggle />
       </div>
       <div style={styles.meta}>
         Newest first · {visible.length} of {lines.length} lines · since the last server restart

@@ -82,9 +82,9 @@ export function ScreenerPanel() {
         <div style={styles.meta}>
           <span>
             Found <strong style={{ color: 'var(--c-text)' }}>{state.signals.length}</strong> signals
-            <span style={{ color: 'var(--c-green)' }}> · BUY {counts.BUY}</span>
-            <span style={{ color: 'var(--c-amber)' }}> · HOLD {counts.HOLD}</span>
-            <span style={{ color: 'var(--c-text-dim)' }}> · SKIP {counts.SKIP}</span>
+            <span style={{ color: 'var(--c-green)', fontWeight: 700 }}> · BUY {counts.BUY}</span>
+            <span style={{ color: 'var(--c-amber)', fontWeight: 700 }}> · HOLD {counts.HOLD}</span>
+            <span style={{ color: 'var(--c-text-3)', fontWeight: 700 }}> · SKIP {counts.SKIP}</span>
           </span>
           {state.finishedAt && (
             <span style={{ color: 'var(--c-text-dim)' }}>
@@ -127,7 +127,7 @@ const styles: Record<string, React.CSSProperties> = {
     animation: 'spin 0.8s linear infinite', flexShrink: 0,
   },
   meta: {
-    display: 'flex', gap: 20, fontSize: 13, color: 'var(--c-text-muted)',
+    display: 'flex', gap: 20, fontSize: 14, color: 'var(--c-text-2)',
     marginBottom: 12, flexWrap: 'wrap' as const,
   },
   error: {

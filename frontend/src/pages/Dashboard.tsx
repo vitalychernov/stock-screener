@@ -56,14 +56,14 @@ export function Dashboard() {
           <span style={styles.tabCount}>{signals.length}</span>
         </button>
         <button
-          style={{ ...styles.tab, ...(tab === 'screener' ? styles.tabActiveScreener : {}) }}
+          style={{ ...styles.tab, ...(tab === 'screener' ? styles.tabActive : {}) }}
           onClick={() => setTab('screener')}
         >
           Market Screener
           <span style={styles.tabCount}>{screenerCount}</span>
         </button>
         <button
-          style={{ ...styles.tab, ...(tab === 'positions' ? styles.tabActivePositions : {}) }}
+          style={{ ...styles.tab, ...(tab === 'positions' ? styles.tabActive : {}) }}
           onClick={() => setTab('positions')}
         >
           Positions
@@ -141,14 +141,6 @@ const styles: Record<string, React.CSSProperties> = {
   tabActive: {
     color: '#3b82f6',
     borderBottomColor: '#3b82f6',
-  },
-  tabActiveScreener: {
-    color: '#7c3aed',
-    borderBottomColor: '#7c3aed',
-  },
-  tabActivePositions: {
-    color: '#10b981',
-    borderBottomColor: '#10b981',
   },
   tabCount: {
     background: 'var(--c-line)',

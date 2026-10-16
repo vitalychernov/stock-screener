@@ -545,7 +545,7 @@ const styles: Record<string, React.CSSProperties> = {
   alert:      { display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0 6px 10px', borderLeft: '3px solid', flexWrap: 'wrap' as const, marginBottom: 4 },
   exitBadge:  { padding: '2px 8px', borderRadius: 3, fontSize: 11, fontWeight: 700, color: '#fff' },
   table:      { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
-  headerRow:  { borderBottom: '1px solid var(--c-line)' },
+  headerRow:  { background: 'var(--c-bg-head)' },
   th:         { padding: '7px 10px', textAlign: 'left', color: 'var(--c-text-3)', fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap' },
   row:        {},
   td:         { padding: '6px 10px', color: 'var(--c-text-2)', verticalAlign: 'top', whiteSpace: 'nowrap' },

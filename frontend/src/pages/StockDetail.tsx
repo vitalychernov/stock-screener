@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ThemeToggle } from '../components/ThemeToggle';
 import { useParams, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import { fetchStock, fetchAiAnalysis, fetchAiPrompt, fetchAiSystemPrompt } from '../api/client';
@@ -143,7 +142,6 @@ export function StockDetail() {
           )}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <ThemeToggle />
           {signal && (
             <span style={{ ...styles.badge, background: SIGNAL_COLOR[signal.signal] }}>
               {signal.signal}
@@ -174,11 +172,11 @@ export function StockDetail() {
                 background: 'var(--c-amber-bg)',
                 border: '1px solid var(--c-amber-line)',
                 borderRadius: 5,
-                color: 'var(--c-amber)',
-                fontSize: 12,
+                color: 'var(--c-text)',
+                fontSize: 13,
                 lineHeight: 1.5,
               }}>
-                ⏳ <strong>Wait for:</strong> {signal.waitFor}
+                {signal.waitFor}
               </div>
             )}
             <div style={{ marginTop: 12 }}>
@@ -217,7 +215,7 @@ export function StockDetail() {
         {fund && (
           <div style={styles.card}>
             <h3 style={styles.cardTitle}>Fundamentals</h3>
-            <table style={styles.infoTable}>
+            <table className="zebra-table" style={styles.infoTable}>
               <tbody>
                 <InfoRow label="Market Cap" value={fmtB(fund.marketCap)} hint="Рыночная капитализация. В стратегии минимум $1B — отсекает неликвидные компании." />
                 {fund.cash != null && <InfoRow label="Cash" value={fmtB(fund.cash)} hint="Денежные средства на балансе. Чем больше кэш относительно капитализации — тем лучше запас прочности." />}
@@ -268,7 +266,7 @@ export function StockDetail() {
             {(fund.analystBuy + fund.analystHold + fund.analystSell > 0 || fund.analystTargetMean) && (
               <>
                 <h4 style={{ ...styles.cardTitle, marginTop: 14, marginBottom: 8 }}>Analyst Consensus</h4>
-                <table style={styles.infoTable}>
+                <table className="zebra-table" style={styles.infoTable}>
                   <tbody>
                     {fund.analystTargetMean != null && (
                       <InfoRow
@@ -304,7 +302,7 @@ export function StockDetail() {
         {price && signal && (
           <div style={styles.card}>
             <h3 style={styles.cardTitle}>Technical Data</h3>
-            <table style={styles.infoTable}>
+            <table className="zebra-table" style={styles.infoTable}>
               <tbody>
                 <InfoRow label="Price" value={`$${fmt(price.price)}`} />
                 <InfoRow label="MA20" value={`$${fmt(price.ma20)}`} hint="Скользящая средняя за 20 дней. Первая линия поддержки при откате. Цена у MA20 = потенциальная точка входа." />

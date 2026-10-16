@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ThemeToggle } from '../components/ThemeToggle';
 import { setToken } from '../auth';
 
 const BASE = import.meta.env.VITE_API_URL ?? '';
@@ -40,7 +39,6 @@ export function Login({ onLogin }: Props) {
 
   return (
     <div style={styles.page}>
-      <ThemeToggle style={{ position: 'absolute', top: 16, right: 16 }} />
       <form style={styles.card} onSubmit={handleSubmit}>
         <h1 style={styles.title}>Stock Screener</h1>
         <input

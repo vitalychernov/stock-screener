@@ -271,7 +271,7 @@ function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, on
           {isLoading && <span style={styles.rowSpinner} />}
         </div>
       </td>
-      <td style={{ ...styles.td, color: 'var(--c-text-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.companyName}>
+      <td style={{ ...styles.td, color: 'var(--c-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.companyName}>
         {s.companyName}
       </td>
       <td style={styles.td}>
@@ -279,40 +279,35 @@ function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, on
           {s.signal}
         </span>
       </td>
-      <td style={{ ...styles.td, fontSize: 12 }}>
+      <td style={{ ...styles.td, lineHeight: 1.4 }}>
         {s.entryType
-          ? <span style={{
-              color: s.entryType === 'RECOVERY' ? 'var(--c-orange)'
-                   : s.entryType === 'BREAKOUT' ? 'var(--c-purple)'
-                   : 'var(--c-green)',
-              fontWeight: 600,
-            }}>{ENTRY_LABEL[s.entryType]}</span>
+          ? ENTRY_LABEL[s.entryType]
           : s.waitFor
-            ? <span style={{ color: 'var(--c-amber-2)', fontSize: 11, lineHeight: 1.4, display: 'block' }}>⏳ {s.waitFor}</span>
-            : <span style={{ color: 'var(--c-text-faint)' }}>—</span>
+            ? s.waitFor
+            : <span style={{ color: 'var(--c-text-dim)' }}>—</span>
         }
       </td>
       <td style={styles.td}><ScoreMini score={s.score.total} /></td>
-      <td style={{ ...styles.td, textAlign: 'right' }}>${fmt(s.price)}</td>
+      <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text)', fontWeight: 600 }}>${fmt(s.price)}</td>
       {hasPlan ? (
         <>
-          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-red)' }}>${fmt(s.stopLoss)}</td>
-          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-green)' }}>
+          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-red)', fontWeight: 600 }}>${fmt(s.stopLoss)}</td>
+          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-green)', fontWeight: 600 }}>
             ${fmt(s.takeProfit)}
-            {s.takeProfit2 && <div style={{ color: 'var(--c-green-2)', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(s.takeProfit2)}</div>}
+            {s.takeProfit2 && <div style={{ color: 'var(--c-green-2)', fontSize: 12, fontWeight: 500 }}>↑ ${fmt(s.takeProfit2)}</div>}
           </td>
-          <td style={{ ...styles.td, textAlign: 'right', color: s.riskRewardRatio >= 1.95 ? 'var(--c-green)' : s.riskRewardRatio >= 1.4 ? 'var(--c-amber)' : 'var(--c-red)', fontSize: 12 }}>
+          <td style={{ ...styles.td, textAlign: 'right', color: s.riskRewardRatio >= 1.95 ? 'var(--c-green)' : s.riskRewardRatio >= 1.4 ? 'var(--c-amber)' : 'var(--c-red)', fontSize: 13, fontWeight: 600 }}>
             {fmt(s.riskRewardRatio, 1)}x
           </td>
         </>
       ) : (
         <>
-          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-faint)' }}>—</td>
-          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-faint)' }}>—</td>
-          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-faint)' }}>—</td>
+          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
+          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
+          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
         </>
       )}
-      <td style={{ ...styles.td, color: 'var(--c-text-3)', fontSize: 12 }}>{s.sector}</td>
+      <td style={{ ...styles.td, color: 'var(--c-text-2)', fontSize: 13 }}>{s.sector}</td>
       <td style={{ ...styles.td, whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <div style={{ width: 70 }}>
@@ -348,14 +343,14 @@ function ScoreMini({ score }: { score: number }) {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  wrapper:   { overflowX: 'auto', border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-bg-card)' },
+  wrapper:   { overflowX: 'auto' },
   table:     { width: '100%', minWidth: COL_WIDTHS.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 },
-  headerRow: { borderBottom: '1px solid var(--c-line)' },
+  headerRow: { background: 'var(--c-bg-head)' },
   th: {
     padding: '7px 10px',
     textAlign: 'left',
-    color: 'var(--c-text-3)',
-    fontWeight: 500,
+    color: 'var(--c-text-2)',
+    fontWeight: 600,
     fontSize: 13,
     whiteSpace: 'nowrap',
   },
@@ -467,9 +462,9 @@ const styles: Record<string, React.CSSProperties> = {
   },
   removeTickerBtn: {
     background: 'none',
-    border: '1px solid var(--c-red-bg2)',
+    border: '1px solid var(--c-red-line2)',
     borderRadius: 3,
-    color: 'var(--c-red-line2)',
+    color: 'var(--c-red)',
     cursor: 'pointer',
     fontSize: 14,
     lineHeight: '1',

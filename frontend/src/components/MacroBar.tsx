@@ -32,7 +32,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
                   <span style={styles.label}>SPX / MA200</span>
                   <span style={{ ...styles.value, color: macro.spxAboveMa200 ? 'var(--c-green)' : 'var(--c-red)' }}>
                     {macro.spxPrice.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                    <span style={{ color: 'var(--c-text-faint)', fontSize: 11, marginLeft: 3 }}>
+                    <span style={{ color: 'var(--c-text-dim)', fontSize: 12, fontWeight: 600, marginLeft: 3 }}>
                       / {macro.spxMa200.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                     </span>
                   </span>
@@ -66,7 +66,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
                   <span style={styles.label}>HYG / MA50</span>
                   <span style={{ ...styles.value, color: macro.hygAboveMa50 ? 'var(--c-green)' : 'var(--c-red)' }}>
                     {macro.hygPrice.toFixed(2)}
-                    <span style={{ color: 'var(--c-text-faint)', fontSize: 10, marginLeft: 3 }}>
+                    <span style={{ color: 'var(--c-text-dim)', fontSize: 12, fontWeight: 600, marginLeft: 3 }}>
                       / {macro.hygMa50.toFixed(2)}
                     </span>
                   </span>
@@ -134,7 +134,7 @@ function TrendArrow({ change }: { change: number }) {
   return (
     <span style={{
       marginLeft: 3,
-      fontSize: 10,
+      fontSize: 11,
       color: up ? (sharp ? 'var(--c-red)' : 'var(--c-amber)') : 'var(--c-green)',
     }}>
       {up ? '▲' : '▼'}{Math.abs(change).toFixed(2)}
@@ -164,8 +164,8 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#fff',
   },
   metric: { display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 },
-  label:  { fontSize: 10, color: 'var(--c-text-muted)', textTransform: 'uppercase' },
-  value:  { fontSize: 14, color: 'var(--c-text)', fontWeight: 600 },
+  label:  { fontSize: 11, color: 'var(--c-text-muted)', textTransform: 'uppercase', fontWeight: 600 },
+  value:  { fontSize: 15, color: 'var(--c-text)', fontWeight: 700 },
   timestamp: { fontSize: 11, color: 'var(--c-text-dim)' },
   notice: { fontSize: 11, color: 'var(--c-text-3)' },
   logoutButton: {
