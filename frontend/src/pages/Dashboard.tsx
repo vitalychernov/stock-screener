@@ -44,11 +44,20 @@ export function Dashboard() {
 
   return (
     <div style={styles.page}>
-      <style>{`.tabs-scroll::-webkit-scrollbar { display: none; }`}</style>
+      <style>{`
+        .tabs-scroll::-webkit-scrollbar { display: none; }
+        /* Phones: the three tabs share the row, no horizontal scrolling */
+        @media (max-width: 520px) {
+          .tabs-scroll { padding: 0 !important; overflow-x: hidden !important; }
+          .tab-btn { flex: 1 1 auto !important; flex-shrink: 1 !important; min-width: 0; justify-content: center; gap: 4px !important; padding: 10px 4px !important; font-size: 12px !important; }
+          .tab-btn span { padding: 1px 5px !important; font-size: 10px !important; }
+        }
+      `}</style>
       <MacroBar macro={macro} lastRefresh={lastRefresh} onRefresh={refresh} loading={refreshing} notice={notice} />
 
       <div style={styles.tabs} className="tabs-scroll">
         <button
+          className="tab-btn"
           style={{ ...styles.tab, ...(tab === 'watchlist' ? styles.tabActive : {}) }}
           onClick={() => setTab('watchlist')}
         >
@@ -56,6 +65,7 @@ export function Dashboard() {
           <span style={styles.tabCount}>{signals.length}</span>
         </button>
         <button
+          className="tab-btn"
           style={{ ...styles.tab, ...(tab === 'screener' ? styles.tabActive : {}) }}
           onClick={() => setTab('screener')}
         >
@@ -63,6 +73,7 @@ export function Dashboard() {
           <span style={styles.tabCount}>{screenerCount}</span>
         </button>
         <button
+          className="tab-btn"
           style={{ ...styles.tab, ...(tab === 'positions' ? styles.tabActive : {}) }}
           onClick={() => setTab('positions')}
         >

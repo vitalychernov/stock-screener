@@ -77,10 +77,10 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
         )}
       </div>
 
-      <div style={styles.right}>
+      <div style={styles.right} className="macro-right">
         {notice && <span style={styles.notice}>{notice}</span>}
         {lastRefresh && (
-          <span style={styles.timestamp}>
+          <span style={styles.timestamp} className="macro-updated">
             Updated: {new Date(lastRefresh).toLocaleString()}
           </span>
         )}

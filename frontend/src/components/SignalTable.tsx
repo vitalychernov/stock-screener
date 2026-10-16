@@ -132,7 +132,7 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 8, gap: 8 }}>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           {showAddTicker && <>
             <input

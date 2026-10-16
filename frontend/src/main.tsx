@@ -14,6 +14,10 @@ style.textContent = `
   }
   a { color: inherit; text-decoration: none; }
   table tr:hover { background: var(--row-hover); }
+  @media (max-width: 520px) {
+    .macro-right { flex-wrap: wrap; gap: 8px !important; }
+    .macro-updated { flex-basis: 100%; }
+  }
   .zebra-table tr:nth-child(even) { background: var(--c-bg-zebra); }
   .zebra-table td:first-child { padding-left: 8px !important; }
   .zebra-table td:last-child { padding-right: 8px !important; }
