@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { fetchLogs, LogLine } from '../api/client';
 
 const LEVEL_COLOR: Record<LogLine['level'], string> = {
-  info:  '#94a3b8',
-  warn:  '#fbbf24',
-  error: '#f87171',
+  info:  'var(--c-text-3)',
+  warn:  'var(--c-amber)',
+  error: 'var(--c-red)',
 };
 
 function fmtTime(iso: string) {
@@ -70,18 +70,18 @@ export function Logs() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page:   { minHeight: '100vh', background: '#0f0f1a', color: '#e2e8f0', padding: '16px 20px', fontFamily: 'Inter, system-ui, sans-serif' },
+  page:   { minHeight: '100vh', background: 'var(--c-bg-page)', color: 'var(--c-text)', padding: '16px 20px', fontFamily: 'Inter, system-ui, sans-serif' },
   header: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 8 },
-  back:   { color: '#60a5fa', textDecoration: 'none', fontSize: 13 },
+  back:   { color: 'var(--c-blue)', textDecoration: 'none', fontSize: 13 },
   title:  { margin: 0, fontSize: 18, fontWeight: 700 },
-  input:  { flex: '1 1 260px', background: '#13131f', border: '1px solid #2d2d3d', color: '#e2e8f0', borderRadius: 6, padding: '6px 10px', fontSize: 13 },
-  auto:   { fontSize: 12, color: '#94a3b8', display: 'flex', alignItems: 'center', gap: 4 },
+  input:  { flex: '1 1 260px', background: 'var(--c-bg-panel)', border: '1px solid var(--c-line)', color: 'var(--c-text)', borderRadius: 6, padding: '6px 10px', fontSize: 13 },
+  auto:   { fontSize: 12, color: 'var(--c-text-3)', display: 'flex', alignItems: 'center', gap: 4 },
   button: { padding: '5px 14px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 13 },
-  meta:   { fontSize: 11, color: '#666', marginBottom: 8 },
-  error:  { background: '#3b0a0a', border: '1px solid #7f1d1d', color: '#fca5a5', padding: '8px 12px', borderRadius: 6, marginBottom: 8, fontSize: 13 },
-  log:    { background: '#0b0b14', border: '1px solid #1e1e2e', borderRadius: 8, padding: 10, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 12 },
-  line:   { display: 'flex', gap: 12, padding: '2px 0', borderBottom: '1px solid #13131f' },
-  time:   { color: '#555', whiteSpace: 'nowrap', flexShrink: 0 },
+  meta:   { fontSize: 11, color: 'var(--c-text-dim)', marginBottom: 8 },
+  error:  { background: 'var(--c-red-bg)', border: '1px solid var(--c-red-line)', color: 'var(--c-red-2)', padding: '8px 12px', borderRadius: 6, marginBottom: 8, fontSize: 13 },
+  log:    { background: 'var(--c-bg-sunken)', border: '1px solid var(--c-line-soft)', borderRadius: 8, padding: 10, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 12 },
+  line:   { display: 'flex', gap: 12, padding: '2px 0', borderBottom: '1px solid var(--c-line-soft)' },
+  time:   { color: 'var(--c-text-faint)', whiteSpace: 'nowrap', flexShrink: 0 },
   msg:    { whiteSpace: 'pre-wrap', wordBreak: 'break-word' },
-  empty:  { color: '#555', padding: 20, textAlign: 'center' },
+  empty:  { color: 'var(--c-text-faint)', padding: 20, textAlign: 'center' },
 };

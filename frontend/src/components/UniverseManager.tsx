@@ -76,7 +76,7 @@ export function UniverseManager() {
               </span>
             ))}
             {tickers.length === 0 && (
-              <span style={{ color: '#555', fontSize: 12 }}>No tickers in watchlist</span>
+              <span style={{ color: 'var(--c-text-faint)', fontSize: 12 }}>No tickers in watchlist</span>
             )}
           </div>
 
@@ -92,7 +92,7 @@ export function UniverseManager() {
 const styles: Record<string, React.CSSProperties> = {
   wrapper: {
     marginBottom: 12,
-    border: '1px solid #2d2d3d',
+    border: '1px solid var(--c-line)',
     borderRadius: 6,
     overflow: 'hidden',
   },
@@ -102,9 +102,9 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     gap: 8,
     padding: '8px 14px',
-    background: '#13131f',
+    background: 'var(--c-bg-panel)',
     border: 'none',
-    color: '#94a3b8',
+    color: 'var(--c-text-3)',
     cursor: 'pointer',
     fontSize: 12,
     fontWeight: 600,
@@ -112,19 +112,19 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: 0.5,
     textTransform: 'uppercase' as const,
   },
-  toggleIcon: { fontSize: 10, color: '#555' },
+  toggleIcon: { fontSize: 10, color: 'var(--c-text-faint)' },
   badge: {
     marginLeft: 'auto',
-    background: '#2d2d3d',
-    color: '#666',
+    background: 'var(--c-line)',
+    color: 'var(--c-text-dim)',
     borderRadius: 10,
     padding: '1px 7px',
     fontSize: 11,
   },
   panel: {
     padding: '12px 14px',
-    background: '#0f0f1a',
-    borderTop: '1px solid #2d2d3d',
+    background: 'var(--c-bg-page)',
+    borderTop: '1px solid var(--c-line)',
   },
   inputRow: {
     display: 'flex',
@@ -133,10 +133,10 @@ const styles: Record<string, React.CSSProperties> = {
   },
   input: {
     flex: 1,
-    background: '#1e1e2e',
-    border: '1px solid #2d2d3d',
+    background: 'var(--c-bg-card)',
+    border: '1px solid var(--c-line)',
     borderRadius: 4,
-    color: '#e2e8f0',
+    color: 'var(--c-text)',
     padding: '6px 10px',
     fontSize: 13,
     fontWeight: 600,
@@ -144,10 +144,10 @@ const styles: Record<string, React.CSSProperties> = {
   },
   addBtn: {
     padding: '6px 14px',
-    background: '#1e3a5f',
-    border: '1px solid #2d4a7a',
+    background: 'var(--c-blue-bg)',
+    border: '1px solid var(--c-blue-line)',
     borderRadius: 4,
-    color: '#60a5fa',
+    color: 'var(--c-blue)',
     cursor: 'pointer',
     fontSize: 12,
     fontWeight: 600,
@@ -163,18 +163,18 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'inline-flex',
     alignItems: 'center',
     gap: 4,
-    background: '#1e1e2e',
-    border: '1px solid #2d2d3d',
+    background: 'var(--c-bg-card)',
+    border: '1px solid var(--c-line)',
     borderRadius: 4,
     padding: '3px 8px',
     fontSize: 12,
     fontWeight: 700,
-    color: '#94a3b8',
+    color: 'var(--c-text-3)',
   },
   removeBtn: {
     background: 'none',
     border: 'none',
-    color: '#555',
+    color: 'var(--c-text-faint)',
     cursor: 'pointer',
     fontSize: 14,
     lineHeight: 1,
@@ -182,12 +182,12 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 400,
   },
   error: {
-    color: '#f87171',
+    color: 'var(--c-red)',
     fontSize: 12,
     marginBottom: 8,
   },
   hint: {
-    color: '#475569',
+    color: 'var(--c-text-4)',
     fontSize: 11,
     marginTop: 4,
   },

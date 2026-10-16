@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { themeColor, useTheme } from '../theme';
 import { createChart, ColorType, IChartApi, ISeriesApi, LineData } from 'lightweight-charts';
 
 interface PricePoint {
@@ -19,23 +20,24 @@ export function StockChart({ data, ma20, ma50, price, stopLoss, takeProfit }: Pr
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const theme = useTheme();
 
   useEffect(() => {
     if (!containerRef.current || data.length === 0) return;
 
     const chart = createChart(containerRef.current, {
       layout: {
-        background: { type: ColorType.Solid, color: '#0f0f1a' },
-        textColor: '#94a3b8',
+        background: { type: ColorType.Solid, color: themeColor('bg-page') },
+        textColor: themeColor('text-3'),
       },
       grid: {
-        vertLines: { color: '#1e1e2e' },
-        horzLines: { color: '#1e1e2e' },
+        vertLines: { color: themeColor('line-soft') },
+        horzLines: { color: themeColor('line-soft') },
       },
       width: containerRef.current.clientWidth,
       height: 320,
-      timeScale: { borderColor: '#2d2d3d' },
-      rightPriceScale: { borderColor: '#2d2d3d' },
+      timeScale: { borderColor: themeColor('line') },
+      rightPriceScale: { borderColor: themeColor('line') },
     });
 
     chartRef.current = chart;
@@ -104,7 +106,7 @@ export function StockChart({ data, ma20, ma50, price, stopLoss, takeProfit }: Pr
 
     lineSeries.createPriceLine({
       price,
-      color: '#94a3b8',
+      color: themeColor('text-3'),
       lineWidth: 1,
       lineStyle: 1,
       axisLabelVisible: true,
@@ -124,14 +126,14 @@ export function StockChart({ data, ma20, ma50, price, stopLoss, takeProfit }: Pr
       window.removeEventListener('resize', handleResize);
       chart.remove();
     };
-  }, [data, ma20, ma50, price, stopLoss, takeProfit]);
+  }, [data, ma20, ma50, price, stopLoss, takeProfit, theme]);
 
   return (
     <div>
       <div ref={containerRef} />
       <div style={styles.legend}>
         <span style={{ color: '#3b82f6' }}>— Price</span>
-        <span style={{ color: '#f59e0b' }}>-- MA20</span>
+        <span style={{ color: 'var(--c-amber-2)' }}>-- MA20</span>
         <span style={{ color: '#8b5cf6' }}>-- MA50</span>
         <span style={{ color: '#22c55e' }}>TP: ${takeProfit.toFixed(2)}</span>
         <span style={{ color: '#ef4444' }}>SL: ${stopLoss.toFixed(2)}</span>
@@ -146,7 +148,7 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 16,
     padding: '8px 4px',
     fontSize: 12,
-    color: '#888',
+    color: 'var(--c-text-muted)',
     flexWrap: 'wrap',
   },
 };

@@ -18,9 +18,9 @@ const VERDICT_COLOR: Record<AiVerdict['verdict'], string> = {
 };
 
 const CONFIDENCE_COLOR: Record<AiVerdict['confidence'], string> = {
-  HIGH:   '#86efac',
-  MEDIUM: '#fde68a',
-  LOW:    '#f87171',
+  HIGH:   'var(--c-green)',
+  MEDIUM: 'var(--c-amber-3)',
+  LOW:    'var(--c-red)',
 };
 
 function fmt(n: number | null | undefined, decimals = 2): string {
@@ -114,13 +114,13 @@ export function StockDetail() {
   }, [ticker]);
 
   if (loading) {
-    return <div style={{ ...styles.page, padding: 40, color: '#666' }}>Loading...</div>;
+    return <div style={{ ...styles.page, padding: 40, color: 'var(--c-text-dim)' }}>Loading...</div>;
   }
 
   if (error || !data) {
     return (
       <div style={styles.page}>
-        <div style={{ padding: 40, color: '#f87171' }}>Error: {error ?? 'Not found'}</div>
+        <div style={{ padding: 40, color: 'var(--c-red)' }}>Error: {error ?? 'Not found'}</div>
       </div>
     );
   }
@@ -136,7 +136,7 @@ export function StockDetail() {
         <div>
           <span style={styles.ticker}>{ticker}</span>
           {fund && (
-            <span style={{ color: '#888', fontSize: 14, marginLeft: 8 }}>
+            <span style={{ color: 'var(--c-text-muted)', fontSize: 14, marginLeft: 8 }}>
               {fund.companyName} · {fund.sector}
             </span>
           )}
@@ -169,19 +169,19 @@ export function StockDetail() {
               <div style={{
                 margin: '12px 0 0',
                 padding: '8px 12px',
-                background: '#1a1500',
-                border: '1px solid #854d0e',
+                background: 'var(--c-amber-bg)',
+                border: '1px solid var(--c-amber-line)',
                 borderRadius: 5,
-                color: '#fbbf24',
-                fontSize: 12,
+                color: 'var(--c-text)',
+                fontSize: 13,
                 lineHeight: 1.5,
               }}>
-                ⏳ <strong>Wait for:</strong> {signal.waitFor}
+                {signal.waitFor}
               </div>
             )}
             <div style={{ marginTop: 12 }}>
               <h4 style={{ ...styles.cardTitle, marginBottom: 6 }}>Signal Reasons</h4>
-              <ul style={{ margin: 0, paddingLeft: 18, color: '#94a3b8', fontSize: 13 }}>
+              <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--c-text-3)', fontSize: 13 }}>
                 {signal.reasons.map((r, i) => (
                   <li key={i} style={{ marginBottom: 4 }}>{r}</li>
                 ))}
@@ -194,18 +194,18 @@ export function StockDetail() {
         {signal && signal.signal === 'BUY' && (
           <div style={styles.card}>
             <h3 style={styles.cardTitle}>Position Sizing</h3>
-            <p style={{ margin: '0 0 10px', fontSize: 11, color: '#555' }}>
+            <p style={{ margin: '0 0 10px', fontSize: 11, color: 'var(--c-text-faint)' }}>
               Based on $10,000 portfolio · 1% risk per trade
             </p>
             <table style={styles.infoTable}>
               <tbody>
                 <InfoRow label="Shares to buy" value={String(signal.positionSize.shares)} />
                 <InfoRow label="Position value" value={`$${signal.positionSize.dollarAmount.toLocaleString()}`} />
-                <InfoRow label="Max loss" value={`$${signal.positionSize.riskAmount.toFixed(2)}`} valueColor="#f87171" />
+                <InfoRow label="Max loss" value={`$${signal.positionSize.riskAmount.toFixed(2)}`} valueColor="var(--c-red)" />
                 <InfoRow label="Portfolio risk" value={`${signal.positionSize.portfolioRiskPct.toFixed(2)}%`} />
               </tbody>
             </table>
-            <p style={{ margin: '10px 0 0', fontSize: 11, color: '#555' }}>
+            <p style={{ margin: '10px 0 0', fontSize: 11, color: 'var(--c-text-faint)' }}>
               To adjust for your portfolio: multiply shares by (your portfolio / $10,000)
             </p>
           </div>
@@ -215,25 +215,25 @@ export function StockDetail() {
         {fund && (
           <div style={styles.card}>
             <h3 style={styles.cardTitle}>Fundamentals</h3>
-            <table style={styles.infoTable}>
+            <table className="zebra-table" style={styles.infoTable}>
               <tbody>
                 <InfoRow label="Market Cap" value={fmtB(fund.marketCap)} hint="Рыночная капитализация. В стратегии минимум $1B — отсекает неликвидные компании." />
                 {fund.cash != null && <InfoRow label="Cash" value={fmtB(fund.cash)} hint="Денежные средства на балансе. Чем больше кэш относительно капитализации — тем лучше запас прочности." />}
-                {fund.beta != null && <InfoRow label="Beta" value={fmt(fund.beta)} valueColor={fund.beta > 1.5 ? '#f59e0b' : undefined} hint="Волатильность акции относительно рынка. Идеально: 0.8–1.5. Выше 1.5 — повышенный риск." />}
+                {fund.beta != null && <InfoRow label="Beta" value={fmt(fund.beta)} valueColor={fund.beta > 1.5 ? 'var(--c-amber-2)' : undefined} hint="Волатильность акции относительно рынка. Идеально: 0.8–1.5. Выше 1.5 — повышенный риск." />}
                 <InfoRow
                   label="P/E (TTM)"
                   value={fund.pe != null ? `${fmt(fund.pe)} (sector: ${fund.sectorPeMedian})` : '—'}
-                  valueColor={fund.peBelowSectorMedian ? '#86efac' : undefined}
+                  valueColor={fund.peBelowSectorMedian ? 'var(--c-green)' : undefined}
                   hint="Цена / прибыль за последние 12 месяцев. Идеально: ниже медианы сектора. Зелёный = дешевле сектора."
                 />
                 <InfoRow label="P/B" value={fmt(fund.pb)} hint="Цена / балансовая стоимость. Идеально: <3. Ниже 1 — акция торгуется ниже стоимости активов." />
-                {fund.ps != null && <InfoRow label="P/S (TTM)" value={fmt(fund.ps)} valueColor={fund.ps < 2 ? '#86efac' : undefined} hint="Цена / выручка. Идеально для роста: <3. Ниже 1 — очень дёшево." />}
+                {fund.ps != null && <InfoRow label="P/S (TTM)" value={fmt(fund.ps)} valueColor={fund.ps < 2 ? 'var(--c-green)' : undefined} hint="Цена / выручка. Идеально для роста: <3. Ниже 1 — очень дёшево." />}
                 <InfoRow label="ROE" value={fund.roe != null ? `${fmt(fund.roe)}%` : '—'} hint="Рентабельность собственного капитала. Идеально: >15%. Показывает насколько эффективно компания использует капитал акционеров." />
                 {fund.roa != null && <InfoRow label="ROA" value={`${fmt(fund.roa)}%`} hint="Рентабельность активов. Идеально: >5%. Чем выше — тем эффективнее бизнес." />}
                 <InfoRow label="Rev Growth (TTM)" value={fund.revenueGrowth != null ? `${fmt(fund.revenueGrowth)}%` : '—'} hint="Рост выручки за последние 12 месяцев год к году. Идеально: >10%. Минимум по фильтру: >5%." />
                 {fund.revenueGrowthQoQ != null && (
                   <InfoRow label="Rev Growth (QoQ)" value={`${fmt(fund.revenueGrowthQoQ)}%`}
-                    valueColor={fund.revenueGrowthQoQ > 0 ? '#86efac' : undefined}
+                    valueColor={fund.revenueGrowthQoQ > 0 ? 'var(--c-green)' : undefined}
                     hint="Рост выручки квартал к кварталу. Показывает ускорение или замедление роста — важнее TTM для оценки momentum." />
                 )}
                 {(fund.revenueGrowth3Y != null || fund.revenueGrowth5Y != null) && (
@@ -247,12 +247,12 @@ export function StockDetail() {
                     hint="Среднегодовой рост прибыли на акцию за 3 и 5 лет. Идеально: >15%. Рост EPS быстрее выручки = улучшение маржи." />
                 )}
                 <InfoRow label="Net Margin" value={fund.netMargin != null ? `${fmt(fund.netMargin)}%` : '—'}
-                  valueColor={fund.netMargin != null && fund.netMargin > 0 ? '#86efac' : '#f87171'}
+                  valueColor={fund.netMargin != null && fund.netMargin > 0 ? 'var(--c-green)' : 'var(--c-red)'}
                   hint="Чистая прибыль / выручка. Минимум по фильтру: >20%. Чем выше — тем устойчивее бизнес к падению выручки." />
                 {fund.operatingMargin != null && <InfoRow label="Operating Margin" value={`${fmt(fund.operatingMargin)}%`} hint="Операционная прибыль / выручка. Показывает эффективность основного бизнеса без учёта налогов и процентов. Идеально: >15%." />}
                 <InfoRow label="Gross Margin" value={fund.grossMargin != null ? `${fmt(fund.grossMargin)}%` : '—'} hint="Валовая маржа = (выручка − себестоимость) / выручка. Идеально: >40%. Высокая маржа = сильное конкурентное преимущество." />
                 <InfoRow label="Debt/Equity" value={fund.debtToEquity != null ? fmt(fund.debtToEquity) : '—'}
-                  valueColor={fund.debtToEquity != null && fund.debtToEquity > 2 ? '#f87171' : undefined}
+                  valueColor={fund.debtToEquity != null && fund.debtToEquity > 2 ? 'var(--c-red)' : undefined}
                   hint="Долг / собственный капитал. Идеально: <1. Выше 2 — высокая долговая нагрузка, риск при росте ставок." />
                 <InfoRow label="Free Cash Flow" value={fund.fcf != null ? fmtB(fund.fcf) : '—'} hint="Свободный денежный поток = операционный CF − капзатраты. Должен быть положительным. Чем больше — тем больше возможностей для байбэков, дивидендов и роста." />
                 <InfoRow
@@ -266,7 +266,7 @@ export function StockDetail() {
             {(fund.analystBuy + fund.analystHold + fund.analystSell > 0 || fund.analystTargetMean) && (
               <>
                 <h4 style={{ ...styles.cardTitle, marginTop: 14, marginBottom: 8 }}>Analyst Consensus</h4>
-                <table style={styles.infoTable}>
+                <table className="zebra-table" style={styles.infoTable}>
                   <tbody>
                     {fund.analystTargetMean != null && (
                       <InfoRow
@@ -279,7 +279,7 @@ export function StockDetail() {
                       <InfoRow
                         label="Ratings"
                         value={`Buy ${fund.analystBuy} · Hold ${fund.analystHold} · Sell ${fund.analystSell}`}
-                        valueColor={fund.analystBuy > fund.analystSell ? '#86efac' : '#f87171'}
+                        valueColor={fund.analystBuy > fund.analystSell ? 'var(--c-green)' : 'var(--c-red)'}
                         hint="Количество рекомендаций аналитиков. Зелёный = Buy > Sell. Чем больше Buy — тем сильнее консенсус."
                       />
                     )}
@@ -287,7 +287,7 @@ export function StockDetail() {
                       <InfoRow
                         label={`EPS Surprise${fund.earningsSurpriseQuarter ? ` (${fund.earningsSurpriseQuarter})` : ''}`}
                         value={`${fund.earningsSurprise > 0 ? '+' : ''}${fmt(fund.earningsSurprise, 1)}%`}
-                        valueColor={fund.earningsSurprise > 5 ? '#86efac' : fund.earningsSurprise > 0 ? '#fde68a' : '#f87171'}
+                        valueColor={fund.earningsSurprise > 5 ? 'var(--c-green)' : fund.earningsSurprise > 0 ? 'var(--c-amber-3)' : 'var(--c-red)'}
                         hint="Насколько фактический EPS превысил (или не дотянул до) консенсус-прогноз аналитиков в последнем квартале. Beat > 10% = +5pts к скорингу, > 5% = +3pts, > 0% = +1pt."
                       />
                     )}
@@ -302,7 +302,7 @@ export function StockDetail() {
         {price && signal && (
           <div style={styles.card}>
             <h3 style={styles.cardTitle}>Technical Data</h3>
-            <table style={styles.infoTable}>
+            <table className="zebra-table" style={styles.infoTable}>
               <tbody>
                 <InfoRow label="Price" value={`$${fmt(price.price)}`} />
                 <InfoRow label="MA20" value={`$${fmt(price.ma20)}`} hint="Скользящая средняя за 20 дней. Первая линия поддержки при откате. Цена у MA20 = потенциальная точка входа." />
@@ -311,18 +311,18 @@ export function StockDetail() {
                 <InfoRow label="RSI" value={fmt(price.rsi)} hint="Индекс относительной силы (14 дней). Идеально для входа: 40–65. Выше 70 — перекуплен, ниже 30 — перепродан." />
                 <InfoRow label="ATR" value={`$${fmt(price.atr)}`} hint="Средний истинный диапазон за 14 дней. Мера волатильности в долларах. Используется для расчёта стопа и тейк-профита." />
                 <InfoRow label="Volume Ratio" value={`${fmt(price.volumeRatio, 1)}x`} hint="Текущий объём / средний объём за 20 дней. При откате идеально: <1.2x (снижение давления). При пробое нужен: ≥2.0x." />
-                <InfoRow label="RS vs SPX" value={`${fmt(price.rsVsSpx, 2)}x`} valueColor={price.rsVsSpx >= 1 ? '#86efac' : '#f87171'} hint="Относительная сила акции vs S&P 500 за 20 дней. Идеально: ≥1.0x — акция сильнее рынка. Для откатного входа достаточно ≥0.97x." />
-                <InfoRow label="RS vs Sector" value={`${fmt(price.rsVsSector, 2)}x`} valueColor={price.rsVsSector >= 1 ? '#86efac' : '#f87171'} hint="Относительная сила акции vs ETF её сектора за 20 дней. ≥1.0x = лидер сектора. Лучшие входы — когда акция сильнее и рынка, и сектора." />
-                <InfoRow label="MA20 Slope" value={`${fmt(price.ma20Slope, 2)}%`} valueColor={price.ma20Slope > 0 ? '#86efac' : '#f87171'} hint="Наклон MA20 за последние 5 дней в %. Положительный = тренд ещё растёт. Отрицательный = MA20 выравнивается или разворачивается вниз." />
-                <InfoRow label="Uptrend (ADX)" value={price.isUptrend ? 'Yes' : 'No'} valueColor={price.isUptrend ? '#86efac' : '#888'} hint="Подтверждение аптренда через ADX(14). Условия: MA20>MA50>MA200, наклон MA20>0, ADX>20. Без этого вход по откату не открывается." />
-                <InfoRow label="Stop Loss" value={`$${fmt(signal.stopLoss)}`} valueColor="#f87171" hint="Уровень выхода при неблагоприятном движении. Для отката — под последним swing low −0.5×ATR. Максимум: 2×ATR от входа." />
-                <InfoRow label="Take Profit 1" value={`$${fmt(signal.takeProfit)}`} valueColor="#86efac" hint="Первый целевой уровень — ближайшее сопротивление (high63d). Рекомендуется зафиксировать 50% позиции." />
+                <InfoRow label="RS vs SPX" value={`${fmt(price.rsVsSpx, 2)}x`} valueColor={price.rsVsSpx >= 1 ? 'var(--c-green)' : 'var(--c-red)'} hint="Относительная сила акции vs S&P 500 за 20 дней. Идеально: ≥1.0x — акция сильнее рынка. Для откатного входа достаточно ≥0.97x." />
+                <InfoRow label="RS vs Sector" value={`${fmt(price.rsVsSector, 2)}x`} valueColor={price.rsVsSector >= 1 ? 'var(--c-green)' : 'var(--c-red)'} hint="Относительная сила акции vs ETF её сектора за 20 дней. ≥1.0x = лидер сектора. Лучшие входы — когда акция сильнее и рынка, и сектора." />
+                <InfoRow label="MA20 Slope" value={`${fmt(price.ma20Slope, 2)}%`} valueColor={price.ma20Slope > 0 ? 'var(--c-green)' : 'var(--c-red)'} hint="Наклон MA20 за последние 5 дней в %. Положительный = тренд ещё растёт. Отрицательный = MA20 выравнивается или разворачивается вниз." />
+                <InfoRow label="Uptrend (ADX)" value={price.isUptrend ? 'Yes' : 'No'} valueColor={price.isUptrend ? 'var(--c-green)' : 'var(--c-text-muted)'} hint="Подтверждение аптренда через ADX(14). Условия: MA20>MA50>MA200, наклон MA20>0, ADX>20. Без этого вход по откату не открывается." />
+                <InfoRow label="Stop Loss" value={`$${fmt(signal.stopLoss)}`} valueColor="var(--c-red)" hint="Уровень выхода при неблагоприятном движении. Для отката — под последним swing low −0.5×ATR. Максимум: 2×ATR от входа." />
+                <InfoRow label="Take Profit 1" value={`$${fmt(signal.takeProfit)}`} valueColor="var(--c-green)" hint="Первый целевой уровень — ближайшее сопротивление (high63d). Рекомендуется зафиксировать 50% позиции." />
                 {signal.takeProfit2 && (
-                  <InfoRow label="Take Profit 2" value={`$${fmt(signal.takeProfit2)}`} valueColor="#4ade80" hint="Расширенный таргет — 52-недельный максимум или measured move. Держать оставшуюся часть позиции." />
+                  <InfoRow label="Take Profit 2" value={`$${fmt(signal.takeProfit2)}`} valueColor="var(--c-green-2)" hint="Расширенный таргет — 52-недельный максимум или measured move. Держать оставшуюся часть позиции." />
                 )}
                 <InfoRow label="Risk/Reward" value={`${fmt(signal.riskRewardRatio, 1)}x`} hint="Соотношение потенциальной прибыли к риску. Идеально: ≥2.0x. Означает: на каждый $1 риска — $2 потенциальной прибыли." />
                 {signal.earningsDate && (
-                  <InfoRow label="Next Earnings" value={signal.earningsDate} valueColor="#f59e0b" />
+                  <InfoRow label="Next Earnings" value={signal.earningsDate} valueColor="var(--c-amber-2)" />
                 )}
               </tbody>
             </table>
@@ -337,7 +337,7 @@ export function StockDetail() {
             </h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {aiGeneratedAt && (
-                <span style={{ fontSize: 11, color: '#555' }}>
+                <span style={{ fontSize: 11, color: 'var(--c-text-faint)' }}>
                   {aiCached ? '⚡ cached · ' : ''}
                   {new Date(aiGeneratedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                 </span>
@@ -394,7 +394,7 @@ export function StockDetail() {
                 {aiVerdict.fairValue && (
                   <div style={styles.verdictItem}>
                     <span style={styles.verdictLabel}>Fair Value</span>
-                    <span style={{ ...styles.verdictValue, color: '#e2e8f0' }}>{aiVerdict.fairValue}</span>
+                    <span style={{ ...styles.verdictValue, color: 'var(--c-text)' }}>{aiVerdict.fairValue}</span>
                   </div>
                 )}
                 {signal && (
@@ -436,7 +436,7 @@ function InfoRow({ label, value, valueColor, hint }: {
         <span
           style={{
             position: 'relative',
-            color: '#888',
+            color: 'var(--c-text-muted)',
             fontSize: 13,
           }}
           onMouseEnter={() => hint && setVisible(true)}
@@ -447,9 +447,9 @@ function InfoRow({ label, value, valueColor, hint }: {
             <div style={{
               position: 'absolute', bottom: '100%', left: 0,
               marginBottom: 6, zIndex: 100,
-              background: '#1e1e2e', border: '1px solid #2d2d4a',
+              background: 'var(--c-bg-card)', border: '1px solid var(--c-line-menu)',
               borderRadius: 6, padding: '8px 10px',
-              width: 230, fontSize: 11, color: '#94a3b8',
+              width: 230, fontSize: 11, color: 'var(--c-text-3)',
               lineHeight: 1.5, whiteSpace: 'normal',
               boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
               pointerEvents: 'none',
@@ -459,7 +459,7 @@ function InfoRow({ label, value, valueColor, hint }: {
           )}
         </span>
       </td>
-      <td style={{ padding: '5px 0', color: valueColor ?? '#e2e8f0', fontWeight: 600, fontSize: 13 }}>
+      <td style={{ padding: '5px 0', color: valueColor ?? 'var(--c-text)', fontWeight: 600, fontSize: 13 }}>
         {value}
       </td>
     </tr>
@@ -467,26 +467,26 @@ function InfoRow({ label, value, valueColor, hint }: {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: { minHeight: '100vh', background: '#0f0f1a', color: '#e2e8f0' },
+  page: { minHeight: '100vh', background: 'var(--c-bg-page)', color: 'var(--c-text)' },
   topBar: {
     display: 'flex',
     alignItems: 'center',
     gap: 16,
     padding: '14px 20px',
-    background: '#1e1e2e',
-    borderBottom: '1px solid #2d2d3d',
+    background: 'var(--c-bg-card)',
+    borderBottom: '1px solid var(--c-line)',
     flexWrap: 'wrap',
   },
   back: {
     background: 'transparent',
-    border: '1px solid #2d2d3d',
-    color: '#94a3b8',
+    border: '1px solid var(--c-line)',
+    color: 'var(--c-text-3)',
     padding: '4px 12px',
     borderRadius: 4,
     cursor: 'pointer',
     fontSize: 13,
   },
-  ticker: { fontSize: 22, fontWeight: 800, color: '#e2e8f0' },
+  ticker: { fontSize: 22, fontWeight: 800, color: 'var(--c-text)' },
   badge: {
     padding: '4px 12px',
     borderRadius: 4,
@@ -502,8 +502,8 @@ const styles: Record<string, React.CSSProperties> = {
     padding: 20,
   },
   card: {
-    background: '#1e1e2e',
-    border: '1px solid #2d2d3d',
+    background: 'var(--c-bg-card)',
+    border: '1px solid var(--c-line)',
     borderRadius: 8,
     padding: 16,
   },
@@ -512,15 +512,15 @@ const styles: Record<string, React.CSSProperties> = {
     marginBottom: 12,
     fontSize: 13,
     fontWeight: 600,
-    color: '#888',
+    color: 'var(--c-text-muted)',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   infoTable: { width: '100%', borderCollapse: 'collapse' },
   copyBtn: {
     background: 'transparent',
-    border: '1px solid #2d2d3d',
-    color: '#94a3b8',
+    border: '1px solid var(--c-line)',
+    color: 'var(--c-text-3)',
     padding: '6px 12px',
     borderRadius: 5,
     cursor: 'pointer',
@@ -539,15 +539,15 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: 0.3,
   },
   aiError: {
-    color: '#f87171',
+    color: 'var(--c-red)',
     fontSize: 13,
     padding: '8px 12px',
-    background: '#1f1f2e',
+    background: 'var(--c-bg-hover)',
     borderRadius: 4,
     marginBottom: 8,
   },
   aiPlaceholder: {
-    color: '#555',
+    color: 'var(--c-text-faint)',
     fontSize: 13,
     lineHeight: 1.6,
     padding: '16px 0',
@@ -556,7 +556,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     gap: 10,
-    color: '#94a3b8',
+    color: 'var(--c-text-3)',
     fontSize: 13,
     padding: '16px 0',
   },
@@ -569,8 +569,8 @@ const styles: Record<string, React.CSSProperties> = {
     animation: 'spin 0.8s linear infinite',
   },
   verdictCard: {
-    background: '#13131f',
-    border: '1px solid #2d2d3d',
+    background: 'var(--c-bg-panel)',
+    border: '1px solid var(--c-line)',
     borderRadius: 6,
     padding: '14px 16px',
     marginBottom: 16,
@@ -588,7 +588,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   verdictLabel: {
     fontSize: 11,
-    color: '#555',
+    color: 'var(--c-text-faint)',
     textTransform: 'uppercase' as const,
     letterSpacing: 0.5,
     fontWeight: 600,
@@ -601,13 +601,13 @@ const styles: Record<string, React.CSSProperties> = {
   verdictReason: {
     marginTop: 10,
     fontSize: 13,
-    color: '#94a3b8',
+    color: 'var(--c-text-3)',
     lineHeight: 1.5,
-    borderTop: '1px solid #2d2d3d',
+    borderTop: '1px solid var(--c-line)',
     paddingTop: 10,
   },
   aiContent: {
-    color: '#cbd5e1',
+    color: 'var(--c-text-2)',
     fontSize: 14,
     lineHeight: 1.7,
   },
