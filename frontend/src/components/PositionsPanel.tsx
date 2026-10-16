@@ -5,6 +5,8 @@ import {
   updatePositionStop, sellPosition, updatePosition, fetchTradeHistory, fetchPaperPortfolio,
 } from '../api/client';
 
+const ENTRY_LABEL = { PULLBACK: 'Откат', BREAKOUT: 'Пробой', RECOVERY: 'Отскок' } as const;
+
 const EXIT_COLOR: Record<ExitReason, string> = {
   TAKE_PROFIT:          'var(--c-green-3)',
   STOP_LOSS:            '#ef4444',
@@ -139,7 +141,7 @@ export function PositionsPanel() {
   const histPnlDollar   = trades.reduce((s, t) => s + t.pnlDollar, 0);
   const histPnlPct      = trades.length > 0 ? trades.reduce((s, t) => s + t.pnlPct, 0) / trades.length : 0;
 
-  const COL_COUNT = 15;
+  const COL_COUNT = 16;
 
   return (
     <div style={styles.container} className="page-pad">
@@ -216,6 +218,7 @@ export function PositionsPanel() {
               <tr style={styles.headerRow}>
                 <th style={styles.th}>#</th>
                 <th style={styles.th}>Ticker</th>
+                <th style={styles.th}>Setup</th>
                 <th style={styles.th}>Date</th>
                 <th style={styles.th}>Shares</th>
                 <th style={styles.th}>Cost/Share</th>
@@ -255,6 +258,7 @@ export function PositionsPanel() {
                           {p.source === 'auto' && <span style={styles.autoBadge}>AUTO</span>}
                         </div>
                       </td>
+                      <td style={styles.td}>{p.entryType ? ENTRY_LABEL[p.entryType] : <span style={{ color: 'var(--c-text-dim)' }}>—</span>}</td>
                       <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(p.entryDate)}</td>
                       <td style={styles.td}>{p.sharesDisplay}</td>
                       <td style={styles.td}>${fmt(p.entryPrice)}</td>
@@ -424,7 +428,7 @@ export function PositionsPanel() {
             </tbody>
             <tfoot>
               <tr style={styles.summaryRow}>
-                <td colSpan={6} style={styles.summaryLabel}>
+                <td colSpan={7} style={styles.summaryLabel}>
                   Summary: {positions.length} position{positions.length !== 1 ? 's' : ''}
                 </td>
                 <td style={styles.summaryCell}>${fmtMoney(totalCostAll)}</td>
@@ -458,10 +462,11 @@ export function PositionsPanel() {
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-          <table style={{ ...styles.table, marginTop: 0 }}>
+          <table style={{ ...styles.table, width: 'auto', marginTop: 0 }} className="history-table">
             <thead>
               <tr style={styles.headerRow}>
                 <th style={styles.th}>Ticker</th>
+                <th style={styles.th}>Setup</th>
                 <th style={styles.th}>Entry Date</th>
                 <th style={styles.th}>Exit Date</th>
                 <th style={styles.th}>Shares</th>
@@ -477,6 +482,7 @@ export function PositionsPanel() {
                 return (
                   <tr key={t.id} style={{ ...styles.row, background: i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined }}>
                     <td style={{ ...styles.td, fontWeight: 600, color: 'var(--c-blue)' }}>{t.ticker}</td>
+                    <td style={styles.td}>{t.entryType ? ENTRY_LABEL[t.entryType] : <span style={{ color: 'var(--c-text-dim)' }}>—</span>}</td>
                     <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(t.entryDate)}</td>
                     <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(t.exitDate)}</td>
                     <td style={styles.td}>{t.shares}</td>
@@ -494,7 +500,7 @@ export function PositionsPanel() {
             </tbody>
             <tfoot>
               <tr style={styles.summaryRow}>
-                <td colSpan={6} style={styles.summaryLabel}>{trades.length} trade{trades.length !== 1 ? 's' : ''} closed</td>
+                <td colSpan={7} style={styles.summaryLabel}>{trades.length} trade{trades.length !== 1 ? 's' : ''} closed</td>
                 <td style={{ ...styles.summaryCell, fontWeight: 700, color: histPnlPct >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
                   {histPnlPct >= 0 ? '+' : ''}{fmt(histPnlPct)}%
                 </td>
@@ -544,7 +550,7 @@ const styles: Record<string, React.CSSProperties> = {
   formLabel:  { fontSize: 11, color: 'var(--c-text-muted)', textTransform: 'uppercase' },
   input:      { background: 'var(--c-bg-page)', border: '1px solid var(--c-line)', color: 'var(--c-text)', borderRadius: 4, padding: '5px 8px', fontSize: 13, width: 100 },
   submitBtn:  { padding: '6px 16px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 600, fontSize: 13 },
-  portfolio:  { display: 'flex', gap: '6px 22px', flexWrap: 'wrap', background: 'var(--c-bg-row-alt)', border: '1px solid var(--c-line)', borderRadius: 6, padding: '7px 12px', marginBottom: 12 },
+  portfolio:  { display: 'flex', width: 'fit-content', maxWidth: '100%', gap: '6px 22px', flexWrap: 'wrap', background: 'var(--c-bg-row-alt)', border: '1px solid var(--c-line)', borderRadius: 6, padding: '7px 12px', marginBottom: 12 },
   autoBadge:  { marginLeft: 6, padding: '1px 5px', borderRadius: 3, fontSize: 9, fontWeight: 700, background: 'var(--c-blue-bg)', color: 'var(--c-blue-2)', verticalAlign: 'middle' },
   alertsBox:  { background: 'var(--c-amber-bg2)', border: '1px solid var(--c-amber-line2)', borderRadius: 8, padding: 12, marginBottom: 16 },
   alertsTitle: { fontWeight: 700, color: 'var(--c-amber)', fontSize: 13, marginBottom: 8 },

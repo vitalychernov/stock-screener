@@ -44,6 +44,7 @@ export function AddPositionModal({ signal, onClose, onAdded }: Props) {
         takeProfit2: signal.takeProfit2,
         shares,
         entryAtr:    signal.atr,
+        entryType:   signal.entryType ?? signal.setup ?? undefined,
       });
       onAdded();
       onClose();

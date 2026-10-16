@@ -155,6 +155,7 @@ export interface ClosedTrade {
   pnlPct:     number;
   notes?:     string;
   source?:    'auto' | 'manual';
+  entryType?: 'BREAKOUT' | 'PULLBACK' | 'RECOVERY';
 }
 
 export interface PartialExit {
@@ -176,6 +177,7 @@ export interface OpenPosition {
   entryAtr:        number;
   partialExits:    PartialExit[];
   source?:         'auto' | 'manual';
+  entryType?:      'BREAKOUT' | 'PULLBACK' | 'RECOVERY';
 }
 
 export interface ExitSignal {

@@ -37,6 +37,7 @@ style.textContent = `
     .signal-table td:nth-child(3) span { font-size: 10px !important; padding: 2px 6px !important; }
     .m-company { display: block; font-size: 11px; font-weight: 400; color: var(--c-text-dim); max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
+  .history-table th, .history-table td { padding: 4px 24px 4px 10px !important; }
   .zebra-table tr:nth-child(even) { background: var(--c-bg-zebra); }
   .zebra-table td:first-child { padding-left: 8px !important; }
   .zebra-table td:last-child { padding-right: 8px !important; }

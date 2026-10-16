@@ -64,6 +64,7 @@ export async function closePosition(ticker: string, price: number, notes?: strin
     notes:      notes?.trim() || undefined,
     source:     pos.source,
     sector:     pos.sector,
+    entryType:  pos.entryType,
   };
 
   cache.trades.unshift(trade);  // newest first
