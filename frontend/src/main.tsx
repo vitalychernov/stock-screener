@@ -16,7 +16,26 @@ style.textContent = `
   table tr:hover { background: var(--row-hover); }
   @media (max-width: 520px) {
     .macro-right { flex-wrap: wrap; gap: 8px !important; }
-    .macro-updated { flex-basis: 100%; }
+    .macro-updated { flex-basis: 100%; text-align: left; }
+    .macro-bar { padding: 10px 12px !important; }
+    .macro-left { gap: 10px !important; justify-content: space-between; width: 100%; }
+    .macro-right { width: 100%; }
+    .macro-btn { flex: 1 1 0 !important; display: inline-flex !important; align-items: center; justify-content: center; text-align: center; white-space: nowrap; padding: 5px 6px !important; }
+    .macro-10y { display: none !important; }
+  }
+  .m-company { display: none; }
+  @media (max-width: 520px) {
+    .col-hide { display: none !important; }
+    .desktop-only { display: none !important; }
+    .page-pad { padding-left: 8px !important; padding-right: 8px !important; }
+    .signal-table { min-width: 0 !important; table-layout: auto !important; }
+    .signal-table col { width: auto !important; }
+    .signal-table th, .signal-table td { padding: 6px 6px !important; }
+    .signal-table td { font-size: 12px; }
+    .signal-table th { font-size: 12px !important; }
+    .score-bar { display: none !important; }
+    .signal-table td:nth-child(3) span { font-size: 10px !important; padding: 2px 6px !important; }
+    .m-company { display: block; font-size: 11px; font-weight: 400; color: var(--c-text-dim); max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
   .zebra-table tr:nth-child(even) { background: var(--c-bg-zebra); }
   .zebra-table td:first-child { padding-left: 8px !important; }

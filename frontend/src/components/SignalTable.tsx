@@ -28,6 +28,8 @@ function fmt(n: number, decimals = 2) {
 
 // Ticker, Company, Signal, Entry, Score, Price, Stop, Target, R:R, Sector, actions
 const COL_WIDTHS = [80, 210, 80, 260, 90, 90, 90, 100, 70, 150, 110];
+// Phones (<= 520px) show only Ticker (company under it), Signal, Score, Price and R:R; the rest carries col-hide
+const COL_HIDE = [false, true, false, true, false, false, true, true, false, true, true];
 
 // Порядок: BUY, затем сигналы с подтверждённым паттерном (но без BUY), затем остальные; внутри групп по score ↓
 function signalRank(s: Signal): number {
@@ -168,24 +170,24 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
       )}
 
       {visibleSignals.length > 0 && <div style={styles.wrapper}>
-        <table style={styles.table}>
+        <table style={styles.table} className="signal-table">
           {/* Fixed widths so Watchlist and Market Screener line up regardless of content */}
           <colgroup>
-            {COL_WIDTHS.map((w, i) => <col key={i} style={{ width: w }} />)}
+            {COL_WIDTHS.map((w, i) => <col key={i} style={{ width: w }} className={COL_HIDE[i] ? 'col-hide' : undefined} />)}
           </colgroup>
           <thead>
             <tr style={styles.headerRow}>
               <th style={styles.th}>Ticker</th>
-              <th style={styles.th}>Company</th>
+              <th style={styles.th} className="col-hide">Company</th>
               <th style={styles.th}>Signal</th>
-              <th style={styles.th}>Entry</th>
+              <th style={styles.th} className="col-hide">Entry</th>
               <th style={styles.th}>Score</th>
               <th style={{ ...styles.th, textAlign: 'right' }}>Price</th>
-              <th style={{ ...styles.th, textAlign: 'right' }}>Stop</th>
-              <th style={{ ...styles.th, textAlign: 'right' }}>Target</th>
+              <th style={{ ...styles.th, textAlign: 'right' }} className="col-hide">Stop</th>
+              <th style={{ ...styles.th, textAlign: 'right' }} className="col-hide">Target</th>
               <th style={{ ...styles.th, textAlign: 'right' }}>R:R</th>
-              <th style={styles.th}>Sector</th>
-              <th style={styles.th}></th>
+              <th style={styles.th} className="col-hide">Sector</th>
+              <th style={styles.th} className="col-hide"></th>
             </tr>
           </thead>
           <tbody>
@@ -270,8 +272,9 @@ function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, on
           <span style={{ fontWeight: 600, color: 'var(--c-blue)' }}>{s.ticker}</span>
           {isLoading && <span style={styles.rowSpinner} />}
         </div>
+        <div className="m-company">{s.companyName}</div>
       </td>
-      <td style={{ ...styles.td, color: 'var(--c-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.companyName}>
+      <td className="col-hide" style={{ ...styles.td, color: 'var(--c-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.companyName}>
         {s.companyName}
       </td>
       <td style={styles.td}>
@@ -279,7 +282,7 @@ function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, on
           {s.signal}
         </span>
       </td>
-      <td style={{ ...styles.td, lineHeight: 1.4 }}>
+      <td className="col-hide" style={{ ...styles.td, lineHeight: 1.4 }}>
         {s.entryType
           ? ENTRY_LABEL[s.entryType]
           : s.waitFor
@@ -291,8 +294,8 @@ function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, on
       <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text)', fontWeight: 600 }}>${fmt(s.price)}</td>
       {hasPlan ? (
         <>
-          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-red)', fontWeight: 600 }}>${fmt(s.stopLoss)}</td>
-          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-green)', fontWeight: 600 }}>
+          <td className="col-hide" style={{ ...styles.td, textAlign: 'right', color: 'var(--c-red)', fontWeight: 600 }}>${fmt(s.stopLoss)}</td>
+          <td className="col-hide" style={{ ...styles.td, textAlign: 'right', color: 'var(--c-green)', fontWeight: 600 }}>
             ${fmt(s.takeProfit)}
             {s.takeProfit2 && <div style={{ color: 'var(--c-green-2)', fontSize: 12, fontWeight: 500 }}>↑ ${fmt(s.takeProfit2)}</div>}
           </td>
@@ -302,13 +305,13 @@ function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, on
         </>
       ) : (
         <>
-          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
-          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
+          <td className="col-hide" style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
+          <td className="col-hide" style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
           <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-dim)' }}>—</td>
         </>
       )}
-      <td style={{ ...styles.td, color: 'var(--c-text-2)', fontSize: 13 }}>{s.sector}</td>
-      <td style={{ ...styles.td, whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+      <td className="col-hide" style={{ ...styles.td, color: 'var(--c-text-2)', fontSize: 13 }}>{s.sector}</td>
+      <td className="col-hide" style={{ ...styles.td, whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <div style={{ width: 70 }}>
             {added.has(s.ticker) ? (
@@ -334,7 +337,7 @@ function ScoreMini({ score }: { score: number }) {
   const color = score >= 70 ? '#16a34a' : score >= 50 ? '#ca8a04' : '#6b7280';
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      <div style={{ width: 36, height: 6, background: 'var(--c-line)', borderRadius: 3, overflow: 'hidden' }}>
+      <div className="score-bar" style={{ width: 36, height: 6, background: 'var(--c-line)', borderRadius: 3, overflow: 'hidden' }}>
         <div style={{ width: `${Math.min(score, 100)}%`, height: '100%', background: color, borderRadius: 3 }} />
       </div>
       <span style={{ color, fontWeight: 700, fontSize: 13 }}>{score}</span>

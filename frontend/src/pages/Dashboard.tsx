@@ -83,7 +83,7 @@ export function Dashboard() {
 
       {tab === 'watchlist' && (
         <>
-          <div style={styles.content}>
+          <div style={styles.content} className="page-pad">
             <div style={styles.listHeader}>
               <h2 style={styles.title}>Signals</h2>
               <span style={styles.count}>

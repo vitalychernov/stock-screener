@@ -51,11 +51,11 @@ export function ScreenerPanel() {
   for (const sig of state?.signals ?? []) counts[sig.signal] += 1;
 
   return (
-    <div style={styles.container}>
+    <div style={styles.container} className="page-pad">
       <div style={styles.header}>
         <div>
           <h2 style={styles.title}>Market Screener</h2>
-          <p style={styles.subtitle}>
+          <p style={styles.subtitle} className="desktop-only">
             Сканирует все акции S&P 500. Оставляет те, что растут и находятся у поддержки или недавнего
             максимума, затем оценивает качество компании, динамику цены и состояние рынка.
             Обновляется каждый вечер после закрытия рынка.
