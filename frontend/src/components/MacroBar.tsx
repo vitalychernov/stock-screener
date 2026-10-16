@@ -87,6 +87,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
           {loading && <span style={styles.spinner} />}
           Refresh
         </button>
+        <a href="/logs" style={styles.logoutButton}>Logs</a>
         <button onClick={() => logout()} style={styles.logoutButton} title="Выйти">
           Logout
         </button>
@@ -173,6 +174,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: 6,
     cursor: 'pointer',
     fontSize: 13,
+    textDecoration: 'none',
   },
   button: {
     padding: '5px 14px',
