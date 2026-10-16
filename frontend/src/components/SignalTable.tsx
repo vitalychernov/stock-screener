@@ -26,8 +26,8 @@ function fmt(n: number, decimals = 2) {
   return n.toFixed(decimals);
 }
 
-// Ticker, Signal, Entry, Score, Price, Stop, Target, R:R, Sector, actions
-const COL_WIDTHS = [190, 80, 260, 90, 90, 90, 100, 70, 160, 110];
+// Ticker, Company, Signal, Entry, Score, Price, Stop, Target, R:R, Sector, actions
+const COL_WIDTHS = [80, 210, 80, 260, 90, 90, 90, 100, 70, 150, 110];
 
 // Порядок: BUY, затем сигналы с подтверждённым паттерном (но без BUY), затем остальные; внутри групп по score ↓
 function signalRank(s: Signal): number {
@@ -176,22 +176,24 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
           <thead>
             <tr style={styles.headerRow}>
               <th style={styles.th}>Ticker</th>
+              <th style={styles.th}>Company</th>
               <th style={styles.th}>Signal</th>
               <th style={styles.th}>Entry</th>
               <th style={styles.th}>Score</th>
-              <th style={styles.th}>Price</th>
-              <th style={styles.th}>Stop</th>
-              <th style={styles.th}>Target</th>
-              <th style={styles.th}>R:R</th>
+              <th style={{ ...styles.th, textAlign: 'right' }}>Price</th>
+              <th style={{ ...styles.th, textAlign: 'right' }}>Stop</th>
+              <th style={{ ...styles.th, textAlign: 'right' }}>Target</th>
+              <th style={{ ...styles.th, textAlign: 'right' }}>R:R</th>
               <th style={styles.th}>Sector</th>
               <th style={styles.th}></th>
             </tr>
           </thead>
           <tbody>
-            {!grouped && visibleSignals.map((s) => (
+            {!grouped && visibleSignals.map((s, i) => (
               <SignalRow
                 key={s.ticker}
                 s={s}
+                alt={i % 2 === 1}
                 added={added}
                 inUniverse={universe?.has(s.ticker) ?? false}
                 isLoading={loadingTickers.has(s.ticker)}
@@ -217,10 +219,11 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
                     </div>
                   </td>
                 </tr>
-                {rows.map((s) => (
+                {rows.map((s, i) => (
                   <SignalRow
                     key={s.ticker}
                     s={s}
+                    alt={i % 2 === 1}
                     added={added}
                     inUniverse={universe?.has(s.ticker) ?? false}
                     isLoading={loadingTickers.has(s.ticker)}
@@ -248,6 +251,7 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
 
 interface RowProps {
   s: Signal;
+  alt: boolean;
   added: Set<string>;
   inUniverse: boolean;
   isLoading: boolean;
@@ -256,17 +260,19 @@ interface RowProps {
   onRemove: () => void;
 }
 
-function SignalRow({ s, added, inUniverse, isLoading, onNavigate, onAdd, onRemove }: RowProps) {
+function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, onRemove }: RowProps) {
   // Stop / target / R:R are a trade plan only for BUY or a pattern that formed; otherwise they are hypothetical
   const hasPlan = s.signal === 'BUY' || !!s.setup;
   return (
-    <tr style={{ ...styles.row, opacity: isLoading ? 0.6 : 1 }} onClick={isLoading ? undefined : onNavigate}>
+    <tr style={{ ...styles.row, background: alt ? 'var(--c-bg-zebra)' : undefined, opacity: isLoading ? 0.6 : 1 }} onClick={isLoading ? undefined : onNavigate}>
       <td style={styles.td}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontWeight: 700, color: 'var(--c-text)' }}>{s.ticker}</span>
+          <span style={{ fontWeight: 600, color: 'var(--c-blue)' }}>{s.ticker}</span>
           {isLoading && <span style={styles.rowSpinner} />}
         </div>
-        <div style={{ fontSize: 11, color: 'var(--c-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.companyName}>{s.companyName}</div>
+      </td>
+      <td style={{ ...styles.td, color: 'var(--c-text-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.companyName}>
+        {s.companyName}
       </td>
       <td style={styles.td}>
         <span style={{ ...styles.signalBadge, background: SIGNAL_COLOR[s.signal] }}>
@@ -287,23 +293,23 @@ function SignalRow({ s, added, inUniverse, isLoading, onNavigate, onAdd, onRemov
         }
       </td>
       <td style={styles.td}><ScoreMini score={s.score.total} /></td>
-      <td style={styles.td}>${fmt(s.price)}</td>
+      <td style={{ ...styles.td, textAlign: 'right' }}>${fmt(s.price)}</td>
       {hasPlan ? (
         <>
-          <td style={{ ...styles.td, color: 'var(--c-red)' }}>${fmt(s.stopLoss)}</td>
-          <td style={{ ...styles.td, color: 'var(--c-green)' }}>
+          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-red)' }}>${fmt(s.stopLoss)}</td>
+          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-green)' }}>
             ${fmt(s.takeProfit)}
             {s.takeProfit2 && <div style={{ color: 'var(--c-green-2)', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(s.takeProfit2)}</div>}
           </td>
-          <td style={{ ...styles.td, color: s.riskRewardRatio >= 1.95 ? 'var(--c-green)' : s.riskRewardRatio >= 1.4 ? 'var(--c-amber)' : 'var(--c-red)', fontSize: 12 }}>
+          <td style={{ ...styles.td, textAlign: 'right', color: s.riskRewardRatio >= 1.95 ? 'var(--c-green)' : s.riskRewardRatio >= 1.4 ? 'var(--c-amber)' : 'var(--c-red)', fontSize: 12 }}>
             {fmt(s.riskRewardRatio, 1)}x
           </td>
         </>
       ) : (
         <>
-          <td style={{ ...styles.td, color: 'var(--c-text-faint)' }}>—</td>
-          <td style={{ ...styles.td, color: 'var(--c-text-faint)' }}>—</td>
-          <td style={{ ...styles.td, color: 'var(--c-text-faint)' }}>—</td>
+          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-faint)' }}>—</td>
+          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-faint)' }}>—</td>
+          <td style={{ ...styles.td, textAlign: 'right', color: 'var(--c-text-faint)' }}>—</td>
         </>
       )}
       <td style={{ ...styles.td, color: 'var(--c-text-3)', fontSize: 12 }}>{s.sector}</td>
@@ -342,17 +348,16 @@ function ScoreMini({ score }: { score: number }) {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  wrapper:   { overflowX: 'auto' },
+  wrapper:   { overflowX: 'auto', border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-bg-card)' },
   table:     { width: '100%', minWidth: COL_WIDTHS.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 },
   headerRow: { borderBottom: '1px solid var(--c-line)' },
   th: {
-    padding: '8px 12px',
+    padding: '7px 10px',
     textAlign: 'left',
-    color: 'var(--c-text-muted)',
-    fontWeight: 600,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    color: 'var(--c-text-3)',
+    fontWeight: 500,
+    fontSize: 13,
+    whiteSpace: 'nowrap',
   },
   // Строка-разделитель сектора
   sectorRow: {
@@ -388,12 +393,11 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: 0.5,
   },
   row: {
-    borderBottom: '1px solid var(--c-line-soft)',
     cursor: 'pointer',
     transition: 'background 0.1s',
   },
   td: {
-    padding: '10px 12px',
+    padding: '5px 10px',
     color: 'var(--c-text-2)',
     verticalAlign: 'middle',
   },

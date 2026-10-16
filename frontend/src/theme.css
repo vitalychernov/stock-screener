@@ -2,6 +2,7 @@
 :root {
   color-scheme: light;
   --row-hover: rgba(0, 0, 0, 0.03);
+  --c-bg-zebra: #f5f7fa;
   --c-line-soft: #e8ebf2;
   --c-bg-page: #ffffff;
   --c-bg-sunken: #ffffff;
@@ -56,6 +57,7 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
   --row-hover: rgba(255, 255, 255, 0.03);
+  --c-bg-zebra: #121220;
   --c-line-soft: #1e1e2e;
   --c-bg-page: #0f0f1a;
   --c-bg-sunken: #0b0b14;

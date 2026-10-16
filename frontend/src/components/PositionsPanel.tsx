@@ -242,11 +242,11 @@ export function PositionsPanel() {
                     {/* ── main data row ── */}
                     <tr
                       key={p.ticker}
-                      style={{ ...styles.row, background: (isEditing || isSelling) ? 'var(--c-bg-row-alt2)' : hasExit ? 'var(--c-amber-bg3)' : undefined }}
+                      style={{ ...styles.row, background: (isEditing || isSelling) ? 'var(--c-bg-row-alt2)' : hasExit ? 'var(--c-amber-bg3)' : i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined }}
                     >
                       <td style={{ ...styles.td, color: 'var(--c-text-faint)', fontSize: 12 }}>{i + 1}</td>
                       <td style={styles.td}>
-                        <div style={{ fontWeight: 700, color: 'var(--c-text)' }}>
+                        <div style={{ fontWeight: 600, color: 'var(--c-blue)' }}>
                           {p.ticker}
                           {p.source === 'auto' && <span style={styles.autoBadge}>AUTO</span>}
                         </div>
@@ -468,11 +468,11 @@ export function PositionsPanel() {
               </tr>
             </thead>
             <tbody>
-              {trades.map((t) => {
+              {trades.map((t, i) => {
                 const c = t.pnlDollar >= 0 ? 'var(--c-green)' : 'var(--c-red)';
                 return (
-                  <tr key={t.id} style={styles.row}>
-                    <td style={{ ...styles.td, fontWeight: 700, color: 'var(--c-text)' }}>{t.ticker}</td>
+                  <tr key={t.id} style={{ ...styles.row, background: i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined }}>
+                    <td style={{ ...styles.td, fontWeight: 600, color: 'var(--c-blue)' }}>{t.ticker}</td>
                     <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(t.entryDate)}</td>
                     <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(t.exitDate)}</td>
                     <td style={{ ...styles.td, textAlign: 'right' }}>{t.shares}</td>
@@ -546,9 +546,9 @@ const styles: Record<string, React.CSSProperties> = {
   exitBadge:  { padding: '2px 8px', borderRadius: 3, fontSize: 11, fontWeight: 700, color: '#fff' },
   table:      { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
   headerRow:  { borderBottom: '1px solid var(--c-line)' },
-  th:         { padding: '8px 12px', textAlign: 'left', color: 'var(--c-text-muted)', fontSize: 11, textTransform: 'uppercase', fontWeight: 600, whiteSpace: 'nowrap' },
-  row:        { borderBottom: '1px solid var(--c-line-soft)' },
-  td:         { padding: '10px 12px', color: 'var(--c-text-2)', verticalAlign: 'top', whiteSpace: 'nowrap' },
+  th:         { padding: '7px 10px', textAlign: 'left', color: 'var(--c-text-3)', fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap' },
+  row:        {},
+  td:         { padding: '6px 10px', color: 'var(--c-text-2)', verticalAlign: 'top', whiteSpace: 'nowrap' },
   summaryRow: { borderTop: '2px solid var(--c-line)', background: 'var(--c-bg-row-alt)' },
   summaryLabel: { padding: '10px 12px', color: 'var(--c-text-muted)', fontSize: 12, fontWeight: 600 },
   summaryCell:  { padding: '10px 12px', color: 'var(--c-text-2)', fontSize: 13 },
