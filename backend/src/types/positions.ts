@@ -11,6 +11,7 @@ export interface ClosedTrade {
   notes?:     string;
   source?:    'auto' | 'manual';
   sector?:    string;
+  entryType?: 'BREAKOUT' | 'PULLBACK' | 'RECOVERY';
 }
 
 export interface PartialExit {
@@ -33,6 +34,7 @@ export interface OpenPosition {
   partialExits:    PartialExit[];
   source?:         'auto' | 'manual';
   sector?:         string;
+  entryType?:      'BREAKOUT' | 'PULLBACK' | 'RECOVERY';  // pattern the entry was based on
 }
 
 export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT';

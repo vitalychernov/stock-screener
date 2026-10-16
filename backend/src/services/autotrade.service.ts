@@ -160,6 +160,7 @@ export async function fillPendingOrders(
       partialExits:    [],
       source:          'auto',
       sector,
+      entryType:       signal.entryType ?? undefined,
     };
 
     await openPosition(position);
