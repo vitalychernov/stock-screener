@@ -308,4 +308,16 @@ export interface FunnelEntry {
   buys:       string[];
   nearMisses: { ticker: string; sector: string; score: number; rr: number; waitFor: string | null }[];
   setups?:    Record<SetupName, SetupStats>;
+  orders?:    OrderRecord[];
+}
+
+export interface OrderRecord {
+  ticker:  string;
+  setup:   SetupName | null;
+  limit:   number;
+  status:  'PENDING' | 'FILLED' | 'SKIPPED' | 'EXPIRED';
+  reason?: string;
+  open?:   number;
+  low?:    number;
+  fill?:   number;
 }
