@@ -26,6 +26,8 @@ const DAY_COLS: { w: number; hide?: boolean }[] = [
   { w: 115 }, { w: 105, hide: true }, { w: 115 }, { w: 90, hide: true }, { w: 105 }, { w: 120, hide: true }, { w: 140 },
 ];
 
+const DAYS_WIDTH = DAY_COLS.reduce((sum, c) => sum + c.w, 0);
+
 function SetupTable({ data }: { data: Record<SetupName, SetupStats> }) {
   return (
     <div style={{ overflowX: 'auto' }}>
@@ -126,7 +128,7 @@ export function Funnel() {
 
   return (
     <div style={styles.page}>
-      <div style={styles.header}>
+      <div style={{ ...styles.header, maxWidth: DAYS_WIDTH }}>
         <Link to="/" style={styles.back}>← Dashboard</Link>
         <h2 style={styles.title}>Statistics</h2>
         <div style={styles.actions}>
@@ -144,7 +146,7 @@ export function Funnel() {
 
           <div style={styles.section}>По дням</div>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ ...styles.table, tableLayout: 'fixed', width: DAY_COLS.reduce((sum, c) => sum + c.w, 0) }} className="history-table stat-days">
+            <table style={{ ...styles.table, tableLayout: 'fixed', width: DAYS_WIDTH }} className="history-table stat-days">
               <colgroup>
                 {DAY_COLS.map((c, i) => <col key={i} style={{ width: c.w }} className={c.hide ? 'col-hide' : undefined} />)}
               </colgroup>
