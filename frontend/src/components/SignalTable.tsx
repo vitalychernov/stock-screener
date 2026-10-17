@@ -28,8 +28,8 @@ function fmt(n: number, decimals = 2) {
 
 // Ticker, Company, Signal, Entry, Score, Price, Stop, Target, R:R, Sector, actions
 const COL_WIDTHS = [80, 210, 80, 260, 90, 90, 90, 100, 70, 150, 110];
-// Phones (<= 520px) show only Ticker (company under it), Signal, Score, Price and R:R; the rest carries col-hide
-const COL_HIDE = [false, true, false, true, false, false, true, true, false, true, true];
+// Phones (<= 520px) hide Company, Entry, Sector and actions; the table scrolls sideways with Ticker frozen
+const COL_HIDE = [false, true, false, true, false, false, false, false, false, true, true];
 
 // Порядок: BUY, затем сигналы с подтверждённым паттерном (но без BUY), затем остальные; внутри групп по score ↓
 function signalRank(s: Signal): number {
@@ -183,8 +183,8 @@ export function SignalTable({ signals, showAddTicker = false }: Props) {
               <th style={styles.th} className="col-hide">Entry</th>
               <th style={styles.th}>Score</th>
               <th style={styles.th}>Price</th>
-              <th style={styles.th} className="col-hide">Stop</th>
-              <th style={styles.th} className="col-hide">Target</th>
+              <th style={styles.th}>Stop</th>
+              <th style={styles.th}>Target</th>
               <th style={styles.th}>R:R</th>
               <th style={styles.th} className="col-hide">Sector</th>
               <th style={styles.th} className="col-hide"></th>
@@ -266,7 +266,7 @@ function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, on
   // Stop / target / R:R are a trade plan only for BUY or a pattern that formed; otherwise they are hypothetical
   const hasPlan = s.signal === 'BUY' || !!s.setup;
   return (
-    <tr style={{ ...styles.row, background: alt ? 'var(--c-bg-zebra)' : undefined, opacity: isLoading ? 0.6 : 1 }} onClick={isLoading ? undefined : onNavigate}>
+    <tr className={alt ? 'alt' : undefined} style={{ ...styles.row, background: alt ? 'var(--c-bg-zebra)' : undefined, opacity: isLoading ? 0.6 : 1 }} onClick={isLoading ? undefined : onNavigate}>
       <td style={styles.td}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontWeight: 600, color: 'var(--c-blue)' }}>{s.ticker}</span>
@@ -294,8 +294,8 @@ function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, on
       <td style={{ ...styles.td, color: 'var(--c-text)', fontWeight: 600 }}>${fmt(s.price)}</td>
       {hasPlan ? (
         <>
-          <td className="col-hide" style={{ ...styles.td, color: 'var(--c-red)', fontWeight: 600 }}>${fmt(s.stopLoss)}</td>
-          <td className="col-hide" style={{ ...styles.td, color: 'var(--c-green)', fontWeight: 600 }}>
+          <td style={{ ...styles.td, color: 'var(--c-red)', fontWeight: 600 }}>${fmt(s.stopLoss)}</td>
+          <td style={{ ...styles.td, color: 'var(--c-green)', fontWeight: 600 }}>
             ${fmt(s.takeProfit)}
             {s.takeProfit2 && <div style={{ color: 'var(--c-green-2)', fontSize: 12, fontWeight: 500 }}>↑ ${fmt(s.takeProfit2)}</div>}
           </td>
@@ -305,8 +305,8 @@ function SignalRow({ s, alt, added, inUniverse, isLoading, onNavigate, onAdd, on
         </>
       ) : (
         <>
-          <td className="col-hide" style={{ ...styles.td, color: 'var(--c-text-dim)' }}>—</td>
-          <td className="col-hide" style={{ ...styles.td, color: 'var(--c-text-dim)' }}>—</td>
+          <td style={{ ...styles.td, color: 'var(--c-text-dim)' }}>—</td>
+          <td style={{ ...styles.td, color: 'var(--c-text-dim)' }}>—</td>
           <td style={{ ...styles.td, color: 'var(--c-text-dim)' }}>—</td>
         </>
       )}

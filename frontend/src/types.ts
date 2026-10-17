@@ -281,3 +281,31 @@ export interface ScreenerState {
   error: string | null;
   source: 'finviz' | null;
 }
+
+export type SetupName = 'BREAKOUT' | 'PULLBACK' | 'RECOVERY';
+
+export interface SetupStats {
+  matched:  number;
+  buy:      number;
+  rr:       number;
+  score:    number;
+  earnings: number;
+  screen:   number;
+}
+
+export interface FunnelEntry {
+  date:       string;
+  vix:        number;
+  riskOn:     boolean;
+  universe:   number | null;
+  candidates: number;
+  analyzed:   number;
+  buy:        number;
+  hold:       number;
+  skip:       number;
+  strong:     number;
+  strongRrBelow2: number;
+  buys:       string[];
+  nearMisses: { ticker: string; sector: string; score: number; rr: number; waitFor: string | null }[];
+  setups?:    Record<SetupName, SetupStats>;
+}

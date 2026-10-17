@@ -28,12 +28,22 @@ style.textContent = `
     .col-hide { display: none !important; }
     .desktop-only { display: none !important; }
     .page-pad { padding-left: 8px !important; padding-right: 8px !important; }
-    .signal-table { min-width: 0 !important; table-layout: auto !important; }
+    .signal-table { min-width: 560px !important; table-layout: auto !important; }
     .signal-table col { width: auto !important; }
+    .signal-table td { white-space: nowrap; }
+    .signal-table th:first-child, .signal-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--c-bg-page); }
+    .signal-table th:first-child { background: var(--c-bg-head); }
+    .signal-table tr.alt td:first-child { background: var(--c-bg-zebra); }
     .signal-table th, .signal-table td { padding: 6px 6px !important; }
     .signal-table td { font-size: 12px; }
     .signal-table th { font-size: 12px !important; }
     .score-bar { display: none !important; }
+    .sticky-col { position: sticky; left: 0; z-index: 1; background: var(--row-bg, var(--c-bg-page)); }
+    th.sticky-col { background: var(--c-bg-head); }
+    .history-table td { white-space: nowrap; }
+    .stat-days { width: 100% !important; table-layout: fixed !important; }
+    .stat-days col { width: auto !important; }
+    .near-wrap { overflow-x: auto; }
     .signal-table td:nth-child(3) span { font-size: 10px !important; padding: 2px 6px !important; }
     .m-company { display: block; font-size: 11px; font-weight: 400; color: var(--c-text-dim); max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
