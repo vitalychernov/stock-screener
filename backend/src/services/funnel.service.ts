@@ -74,6 +74,18 @@ export async function logFunnel(): Promise<FunnelEntry | null> {
         waitFor: s.waitFor,
       })),
     setups:     countSetups(signals),
+    strongList: strong.map((s) => ({
+      ticker:    s.ticker,
+      signal:    s.signal,
+      setup:     s.setup,
+      blockedBy: s.blockedBy,
+      score:     s.score.total,
+      rr:        parseFloat(s.riskRewardRatio.toFixed(2)),
+      price:     s.price,
+      stop:      s.stopLoss,
+      target:    s.takeProfit,
+      waitFor:   s.waitFor,
+    })),
   };
 
   try {
