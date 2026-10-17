@@ -91,6 +91,7 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
           Refresh
         </button>
         <ThemeToggle />
+        <a href="/funnel" style={styles.logoutButton} className="macro-btn">Stats</a>
         <a href="/logs" style={styles.logoutButton} className="macro-btn">Logs</a>
         <button onClick={() => logout()} style={{ ...styles.logoutButton, ...styles.signOutButton }} className="macro-btn" title="Выйти">
           Sign out

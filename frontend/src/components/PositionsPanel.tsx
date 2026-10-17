@@ -216,8 +216,8 @@ export function PositionsPanel() {
           <table style={styles.table}>
             <thead>
               <tr style={styles.headerRow}>
-                <th style={styles.th}>#</th>
-                <th style={styles.th}>Ticker</th>
+                <th style={styles.th} className="col-hide">#</th>
+                <th style={styles.th} className="sticky-col">Ticker</th>
                 <th style={styles.th}>Setup</th>
                 <th style={styles.th}>Date</th>
                 <th style={styles.th}>Shares</th>
@@ -243,16 +243,17 @@ export function PositionsPanel() {
                 const isEditing = rowAction?.ticker === p.ticker && rowAction?.type === 'edit';
                 const isSelling = rowAction?.ticker === p.ticker && rowAction?.type === 'sell';
                 const menuOpen  = openMenu === p.ticker;
+                const rowBg     = (isEditing || isSelling) ? 'var(--c-bg-row-alt2)' : hasExit ? 'var(--c-amber-bg3)' : i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined;
 
                 return (
                   <>
                     {/* ── main data row ── */}
                     <tr
                       key={p.ticker}
-                      style={{ ...styles.row, background: (isEditing || isSelling) ? 'var(--c-bg-row-alt2)' : hasExit ? 'var(--c-amber-bg3)' : i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined }}
+                      style={{ ...styles.row, background: rowBg, ['--row-bg' as string]: rowBg }}
                     >
-                      <td style={{ ...styles.td, color: 'var(--c-text-faint)', fontSize: 12 }}>{i + 1}</td>
-                      <td style={styles.td}>
+                      <td className="col-hide" style={{ ...styles.td, color: 'var(--c-text-faint)', fontSize: 12 }}>{i + 1}</td>
+                      <td className="sticky-col" style={styles.td}>
                         <div style={{ fontWeight: 600, color: 'var(--c-blue)' }}>
                           {p.ticker}
                           {p.source === 'auto' && <span style={styles.autoBadge}>AUTO</span>}
@@ -465,7 +466,7 @@ export function PositionsPanel() {
           <table style={{ ...styles.table, width: 'auto', marginTop: 0 }} className="history-table">
             <thead>
               <tr style={styles.headerRow}>
-                <th style={styles.th}>Ticker</th>
+                <th style={styles.th} className="sticky-col">Ticker</th>
                 <th style={styles.th}>Setup</th>
                 <th style={styles.th}>Entry Date</th>
                 <th style={styles.th}>Exit Date</th>
@@ -480,8 +481,8 @@ export function PositionsPanel() {
               {trades.map((t, i) => {
                 const c = t.pnlDollar >= 0 ? 'var(--c-green)' : 'var(--c-red)';
                 return (
-                  <tr key={t.id} style={{ ...styles.row, background: i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined }}>
-                    <td style={{ ...styles.td, fontWeight: 600, color: 'var(--c-blue)' }}>{t.ticker}</td>
+                  <tr key={t.id} style={{ ...styles.row, background: i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined, ['--row-bg' as string]: i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined }}>
+                    <td className="sticky-col" style={{ ...styles.td, fontWeight: 600, color: 'var(--c-blue)' }}>{t.ticker}</td>
                     <td style={styles.td}>{t.entryType ? ENTRY_LABEL[t.entryType] : <span style={{ color: 'var(--c-text-dim)' }}>—</span>}</td>
                     <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(t.entryDate)}</td>
                     <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(t.exitDate)}</td>

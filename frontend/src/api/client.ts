@@ -1,4 +1,4 @@
-import { AiVerdict, MacroState, Signal, SignalsResponse, StockDetail } from '../types';
+import { AiVerdict, FunnelEntry, MacroState, Signal, SignalsResponse, StockDetail } from '../types';
 import { getToken, clearToken } from '../auth';
 
 const BASE = import.meta.env.VITE_API_URL ?? '';
@@ -38,6 +38,11 @@ export interface LogLine {
 
 export async function fetchLogs(): Promise<{ lines: LogLine[] }> {
   return get('/logs?limit=1000');
+}
+
+export async function fetchFunnel(): Promise<FunnelEntry[]> {
+  const d = await get<{ entries: FunnelEntry[] }>('/funnel');
+  return d.entries;
 }
 
 export async function fetchMacro(): Promise<MacroState> {

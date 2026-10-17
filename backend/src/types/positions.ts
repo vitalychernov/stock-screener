@@ -50,7 +50,7 @@ export interface ExitSignal {
 
 export interface PositionAdvisory {
   recommendedStop:  number | null;   // trailing stop suggestion (null = no change needed)
-  stopReason:       string  | null;  // e.g. "+1R reached — raise to breakeven"
+  stopReason:       string  | null;  // e.g. "+1.5R достигнуто — стоп в безубыток"
   partialAvailable: boolean;         // true when price ≥ entry + 1R and shares > 1
 }
 
