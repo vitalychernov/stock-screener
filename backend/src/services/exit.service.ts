@@ -85,12 +85,12 @@ export function computeAdvisory(
   if (gain >= 2 * oneR) {
     // +2R reached: lock in at least +1R
     trailing = Math.max(trailing, position.entryPrice + oneR);
-    stopReason = `+2R reached — lock in +1R profit`;
+    stopReason = `+2R достигнуто — фиксируем +1R прибыли`;
   } else if (gain >= 1.5 * oneR) {
     // +1.5R reached: raise to breakeven minimum
     // (not +1R — gives price room to retest entry before continuation)
     trailing = Math.max(trailing, position.entryPrice);
-    stopReason = `+1.5R reached — raise to breakeven`;
+    stopReason = `+1.5R достигнуто — стоп в безубыток`;
   }
 
   // Must be above current stop by at least 0.5% of entry price to be worth showing

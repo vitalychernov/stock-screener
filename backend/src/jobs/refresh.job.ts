@@ -8,7 +8,7 @@ import { fetchFundamentals } from '../services/fundamentals.service';
 import { fetchPriceData } from '../services/price.service';
 import { generateSignal } from '../services/signal.service';
 import { runScreenerPipeline } from './screener.job';
-import { notifyDailySummary, notifyRunSummary } from '../services/telegram.service';
+import { notifyDailySummary } from '../services/telegram.service';
 import { checkExitSignal, computeAdvisory } from '../services/exit.service';
 import { runAutoTrade, startAutoTradeJobs } from '../services/autotrade.service';
 import { logFunnel, isFridayNY, sendWeeklySummary } from '../services/funnel.service';
@@ -116,10 +116,7 @@ async function runRefreshThenScreener(notify: boolean, autoTrade = false): Promi
   if (autoTrade) {
     const entry = await logFunnel();
     await runAutoTrade();
-    if (entry && config.autoTrade === 'paper') {
-      await notifyRunSummary(entry);
-      if (isFridayNY()) await sendWeeklySummary();
-    }
+    if (entry && config.autoTrade === 'paper' && isFridayNY()) await sendWeeklySummary();
   }
 
   if (notify && config.autoTrade !== 'paper') {

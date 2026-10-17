@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Signal, FunnelEntry, SetupStats } from '../types';
+import { Signal } from '../types';
 import { PositionWithStatus, OpenPosition, ClosedTrade, ExitReason } from '../types/positions';
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -33,18 +33,25 @@ const ENTRY_NAME = { PULLBACK: 'Откат', BREAKOUT: 'Пробой', RECOVERY:
 
 export async function notifyAutoBuy(pos: OpenPosition, score: number, signalPrice?: number): Promise<void> {
   const text = [
-    `🟢 <b>BUY ${pos.ticker}</b> (paper)` + (pos.entryType ? ` · ${ENTRY_NAME[pos.entryType]}` : ''),
+    `🟢 <b>BUY ${pos.ticker}</b>` + (pos.entryType ? ` · ${ENTRY_NAME[pos.entryType]}` : ''),
     `${pos.shares} шт. × $${pos.entryPrice.toFixed(2)} = $${(pos.shares * pos.entryPrice).toFixed(0)} · Score ${score}`,
     `Stop $${pos.stopLoss.toFixed(2)} · TP $${pos.takeProfit.toFixed(2)}` + (signalPrice ? ` · сигнал $${signalPrice.toFixed(2)}` : ''),
   ].join('\n');
   await sendMessage(text);
 }
 
+const EXIT_NAME: Record<ExitReason, string> = {
+  TAKE_PROFIT:          'тейк-профит',
+  STOP_LOSS:            'стоп-лосс',
+  STRUCTURAL_BREAKDOWN: 'слом тренда',
+  TIME_EXIT:            'выход по времени',
+};
+
 export async function notifyAutoSell(trade: ClosedTrade, reason: ExitReason): Promise<void> {
   const emoji = trade.pnlDollar >= 0 ? '✅' : '🛑';
   const sign  = trade.pnlDollar >= 0 ? '+' : '-';
   const text  = [
-    `${emoji} <b>SELL ${trade.ticker}</b> (paper) · ${reason}`,
+    `${emoji} <b>SELL ${trade.ticker}</b> · ${EXIT_NAME[reason]}`,
     `${trade.shares} шт. · $${trade.entryPrice.toFixed(2)} → $${trade.exitPrice.toFixed(2)}`,
     `P&L ${sign}$${Math.abs(trade.pnlDollar).toFixed(2)} (${sign}${Math.abs(trade.pnlPct).toFixed(1)}%)`,
   ].join('\n');
@@ -52,64 +59,28 @@ export async function notifyAutoSell(trade: ClosedTrade, reason: ExitReason): Pr
 }
 
 export async function notifyTrailUpdate(ticker: string, oldStop: number, newStop: number, reason: string): Promise<void> {
-  await sendMessage(`📈 <b>${ticker}</b> trailing stop $${oldStop.toFixed(2)} → $${newStop.toFixed(2)} · ${reason}`);
+  await sendMessage(`📈 <b>${ticker}</b> trailing stop $${oldStop.toFixed(2)} → $${newStop.toFixed(2)}` + (reason ? ` · ${reason}` : ''));
 }
-
-const SETUP_NAMES: [keyof NonNullable<FunnelEntry['setups']>, string][] = [
-  ['PULLBACK', 'Откат'], ['BREAKOUT', 'Пробой'], ['RECOVERY', 'Отскок'],
-];
 
 const fmtDay = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
 const fmtUsd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-function setupLines(setups: NonNullable<FunnelEntry['setups']>): string[] {
-  return SETUP_NAMES.map(([key, name]) => {
-    const s: SetupStats = setups[key];
-    const parts = [
-      s.buy      ? `BUY ${s.buy}`           : '',
-      s.rr       ? `R:R ${s.rr}`            : '',
-      s.score    ? `score ${s.score}`       : '',
-      s.earnings ? `отчёт ${s.earnings}`    : '',
-      s.screen   ? `фундамент ${s.screen}`  : '',
-    ].filter(Boolean);
-    return `${name} ${s.matched}` + (parts.length ? `: ${parts.join(' · ')}` : '');
-  });
-}
-
-// Evening heartbeat: the run happened, and what each entry pattern found
-export async function notifyRunSummary(e: FunnelEntry): Promise<void> {
-  const buys = e.buy > 0 ? `BUY ${e.buy} (${e.buys.join(', ')})` : 'BUY 0';
-  const lines = [
-    `📋 <b>Прогон ${fmtDay(e.date)}</b>: ${e.candidates} кандидатов из ${e.universe ?? '—'} · ${buys}`,
-    ...(e.setups ? setupLines(e.setups) : []),
-  ];
-  await sendMessage(lines.join('\n'));
-}
-
 export async function notifyWeeklySummary(w: {
   from: string;
   to: string;
-  runs: number;
-  daysWithBuy: number;
-  buyTickers: string[];
-  setups: NonNullable<FunnelEntry['setups']>;
-  closed: ClosedTrade[];
-  opened: number;
-  portfolio: { capital: number; equity: number; cash: number; positions: number; openRiskPct: number; maxOpenRiskPct: number };
+  buys: string[];
+  open: string[];
+  portfolio: { capital: number; equity: number };
 }): Promise<void> {
-  const pnl  = w.closed.reduce((sum, t) => sum + t.pnlDollar, 0);
-  const wins = w.closed.filter((t) => t.pnlDollar > 0).length;
   const ret  = ((w.portfolio.equity - w.portfolio.capital) / w.portfolio.capital) * 100;
-  const sign = (n: number) => (n >= 0 ? '+' : '-');
-  const tickers = w.buyTickers.length ? ` (${w.buyTickers.slice(0, 10).join(', ')})` : '';
+  const sign = ret >= 0 ? '+' : '-';
+  const list = (t: string[]) => (t.length ? ` (${t.join(', ')})` : '');
 
   const lines = [
-    `📊 <b>Неделя ${fmtDay(w.from)}–${fmtDay(w.to)}</b> (paper)`,
-    `Прогонов: ${w.runs} · дней с BUY: ${w.daysWithBuy} · BUY-сигналов: ${w.buyTickers.length}${tickers}`,
-    ...setupLines(w.setups),
-    `Сделки: открыто ${w.opened} · закрыто ${w.closed.length}` +
-      (w.closed.length ? `, в плюс ${wins}, P&L ${sign(pnl)}${fmtUsd(Math.abs(pnl))}` : ''),
-    `Счёт: ${fmtUsd(w.portfolio.equity)} (${sign(ret)}${Math.abs(ret).toFixed(1)}%) · кэш ${fmtUsd(w.portfolio.cash)} · позиций ${w.portfolio.positions} · риск ${w.portfolio.openRiskPct.toFixed(1)}% из ${w.portfolio.maxOpenRiskPct}%`,
+    `📊 <b>Неделя ${fmtDay(w.from)}–${fmtDay(w.to)}</b>`,
+    `BUY-сигналов: ${w.buys.length}${list(w.buys)}`,
+    `Открыто позиций: ${w.open.length}${list(w.open)}`,
+    `Счёт: ${fmtUsd(w.portfolio.equity)} (${sign}${Math.abs(ret).toFixed(1)}%)`,
   ];
   await sendMessage(lines.join('\n'));
 }

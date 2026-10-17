@@ -88,32 +88,17 @@ export async function logFunnel(): Promise<FunnelEntry | null> {
 
 export const isFridayNY = () => new Date().toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short' }) === 'Fri';
 
-// Last 7 calendar days: funnel rows, auto trades opened / closed, paper account
+// Last 7 calendar days: BUY signals, open auto positions, paper account
 export async function sendWeeklySummary(): Promise<void> {
   const to   = nyDate();
   const from = nyDate(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000));
-  const inWeek = (iso: string) => nyDate(new Date(iso)) >= from;
 
   const entries = (await loadFunnel()).filter((e) => e.date >= from && e.date <= to);
-  const setups  = emptySetups();
-  for (const e of entries) {
-    if (!e.setups) continue;
-    for (const k of SETUPS) {
-      for (const f of Object.keys(setups[k]) as (keyof SetupStats)[]) setups[k][f] += e.setups[k][f];
-    }
-  }
-  const closed = cache.trades.filter((t) => t.source === 'auto' && inWeek(t.exitDate));
-  const opened = [...cache.positions, ...cache.trades].filter((p) => p.source === 'auto' && inWeek(p.entryDate)).length;
-
   await notifyWeeklySummary({
     from,
     to,
-    runs:        entries.length,
-    daysWithBuy: entries.filter((e) => e.buy > 0).length,
-    buyTickers:  [...new Set(entries.flatMap((e) => e.buys))],
-    setups,
-    closed,
-    opened,
-    portfolio:   paperPortfolio(),
+    buys:      [...new Set(entries.flatMap((e) => e.buys))],
+    open:      cache.positions.filter((p) => p.source === 'auto').map((p) => p.ticker),
+    portfolio: paperPortfolio(),
   });
 }
