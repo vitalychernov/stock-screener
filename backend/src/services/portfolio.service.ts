@@ -51,6 +51,9 @@ export async function closePosition(ticker: string, price: number, notes?: strin
   const pnlDollar = parseFloat(((exitPrice - pos.entryPrice) * shares).toFixed(2));
   const pnlPct    = parseFloat((((exitPrice - pos.entryPrice) / pos.entryPrice) * 100).toFixed(2));
 
+  const entryDay = new Date(pos.entryDate).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  const held     = cache.prices.get(ticker)?.priceHistory.filter((b) => b.date >= entryDay) ?? [];
+
   const trade: ClosedTrade = {
     id:         `${ticker}_${Date.now()}`,
     ticker,
@@ -65,6 +68,8 @@ export async function closePosition(ticker: string, price: number, notes?: strin
     source:     pos.source,
     sector:     pos.sector,
     entryType:  pos.entryType,
+    maxPrice:   held.length ? Math.max(...held.map((b) => b.high)) : undefined,
+    minPrice:   held.length ? Math.min(...held.map((b) => b.low)) : undefined,
   };
 
   cache.trades.unshift(trade);  // newest first

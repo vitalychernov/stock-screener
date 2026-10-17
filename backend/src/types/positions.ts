@@ -12,6 +12,8 @@ export interface ClosedTrade {
   source?:    'auto' | 'manual';
   sector?:    string;
   entryType?: 'BREAKOUT' | 'PULLBACK' | 'RECOVERY';
+  maxPrice?:  number;   // highest high while the position was open
+  minPrice?:  number;   // lowest low while the position was open
 }
 
 export interface PartialExit {

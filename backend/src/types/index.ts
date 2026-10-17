@@ -139,6 +139,39 @@ export interface FunnelEntry {
   nearMisses: { ticker: string; sector: string; score: number; rr: number; waitFor: string | null }[];
   // per pattern: how many names matched it and what stopped the rest (absent in entries before this field existed)
   setups?: Record<'BREAKOUT' | 'PULLBACK' | 'RECOVERY', SetupStats>;
+  // every strong name of the day, to check later whether the filters cut winners (absent in older entries)
+  strongList?: StrongCandidate[];
+  // limit orders produced by this evening's BUY signals and what became of them (absent in older entries)
+  orders?: OrderRecord[];
+}
+
+export interface StrongCandidate {
+  ticker:    string;
+  signal:    SignalType;
+  setup:     EntryType;
+  blockedBy: SetupBlock;
+  score:     number;
+  rr:        number;
+  price:     number;
+  stop:      number;
+  target:    number;
+  waitFor:   string | null;
+}
+
+export interface OrderRecord {
+  ticker:  string;
+  setup:   EntryType;
+  limit:   number;
+  close:   number;   // signal close
+  stop:    number;
+  target:  number;
+  status:  'PENDING' | 'FILLED' | 'SKIPPED' | 'EXPIRED';
+  reason?: string;
+  day?:    string;   // session the order was settled in (America/New_York)
+  open?:   number;   // that session's bar
+  high?:   number;
+  low?:    number;
+  fill?:   number;
 }
 
 export interface SetupStats {

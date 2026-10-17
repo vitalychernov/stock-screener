@@ -9,6 +9,7 @@ import { fetchPriceData } from './price.service';
 import { toGicsSector } from '../data/industry-sectors';
 import { openPosition, closePosition, savePositions, loadPending, savePending } from './portfolio.service';
 import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate } from './telegram.service';
+import { recordOrders, resolveOrder } from './order-log.service';
 
 const TZ = 'America/New_York';
 const COOLDOWN_DAYS = 5;
@@ -19,6 +20,9 @@ const autoPositions = () => cache.positions.filter((p) => p.source === 'auto');
 // Last daily bar must be today's — otherwise the market is closed (holiday) and the price is stale
 const marketOpenToday = (p: PriceData) =>
   p.priceHistory[p.priceHistory.length - 1]?.date === new Date().toLocaleDateString('en-CA', { timeZone: TZ });
+
+type Bar = PriceData['priceHistory'][number];
+const barInfo = (b?: Bar) => (b ? { day: b.date, open: b.open, high: b.high, low: b.low } : {});
 
 function portfolioState() {
   const open     = autoPositions();
@@ -72,6 +76,8 @@ export function limitPrice(signal: Signal): number {
 export async function queueAutoBuys(): Promise<void> {
   for (const old of await loadPending()) {
     console.log(`[autotrade] EXPIRED ${old.ticker}: limit $${limitPrice(old).toFixed(2)} not reached`);
+    const bars = cache.prices.get(old.ticker)?.priceHistory;
+    await resolveOrder(old.ticker, { status: 'EXPIRED', reason: 'limit not reached', ...barInfo(bars?.[bars.length - 1]) });
   }
   const candidates = new Map<string, Signal>();
   for (const s of [...cache.signals, ...cache.screener.signals]) {
@@ -79,6 +85,10 @@ export async function queueAutoBuys(): Promise<void> {
   }
   const queue = [...candidates.values()].sort((a, b) => b.score.total - a.score.total);
   await savePending(queue);
+  await recordOrders(
+    new Date().toLocaleDateString('en-CA', { timeZone: TZ }),
+    queue.map((s) => ({ ticker: s.ticker, setup: s.entryType, limit: limitPrice(s), close: s.price, stop: s.stopLoss, target: s.takeProfit, status: 'PENDING' as const })),
+  );
   for (const s of queue) {
     console.log(`[autotrade] ORDER ${s.ticker}: limit $${limitPrice(s).toFixed(2)} (close $${s.price.toFixed(2)}, stop $${s.stopLoss.toFixed(2)}, target $${s.takeProfit.toFixed(2)})`);
   }
@@ -100,11 +110,14 @@ export async function fillPendingOrders(
     cache.trades.filter((t) => Date.now() - new Date(t.exitDate).getTime() < COOLDOWN_DAYS * DAY_MS).map((t) => t.ticker),
   );
   const working: Signal[] = [];
-  const skip = (s: Signal, reason: string) => console.log(`[autotrade] SKIP ${s.ticker}: ${reason}`);
+  const skip = async (s: Signal, reason: string, bar?: Bar) => {
+    console.log(`[autotrade] SKIP ${s.ticker}: ${reason}`);
+    await resolveOrder(s.ticker, { status: 'SKIPPED', reason, ...barInfo(bar) });
+  };
 
   for (const signal of queue) {
-    if (held.has(signal.ticker)) { skip(signal, 'already in positions'); continue; }
-    if (cooldown.has(signal.ticker)) { skip(signal, `closed less than ${COOLDOWN_DAYS} days ago`); continue; }
+    if (held.has(signal.ticker)) { await skip(signal, 'already in positions'); continue; }
+    if (cooldown.has(signal.ticker)) { await skip(signal, `closed less than ${COOLDOWN_DAYS} days ago`); continue; }
 
     let price: PriceData;
     try {
@@ -119,16 +132,16 @@ export async function fillPendingOrders(
 
     const bar   = price.priceHistory[price.priceHistory.length - 1];
     const limit = limitPrice(signal);
-    if (bar.open <= signal.stopLoss) { skip(signal, `opened $${bar.open.toFixed(2)} below stop $${signal.stopLoss.toFixed(2)}`); continue; }
+    if (bar.open <= signal.stopLoss) { await skip(signal, `opened $${bar.open.toFixed(2)} below stop $${signal.stopLoss.toFixed(2)}`, bar); continue; }
     const fill = bar.open <= limit ? bar.open : bar.low <= limit ? limit : null;
     if (fill === null) { working.push(signal); continue; }
 
     const state = portfolioState();
-    if (state.open.length >= config.maxPositions) { skip(signal, `max ${config.maxPositions} positions`); continue; }
+    if (state.open.length >= config.maxPositions) { await skip(signal, `max ${config.maxPositions} positions`, bar); continue; }
 
     const sector = toGicsSector(signal.sector || 'Unknown');
     if (state.open.filter((p) => (p.sector || 'Unknown') === sector).length >= config.maxPerSector) {
-      skip(signal, `already ${config.maxPerSector} positions in ${sector}`);
+      await skip(signal, `already ${config.maxPerSector} positions in ${sector}`, bar);
       continue;
     }
 
@@ -138,11 +151,11 @@ export async function fillPendingOrders(
       Math.floor(state.cash / fill),
       Math.floor((state.equity * config.maxPositionPct) / 100 / fill),
     );
-    if (shares < 1) { skip(signal, `not enough cash for one share at $${fill.toFixed(2)}`); continue; }
+    if (shares < 1) { await skip(signal, `not enough cash for one share at $${fill.toFixed(2)}`, bar); continue; }
 
     const newRisk = (fill - signal.stopLoss) * shares;
     if (((state.openRisk + newRisk) / state.equity) * 100 > config.maxOpenRiskPct) {
-      skip(signal, `open risk would exceed ${config.maxOpenRiskPct}%`);
+      await skip(signal, `open risk would exceed ${config.maxOpenRiskPct}%`, bar);
       continue;
     }
 
@@ -164,6 +177,7 @@ export async function fillPendingOrders(
     };
 
     await openPosition(position);
+    await resolveOrder(signal.ticker, { status: 'FILLED', fill, ...barInfo(bar) });
     held.add(signal.ticker);
     await notifyAutoBuy(position, signal.score.total, signal.price);
     console.log(`[autotrade] BUY ${signal.ticker} x${shares} @ ${fill.toFixed(2)} (limit ${limit.toFixed(2)}, signal ${signal.price.toFixed(2)})`);
