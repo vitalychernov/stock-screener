@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchFunnel } from '../api/client';
+import { fetchFunnel, fetchPositions, fetchTradeHistory } from '../api/client';
 import { FunnelEntry, SetupName, SetupStats } from '../types';
 
 const SETUPS: { key: SetupName; label: string }[] = [
@@ -23,40 +23,48 @@ function totals(entries: FunnelEntry[]): Record<SetupName, SetupStats> {
 }
 
 const DAY_COLS: { w: number; hide?: boolean }[] = [
-  { w: 110 }, { w: 60, hide: true }, { w: 150, hide: true }, { w: 90 }, { w: 140, hide: true }, { w: 80 }, { w: 170, hide: true },
+  { w: 115 }, { w: 105, hide: true }, { w: 115 }, { w: 90, hide: true }, { w: 105 }, { w: 120, hide: true }, { w: 140 },
 ];
 
 function SetupTable({ data }: { data: Record<SetupName, SetupStats> }) {
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table style={styles.table} className="history-table stat-days">
+      <table style={styles.table} className="history-table">
         <thead>
           <tr style={styles.headerRow}>
-            <th style={styles.th}>Паттерн</th>
+            <th style={styles.th} className="sticky-col">Паттерн</th>
             <th style={styles.th}>Подошло</th>
-            <th style={styles.th}>BUY</th>
+            <th style={styles.th}>К покупке</th>
             <th style={styles.th}>R:R &lt; 2</th>
-            <th style={styles.th} className="col-hide">Score</th>
-            <th style={styles.th} className="col-hide">Отчёт</th>
-            <th style={styles.th} className="col-hide">Фундамент</th>
+            <th style={styles.th}>Score</th>
+            <th style={styles.th}>Отчёт</th>
+            <th style={styles.th}>Фундамент</th>
           </tr>
         </thead>
         <tbody>
           {SETUPS.map(({ key, label }, i) => (
-            <tr key={key} style={{ background: i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined }}>
-              <td style={{ ...styles.td, fontWeight: 600 }}>{label}</td>
+            <tr key={key} style={{ background: i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined, ['--row-bg' as string]: i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined }}>
+              <td className="sticky-col" style={{ ...styles.td, fontWeight: 600 }}>{label}</td>
               <td style={styles.td}>{data[key].matched}</td>
               <td style={{ ...styles.td, color: 'var(--c-green)', fontWeight: 600 }}>{data[key].buy}</td>
               <td style={styles.td}>{data[key].rr}</td>
-              <td className="col-hide" style={styles.td}>{data[key].score}</td>
-              <td className="col-hide" style={styles.td}>{data[key].earnings}</td>
-              <td className="col-hide" style={styles.td}>{data[key].screen}</td>
+              <td style={styles.td}>{data[key].score}</td>
+              <td style={styles.td}>{data[key].earnings}</td>
+              <td style={styles.td}>{data[key].screen}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
   );
+}
+
+const nyDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+// A BUY signal counts as bought if a position was opened for it within 4 days after the evening run
+function boughtTickers(e: FunnelEntry, fills: { ticker: string; day: string }[]): string[] {
+  return e.buys.filter((t) => fills.some((f) => f.ticker === t && daysBetween(e.date, f.day) >= 1 && daysBetween(e.date, f.day) <= 4));
 }
 
 function useIsPhone() {
@@ -77,10 +85,15 @@ export function Funnel() {
   const [open, setOpen]       = useState<string | null>(null);
   const [error, setError]     = useState<string | null>(null);
 
+  const [fills, setFills]   = useState<{ ticker: string; day: string }[]>([]);
+
   useEffect(() => {
     fetchFunnel()
       .then((d) => setEntries([...d].reverse()))
       .catch((e) => setError(e.message));
+    Promise.all([fetchPositions(), fetchTradeHistory()])
+      .then(([p, h]) => setFills([...p.positions, ...h.trades].map((x) => ({ ticker: x.ticker, day: nyDay(x.entryDate) }))))
+      .catch(() => {});
   }, []);
 
   return (
@@ -106,12 +119,12 @@ export function Funnel() {
               <thead>
                 <tr style={styles.headerRow}>
                   <th style={styles.th}>Дата</th>
-                  <th style={styles.th} className="col-hide">VIX</th>
-                  <th style={styles.th} className="col-hide">Проанализировано</th>
-                  <th style={styles.th}>Сильных</th>
-                  <th style={styles.th} className="col-hide">Из них R:R &lt; 2</th>
-                  <th style={styles.th}>BUY</th>
+                  <th style={styles.th} className="col-hide">Проверено</th>
+                  <th style={styles.th}>Кандидатов</th>
+                  <th style={styles.th} className="col-hide">R:R &lt; 2</th>
+                  <th style={styles.th}>К покупке</th>
                   <th style={styles.th} className="col-hide">Тикеры</th>
+                  <th style={styles.th}>Исполнено</th>
                 </tr>
               </thead>
               <tbody>
@@ -122,23 +135,27 @@ export function Funnel() {
                       onClick={() => setOpen(open === e.date ? null : e.date)}
                     >
                       <td style={{ ...styles.td, color: 'var(--c-blue)', fontWeight: 600 }}>{e.date}</td>
-                      <td className="col-hide" style={{ ...styles.td, color: e.riskOn ? undefined : 'var(--c-red)' }}>{e.vix}</td>
                       <td className="col-hide" style={styles.td}>{e.analyzed}</td>
                       <td style={styles.td}>{e.strong}</td>
                       <td className="col-hide" style={styles.td}>{e.strongRrBelow2}</td>
                       <td style={{ ...styles.td, color: e.buy ? 'var(--c-green)' : undefined, fontWeight: 600 }}>{e.buy}<div className="m-company">{e.buys.join(', ')}</div></td>
                       <td className="col-hide" style={styles.td}>{e.buys.join(', ') || '—'}</td>
+                      <td style={{ ...styles.td, fontWeight: 600 }}>
+                        {boughtTickers(e, fills).length}
+                        <div className="m-company">{boughtTickers(e, fills).join(', ')}</div>
+                        <span className="desktop-only" style={{ fontWeight: 400, color: 'var(--c-text-2)' }}>{boughtTickers(e, fills).length ? ` ${boughtTickers(e, fills).join(', ')}` : ''}</span>
+                      </td>
                     </tr>
                     {open === e.date && (
                       <tr>
-                        <td colSpan={phone ? 3 : 7} style={styles.detail}>
+                        <td colSpan={phone ? 4 : 7} style={styles.detail}>
                           {e.setups && <SetupTable data={e.setups} />}
-                          <div style={styles.section}>Ближе всего к входу</div>
-                          {e.nearMisses.length === 0 && <div style={styles.empty}>—</div>}
-                          <div className="near-wrap">
+                          <div className="desktop-only">
+                            <div style={styles.section}>Ближе всего к входу</div>
+                            {e.nearMisses.length === 0 && <div style={styles.empty}>—</div>}
                             {e.nearMisses.map((m) => (
-                              <div key={m.ticker} style={styles.near} >
-                                <b>{m.ticker}</b><span className="col-hide"> · {m.sector} · Score {m.score}</span> · R:R {m.rr}x{m.waitFor ? ` · ${m.waitFor}` : ''}
+                              <div key={m.ticker} style={styles.near}>
+                                <b>{m.ticker}</b> · {m.sector} · Score {m.score} · R:R {m.rr}x{m.waitFor ? ` · ${m.waitFor}` : ''}
                               </div>
                             ))}
                           </div>
