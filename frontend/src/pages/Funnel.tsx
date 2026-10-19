@@ -104,7 +104,6 @@ export function Funnel() {
 
   const [fills, setFills]   = useState<{ ticker: string; day: string }[]>([]);
   const [book, setBook]     = useState<{ positions: unknown[]; trades: unknown[] }>({ positions: [], trades: [] });
-  const [copied, setCopied]   = useState<string | null>(null);
 
   useEffect(() => {
     fetchFunnel()
@@ -115,15 +114,13 @@ export function Funnel() {
       .catch(() => {});
   }, []);
 
-  const copyAll = async () => {
-    const json = JSON.stringify({ funnel: [...entries].reverse(), trades: book.trades, positions: book.positions });
-    try {
-      await navigator.clipboard.writeText(json);
-      setCopied(`Скопировано · ${Math.round(json.length / 1024)} КБ`);
-    } catch {
-      setCopied('Не удалось скопировать');
-    }
-    setTimeout(() => setCopied(null), 4000);
+  const exportFile = () => {
+    const json = JSON.stringify({ funnel: [...entries].reverse(), trades: book.trades, positions: book.positions }, null, 1);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    a.download = `stats-${nyDay(new Date().toISOString())}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
   return (
@@ -132,8 +129,7 @@ export function Funnel() {
         <Link to="/" style={styles.back}>← Dashboard</Link>
         <h2 style={styles.title}>Statistics</h2>
         <div style={styles.actions}>
-          {copied && <span style={styles.copied}>{copied}</span>}
-          <button style={styles.button} onClick={copyAll} disabled={entries.length === 0}>Export</button>
+          <button style={styles.button} onClick={exportFile} disabled={entries.length === 0}>Export</button>
         </div>
       </div>
       {error && <div style={styles.error}>{error}</div>}
@@ -216,7 +212,6 @@ const styles: Record<string, React.CSSProperties> = {
   header:    { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 },
   button:    { padding: '5px 14px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 13 },
   actions:   { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 },
-  copied:    { fontSize: 12, color: 'var(--c-text-3)' },
   back:      { color: 'var(--c-blue)', textDecoration: 'none', fontSize: 13 },
   title:     { margin: 0, fontSize: 18, fontWeight: 700 },
   section:   { fontSize: 13, fontWeight: 600, color: 'var(--c-text-3)', margin: '16px 0 6px' },

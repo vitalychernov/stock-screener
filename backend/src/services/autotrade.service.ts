@@ -10,9 +10,11 @@ import { toGicsSector } from '../data/industry-sectors';
 import { openPosition, closePosition, savePositions, loadPending, savePending } from './portfolio.service';
 import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate } from './telegram.service';
 import { recordOrders, resolveOrder } from './order-log.service';
+import { isNearEarnings } from './earnings.service';
 
 const TZ = 'America/New_York';
 const COOLDOWN_DAYS = 5;
+const EARNINGS_GUARD_DAYS = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const autoPositions = () => cache.positions.filter((p) => p.source === 'auto');
@@ -43,9 +45,12 @@ export async function runAutoSell(): Promise<void> {
     const exit = checkExitSignal(pos, price, macro);
     if (!exit || (exit.exitReason !== 'STOP_LOSS' && exit.exitReason !== 'TAKE_PROFIT')) continue;
 
-    const trade = await closePosition(pos.ticker, price.price, `auto: ${exit.exitReason}`);
+    // The target works like a resting sell limit: filled at the open on a gap above it, otherwise at the target itself
+    const open = price.priceHistory[price.priceHistory.length - 1].open;
+    const fill = exit.exitReason === 'TAKE_PROFIT' ? Math.max(open, pos.takeProfit) : price.price;
+    const trade = await closePosition(pos.ticker, fill, `auto: ${exit.exitReason}`);
     if (trade) await notifyAutoSell(trade, exit.exitReason);
-    console.log(`[autotrade] SELL ${pos.ticker} @ ${price.price} (${exit.exitReason})`);
+    console.log(`[autotrade] SELL ${pos.ticker} @ ${fill} (${exit.exitReason})`);
   }
 }
 
@@ -61,6 +66,51 @@ export async function runAutoTrail(): Promise<void> {
     await savePositions(cache.positions);
     await notifyTrailUpdate(pos.ticker, oldStop, recommendedStop, stopReason ?? '');
     console.log(`[autotrade] TRAIL ${pos.ticker} ${oldStop} -> ${recommendedStop}`);
+  }
+}
+
+// Weekdays after today up to and including the given date (holidays are not counted out)
+function tradingDaysUntil(date: string): number {
+  const d = new Date(`${new Date().toLocaleDateString('en-CA', { timeZone: TZ })}T12:00:00Z`);
+  let n = 0;
+  while (d.toISOString().slice(0, 10) < date) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    if (d.getUTCDay() % 6 !== 0) n += 1;
+  }
+  return n;
+}
+
+// Evening: a stop does not protect from a gap on the report. With a report within EARNINGS_GUARD_DAYS trading days
+// a position that is not yet at +1R is closed, a stronger one keeps running with the stop at breakeven.
+export async function runEarningsGuard(
+  quote: (ticker: string) => Promise<PriceData> = (t) => fetchPriceData(t, false),
+): Promise<void> {
+  for (const pos of autoPositions()) {
+    const { earningsDate } = await isNearEarnings(pos.ticker, config.fmpApiKey, 7);
+    if (!earningsDate || tradingDaysUntil(earningsDate) > EARNINGS_GUARD_DAYS) continue;
+
+    let price: PriceData;
+    try {
+      price = await quote(pos.ticker);
+    } catch (err: any) {
+      console.warn(`[autotrade] ${pos.ticker} quote failed: ${err.message}`);
+      continue;
+    }
+    if (!marketOpenToday(price)) continue;
+    cache.prices.set(pos.ticker, price);
+
+    const oneR = pos.entryPrice - pos.originalStop;
+    if (price.price - pos.entryPrice < oneR) {
+      const trade = await closePosition(pos.ticker, price.price, `auto: EARNINGS ${earningsDate}`, earningsDate);
+      if (trade) await notifyAutoSell(trade, 'EARNINGS');
+      console.log(`[autotrade] SELL ${pos.ticker} @ ${price.price} (EARNINGS ${earningsDate})`);
+    } else if (pos.stopLoss < pos.entryPrice) {
+      const oldStop = pos.stopLoss;
+      pos.stopLoss = pos.entryPrice;
+      await savePositions(cache.positions);
+      await notifyTrailUpdate(pos.ticker, oldStop, pos.entryPrice, `отчёт ${earningsDate.slice(8, 10)}.${earningsDate.slice(5, 7)} — стоп в безубыток`);
+      console.log(`[autotrade] EARNINGS ${pos.ticker} ${earningsDate}: stop ${oldStop} -> ${pos.entryPrice}`);
+    }
   }
 }
 
@@ -201,10 +251,11 @@ export async function runIntradayMonitor(
   await runAutoSell();
 }
 
-// Evening run (after the close): trail stops on the final bar and queue tomorrow's buys
+// Evening run (after the close): earnings guard, trail stops on the final bar and queue tomorrow's buys
 export async function runAutoTrade(): Promise<void> {
   if (config.autoTrade !== 'paper') return;
   try {
+    await runEarningsGuard();
     await runAutoTrail();
     await queueAutoBuys();
   } catch (err: any) {

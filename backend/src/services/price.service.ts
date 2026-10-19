@@ -168,13 +168,11 @@ function computeADX(
 }
 
 function detectUptrend(
-  highs: number[],
-  lows: number[],
-  closes: number[],
   ma20: number,
   ma50: number,
   ma200: number,
   ma20Slope: number,
+  adx: number,
 ): boolean {
   // Требуем выравнивание МА: все три МА направлены вверх
   if (!(ma20 > ma50 && ma50 > ma200)) return false;
@@ -182,7 +180,6 @@ function detectUptrend(
   if (ma20Slope <= 0) return false;
   // ADX подтверждает тренд (не боковик). +DI > −DI не требуем: на откате −DI временно сильнее по определению,
   // а направление тренда уже задают выравнивание МА и наклон МА20
-  const { adx } = computeADX(highs, lows, closes);
   return adx > 20;
 }
 
@@ -275,7 +272,8 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   const ma20Slope = ma20_5ago > 0 ? ((ma20 - ma20_5ago) / ma20_5ago) * 100 : 0;
 
   // isUptrend: MA stack + rising MA20 + ADX(14) > 20 (replaces HH/HL swing detection)
-  const isUptrend = detectUptrend(highs, lows, closes, ma20, ma50, ma200, ma20Slope);
+  const { adx } = computeADX(highs, lows, closes);
+  const isUptrend = detectUptrend(ma20, ma50, ma200, ma20Slope, adx);
 
   // Breakout confirmation: last 2 closes both above the 3-month high that preceded them (avoids 1-day false breakouts).
   // The level excludes the last 2 bars — high63d includes yesterday's bar, whose close can never exceed its own high.
@@ -332,6 +330,7 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
     avgVolume20d,
     currentVolume,
     volumeRatio,
+    adx,
     isUptrend,
     ma20Slope,
     recentSwingLow,

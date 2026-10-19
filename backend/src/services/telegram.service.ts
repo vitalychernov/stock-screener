@@ -45,6 +45,7 @@ const EXIT_NAME: Record<ExitReason, string> = {
   STOP_LOSS:            'стоп-лосс',
   STRUCTURAL_BREAKDOWN: 'слом тренда',
   TIME_EXIT:            'выход по времени',
+  EARNINGS:             'перед отчётом',
 };
 
 export async function notifyAutoSell(trade: ClosedTrade, reason: ExitReason): Promise<void> {
