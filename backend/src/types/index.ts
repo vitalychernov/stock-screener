@@ -68,6 +68,7 @@ export interface PriceData {
   avgVolume20d: number;
   currentVolume: number;
   volumeRatio: number;      // currentVolume / avgVolume20d
+  adx: number;              // ADX(14), Wilder
   isUptrend: boolean;       // true if HH/HL structure detected (falls back to MA20>MA50)
   ma20Slope: number;        // % change of MA20 over last 5 bars (positive = rising trend)
   recentSwingLow: number;   // most recent swing low for structural stop placement
@@ -139,7 +140,7 @@ export interface FunnelEntry {
   nearMisses: { ticker: string; sector: string; score: number; rr: number; waitFor: string | null }[];
   // per pattern: how many names matched it and what stopped the rest (absent in entries before this field existed)
   setups?: Record<'BREAKOUT' | 'PULLBACK' | 'RECOVERY', SetupStats>;
-  // every strong name of the day, to check later whether the filters cut winners (absent in older entries)
+  // every name with score >= 65 that is not SKIP, to check later whether the filters cut winners (absent in older entries)
   strongList?: StrongCandidate[];
   // limit orders produced by this evening's BUY signals and what became of them (absent in older entries)
   orders?: OrderRecord[];
@@ -151,6 +152,13 @@ export interface StrongCandidate {
   setup:     EntryType;
   blockedBy: SetupBlock;
   score:     number;
+  scoreParts: Omit<ScoreBreakdown, 'total'>;
+  adx:       number | null;
+  high63d:   number | null;
+  high52w:   number | null;
+  atr:       number;
+  rsVsSpx:   number | null;
+  rsVsSector: number | null;
   rr:        number;
   price:     number;
   stop:      number;

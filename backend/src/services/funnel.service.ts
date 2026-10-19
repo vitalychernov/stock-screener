@@ -10,6 +10,8 @@ const useDb = !!process.env.DATABASE_URL;
 const TZ = 'America/New_York';
 const SETUPS = ['BREAKOUT', 'PULLBACK', 'RECOVERY'] as const;
 
+const r2 = (n?: number) => (n == null ? null : parseFloat(n.toFixed(2)));
+
 const nyDate = (d: Date = new Date()) => d.toLocaleDateString('en-CA', { timeZone: TZ });
 
 export async function loadFunnel(): Promise<FunnelEntry[]> {
@@ -74,13 +76,20 @@ export async function logFunnel(): Promise<FunnelEntry | null> {
         waitFor: s.waitFor,
       })),
     setups:     countSetups(signals),
-    strongList: strong.map((s) => ({
+    strongList: signals.filter((s) => s.signal !== 'SKIP' && s.score.total >= config.recoveryScoreMin).map((s) => ({
       ticker:    s.ticker,
       signal:    s.signal,
       setup:     s.setup,
       blockedBy: s.blockedBy,
       score:     s.score.total,
-      rr:        parseFloat(s.riskRewardRatio.toFixed(2)),
+      scoreParts: { fundamentals: s.score.fundamentals, valuation: s.score.valuation, momentum: s.score.momentum, macro: s.score.macro },
+      adx:       r2(cache.prices.get(s.ticker)?.adx),
+      high63d:   cache.prices.get(s.ticker)?.high63d ?? null,
+      high52w:   cache.prices.get(s.ticker)?.high52w ?? null,
+      atr:       s.atr,
+      rsVsSpx:   r2(cache.prices.get(s.ticker)?.rsVsSpx),
+      rsVsSector: r2(cache.prices.get(s.ticker)?.rsVsSector),
+      rr:       parseFloat(s.riskRewardRatio.toFixed(2)),
       price:     s.price,
       stop:      s.stopLoss,
       target:    s.takeProfit,

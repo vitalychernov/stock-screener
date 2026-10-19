@@ -42,7 +42,7 @@ export async function openPosition(position: OpenPosition): Promise<void> {
   await savePositions(cache.positions);
 }
 
-export async function closePosition(ticker: string, price: number, notes?: string): Promise<ClosedTrade | null> {
+export async function closePosition(ticker: string, price: number, notes?: string, earningsDate?: string): Promise<ClosedTrade | null> {
   const pos = cache.positions.find((p) => p.ticker === ticker);
   if (!pos) return null;
 
@@ -70,6 +70,7 @@ export async function closePosition(ticker: string, price: number, notes?: strin
     entryType:  pos.entryType,
     maxPrice:   held.length ? Math.max(...held.map((b) => b.high)) : undefined,
     minPrice:   held.length ? Math.min(...held.map((b) => b.low)) : undefined,
+    earningsDate,
   };
 
   cache.trades.unshift(trade);  // newest first

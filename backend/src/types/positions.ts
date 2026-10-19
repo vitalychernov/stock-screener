@@ -14,6 +14,7 @@ export interface ClosedTrade {
   entryType?: 'BREAKOUT' | 'PULLBACK' | 'RECOVERY';
   maxPrice?:  number;   // highest high while the position was open
   minPrice?:  number;   // lowest low while the position was open
+  earningsDate?: string; // report the position was closed ahead of (earnings guard)
 }
 
 export interface PartialExit {
@@ -39,7 +40,7 @@ export interface OpenPosition {
   entryType?:      'BREAKOUT' | 'PULLBACK' | 'RECOVERY';  // pattern the entry was based on
 }
 
-export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT';
+export type ExitReason = 'TAKE_PROFIT' | 'STOP_LOSS' | 'STRUCTURAL_BREAKDOWN' | 'TIME_EXIT' | 'EARNINGS';
 
 export interface ExitSignal {
   ticker:        string;
