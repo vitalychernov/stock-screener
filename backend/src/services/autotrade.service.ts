@@ -8,7 +8,7 @@ import { calcPositionSize } from './position.service';
 import { fetchPriceData } from './price.service';
 import { toGicsSector } from '../data/industry-sectors';
 import { openPosition, closePosition, savePositions, loadPending, savePending } from './portfolio.service';
-import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate } from './telegram.service';
+import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate, notifyBuyOrders } from './telegram.service';
 import { recordOrders, resolveOrder } from './order-log.service';
 import { isNearEarnings } from './earnings.service';
 
@@ -25,6 +25,15 @@ const marketOpenToday = (p: PriceData) =>
 
 type Bar = PriceData['priceHistory'][number];
 const barInfo = (b?: Bar) => (b ? { day: b.date, open: b.open, high: b.high, low: b.low } : {});
+
+// 1% risk (VIX-adjusted) of the account, capped by free cash and the per-position share of the account
+function sharesFor(signal: Signal, price: number, state: { equity: number; cash: number }, vix: number): number {
+  return Math.min(
+    calcPositionSize({ ...signal, price }, state.equity, 0.01, vix).shares,
+    Math.floor(state.cash / price),
+    Math.floor((state.equity * config.maxPositionPct) / 100 / price),
+  );
+}
 
 function portfolioState() {
   const open     = autoPositions();
@@ -143,6 +152,8 @@ export async function queueAutoBuys(): Promise<void> {
     console.log(`[autotrade] ORDER ${s.ticker}: limit $${limitPrice(s).toFixed(2)} (close $${s.price.toFixed(2)}, stop $${s.stopLoss.toFixed(2)}, target $${s.takeProfit.toFixed(2)})`);
   }
   console.log(`[autotrade] Queued ${queue.length} BUY orders for next session`);
+  const state = portfolioState();
+  await notifyBuyOrders(queue.map((s) => ({ signal: s, limit: limitPrice(s), shares: sharesFor(s, limitPrice(s), state, cache.macro?.vix ?? 20) })));
 }
 
 // Runs at 9:40 ET and with every intraday monitor run. An order fills like a resting day limit order:
@@ -195,12 +206,7 @@ export async function fillPendingOrders(
       continue;
     }
 
-    const sized  = calcPositionSize({ ...signal, price: fill }, state.equity, 0.01, macro.vix);
-    const shares = Math.min(
-      sized.shares,
-      Math.floor(state.cash / fill),
-      Math.floor((state.equity * config.maxPositionPct) / 100 / fill),
-    );
+    const shares = sharesFor(signal, fill, state, macro.vix);
     if (shares < 1) { await skip(signal, `not enough cash for one share at $${fill.toFixed(2)}`, bar); continue; }
 
     const newRisk = (fill - signal.stopLoss) * shares;
