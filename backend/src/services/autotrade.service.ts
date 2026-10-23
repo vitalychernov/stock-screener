@@ -1,14 +1,14 @@
 import cron from 'node-cron';
 import { cache } from '../cache/store';
 import { config } from '../config';
-import { PriceData, Signal } from '../types';
+import { OrderRecord, PriceData, Signal } from '../types';
 import { OpenPosition } from '../types/positions';
 import { checkExitSignal, computeAdvisory } from './exit.service';
 import { calcPositionSize } from './position.service';
-import { fetchPriceData } from './price.service';
+import { fetchPriceData, fetchPremarketPrice } from './price.service';
 import { toGicsSector } from '../data/industry-sectors';
 import { openPosition, closePosition, savePositions, loadPending, savePending } from './portfolio.service';
-import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate } from './telegram.service';
+import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate, notifyBuyOrders, notifyCancelOrder } from './telegram.service';
 import { recordOrders, resolveOrder } from './order-log.service';
 import { isNearEarnings } from './earnings.service';
 
@@ -25,6 +25,37 @@ const marketOpenToday = (p: PriceData) =>
 
 type Bar = PriceData['priceHistory'][number];
 const barInfo = (b?: Bar) => (b ? { day: b.date, open: b.open, high: b.high, low: b.low } : {});
+
+// 1% risk (VIX-adjusted) of the account, capped by free cash and the per-position share of the account
+function sharesFor(signal: Signal, price: number, state: { equity: number; cash: number }, vix: number): number {
+  return Math.min(
+    calcPositionSize({ ...signal, price }, state.equity, 0.01, vix).shares,
+    Math.floor(state.cash / price),
+    Math.floor((state.equity * config.maxPositionPct) / 100 / price),
+  );
+}
+
+// Ticker already held or closed within the cooldown
+function tickerBlock(ticker: string): string | null {
+  if (cache.positions.some((p) => p.ticker === ticker)) return 'already in positions';
+  const cooling = cache.trades.some((t) => t.ticker === ticker && Date.now() - new Date(t.exitDate).getTime() < COOLDOWN_DAYS * DAY_MS);
+  return cooling ? `closed less than ${COOLDOWN_DAYS} days ago` : null;
+}
+
+// Portfolio limits for a new position at `price`: positions, sector, cash, total open risk
+function entryCheck(signal: Signal, price: number, state: PortfolioState, vix: number) {
+  const sector = toGicsSector(signal.sector || 'Unknown');
+  const shares = sharesFor(signal, price, state, vix);
+  const reason =
+    state.open.length >= config.maxPositions ? `max ${config.maxPositions} positions`
+    : state.open.filter((p) => (p.sector || 'Unknown') === sector).length >= config.maxPerSector ? `already ${config.maxPerSector} positions in ${sector}`
+    : shares < 1 ? `not enough cash for one share at $${price.toFixed(2)}`
+    : ((state.openRisk + (price - signal.stopLoss) * shares) / state.equity) * 100 > config.maxOpenRiskPct ? `open risk would exceed ${config.maxOpenRiskPct}%`
+    : null;
+  return { reason, shares, sector };
+}
+
+type PortfolioState = ReturnType<typeof portfolioState>;
 
 function portfolioState() {
   const open     = autoPositions();
@@ -133,16 +164,49 @@ export async function queueAutoBuys(): Promise<void> {
   for (const s of [...cache.signals, ...cache.screener.signals]) {
     if (s.signal === 'BUY' && !candidates.has(s.ticker)) candidates.set(s.ticker, s);
   }
-  const queue = [...candidates.values()].sort((a, b) => b.score.total - a.score.total);
-  await savePending(queue);
-  await recordOrders(
-    new Date().toLocaleDateString('en-CA', { timeZone: TZ }),
-    queue.map((s) => ({ ticker: s.ticker, setup: s.entryType, limit: limitPrice(s), close: s.price, stop: s.stopLoss, target: s.takeProfit, status: 'PENDING' as const })),
-  );
-  for (const s of queue) {
-    console.log(`[autotrade] ORDER ${s.ticker}: limit $${limitPrice(s).toFixed(2)} (close $${s.price.toFixed(2)}, stop $${s.stopLoss.toFixed(2)}, target $${s.takeProfit.toFixed(2)})`);
+  // Portfolio limits are checked here as if every earlier order of the evening fills, so the evening message only
+  // lists orders that can be placed at a broker as they are; the morning fill checks them again on real fills
+  const state = portfolioState();
+  const orders: { signal: Signal; limit: number; shares: number }[] = [];
+  const records: OrderRecord[] = [];
+  for (const s of [...candidates.values()].sort((a, b) => b.score.total - a.score.total)) {
+    const limit = limitPrice(s);
+    const record: OrderRecord = { ticker: s.ticker, setup: s.entryType, limit, close: s.price, stop: s.stopLoss, target: s.takeProfit, status: 'PENDING' };
+    const check  = entryCheck(s, limit, state, cache.macro?.vix ?? 20);
+    const reason = tickerBlock(s.ticker) ?? check.reason;
+    if (reason) {
+      console.log(`[autotrade] SKIP ${s.ticker}: ${reason}`);
+      records.push({ ...record, status: 'SKIPPED', reason });
+      continue;
+    }
+    console.log(`[autotrade] ORDER ${s.ticker}: limit $${limit.toFixed(2)} (close $${s.price.toFixed(2)}, stop $${s.stopLoss.toFixed(2)}, target $${s.takeProfit.toFixed(2)})`);
+    orders.push({ signal: s, limit, shares: check.shares });
+    records.push(record);
+    state.open.push({ ticker: s.ticker, sector: check.sector } as OpenPosition);
+    state.cash     -= check.shares * limit;
+    state.openRisk += check.shares * (limit - s.stopLoss);
   }
-  console.log(`[autotrade] Queued ${queue.length} BUY orders for next session`);
+  await savePending(orders.map((o) => o.signal));
+  await recordOrders(new Date().toLocaleDateString('en-CA', { timeZone: TZ }), records);
+  console.log(`[autotrade] Queued ${orders.length} BUY orders for next session`);
+  await notifyBuyOrders(orders);
+}
+
+// 9:15 ET: a stock trading below its stop before the open would fill the resting limit order at a broken open.
+// Paper skips such an order at 9:40, a broker order has to be cancelled by hand before 9:30.
+export async function checkPremarket(premarket: (ticker: string) => Promise<number | null> = fetchPremarketPrice): Promise<void> {
+  for (const s of await loadPending()) {
+    let pre: number | null;
+    try {
+      pre = await premarket(s.ticker);
+    } catch (err: any) {
+      console.warn(`[autotrade] ${s.ticker} pre-market quote failed: ${err.message}`);
+      continue;
+    }
+    if (pre == null || pre > s.stopLoss) continue;
+    console.log(`[autotrade] PREMARKET ${s.ticker} $${pre.toFixed(2)} below stop $${s.stopLoss.toFixed(2)}`);
+    await notifyCancelOrder(s.ticker, pre, s.stopLoss);
+  }
 }
 
 // Runs at 9:40 ET and with every intraday monitor run. An order fills like a resting day limit order:
@@ -155,10 +219,6 @@ export async function fillPendingOrders(
   const queue = await loadPending();
   if (queue.length === 0) return;
 
-  const held     = new Set(cache.positions.map((p) => p.ticker));
-  const cooldown = new Set(
-    cache.trades.filter((t) => Date.now() - new Date(t.exitDate).getTime() < COOLDOWN_DAYS * DAY_MS).map((t) => t.ticker),
-  );
   const working: Signal[] = [];
   const skip = async (s: Signal, reason: string, bar?: Bar) => {
     console.log(`[autotrade] SKIP ${s.ticker}: ${reason}`);
@@ -166,8 +226,8 @@ export async function fillPendingOrders(
   };
 
   for (const signal of queue) {
-    if (held.has(signal.ticker)) { await skip(signal, 'already in positions'); continue; }
-    if (cooldown.has(signal.ticker)) { await skip(signal, `closed less than ${COOLDOWN_DAYS} days ago`); continue; }
+    const blocked = tickerBlock(signal.ticker);
+    if (blocked) { await skip(signal, blocked); continue; }
 
     let price: PriceData;
     try {
@@ -186,28 +246,8 @@ export async function fillPendingOrders(
     const fill = bar.open <= limit ? bar.open : bar.low <= limit ? limit : null;
     if (fill === null) { working.push(signal); continue; }
 
-    const state = portfolioState();
-    if (state.open.length >= config.maxPositions) { await skip(signal, `max ${config.maxPositions} positions`, bar); continue; }
-
-    const sector = toGicsSector(signal.sector || 'Unknown');
-    if (state.open.filter((p) => (p.sector || 'Unknown') === sector).length >= config.maxPerSector) {
-      await skip(signal, `already ${config.maxPerSector} positions in ${sector}`, bar);
-      continue;
-    }
-
-    const sized  = calcPositionSize({ ...signal, price: fill }, state.equity, 0.01, macro.vix);
-    const shares = Math.min(
-      sized.shares,
-      Math.floor(state.cash / fill),
-      Math.floor((state.equity * config.maxPositionPct) / 100 / fill),
-    );
-    if (shares < 1) { await skip(signal, `not enough cash for one share at $${fill.toFixed(2)}`, bar); continue; }
-
-    const newRisk = (fill - signal.stopLoss) * shares;
-    if (((state.openRisk + newRisk) / state.equity) * 100 > config.maxOpenRiskPct) {
-      await skip(signal, `open risk would exceed ${config.maxOpenRiskPct}%`, bar);
-      continue;
-    }
+    const { reason, shares, sector } = entryCheck(signal, fill, portfolioState(), macro.vix);
+    if (reason) { await skip(signal, reason, bar); continue; }
 
     const position: OpenPosition = {
       ticker:          signal.ticker,
@@ -228,7 +268,6 @@ export async function fillPendingOrders(
 
     await openPosition(position);
     await resolveOrder(signal.ticker, { status: 'FILLED', fill, ...barInfo(bar) });
-    held.add(signal.ticker);
     await notifyAutoBuy(position, signal.score.total, signal.price);
     console.log(`[autotrade] BUY ${signal.ticker} x${shares} @ ${fill.toFixed(2)} (limit ${limit.toFixed(2)}, signal ${signal.price.toFixed(2)})`);
   }
@@ -265,7 +304,8 @@ export async function runAutoTrade(): Promise<void> {
 
 export function startAutoTradeJobs(): void {
   if (config.autoTrade !== 'paper') return;
-  console.log(`[autotrade] Paper mode: execute ${config.executeCron}, monitor ${config.monitorCron} (${TZ})`);
+  console.log(`[autotrade] Paper mode: pre-market ${config.premarketCron}, execute ${config.executeCron}, monitor ${config.monitorCron} (${TZ})`);
+  cron.schedule(config.premarketCron, () => checkPremarket().catch((err) => console.error('[autotrade] Pre-market error:', err.message)), { timezone: TZ });
   cron.schedule(config.executeCron, () => fillPendingOrders().catch((err) => console.error('[autotrade] Execute error:', err.message)), { timezone: TZ });
   cron.schedule(config.monitorCron, () => runIntradayMonitor().catch((err) => console.error('[autotrade] Monitor error:', err.message)), { timezone: TZ });
 }
