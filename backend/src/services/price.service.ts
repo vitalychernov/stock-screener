@@ -200,6 +200,23 @@ function atr(highs: number[], lows: number[], closes: number[], period = 14): nu
   return last.reduce((a, b) => a + b, 0) / last.length;
 }
 
+// Last trade of today's pre-market session (null when there was none yet)
+export async function fetchPremarketPrice(ticker: string): Promise<number | null> {
+  const res = await axios.get(`${YAHOO_BASE}/${encodeURIComponent(ticker)}`, {
+    params: { interval: '1m', range: '1d', includePrePost: true },
+    headers: { 'User-Agent': 'Mozilla/5.0' },
+  });
+  const result = res.data?.chart?.result?.[0];
+  const pre = result?.meta?.currentTradingPeriod?.pre;
+  const timestamps: number[] = result?.timestamp ?? [];
+  const closes: (number | null)[] = result?.indicators?.quote?.[0]?.close ?? [];
+  if (!pre) return null;
+  for (let i = timestamps.length - 1; i >= 0; i--) {
+    if (timestamps[i] >= pre.start && timestamps[i] < pre.end && closes[i] != null) return closes[i];
+  }
+  return null;
+}
+
 export async function fetchPriceData(ticker: string, fetchSpx = true, sector = ''): Promise<PriceData> {
   const url = `${YAHOO_BASE}/${encodeURIComponent(ticker)}`;
   const res = await axios.get(url, {

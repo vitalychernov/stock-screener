@@ -52,6 +52,10 @@ export async function notifyBuyOrders(orders: { signal: Signal; limit: number; s
   await sendMessage([`🕐 <b>Заявки на завтра</b> · Limit · Good for day`, ...lines].join('\n\n'));
 }
 
+export async function notifyCancelOrder(ticker: string, premarket: number, stop: number): Promise<void> {
+  await sendMessage(`⚠️ <b>Отмени заявку ${ticker}</b>: премаркет $${premarket.toFixed(2)} ниже стопа $${stop.toFixed(2)}`);
+}
+
 const EXIT_NAME: Record<ExitReason, string> = {
   TAKE_PROFIT:          'тейк-профит',
   STOP_LOSS:            'стоп-лосс',
