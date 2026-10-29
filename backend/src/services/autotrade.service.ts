@@ -5,7 +5,7 @@ import { OrderRecord, PriceData, Signal } from '../types';
 import { OpenPosition } from '../types/positions';
 import { checkExitSignal, computeAdvisory } from './exit.service';
 import { calcPositionSize } from './position.service';
-import { fetchPriceData, fetchPremarketPrice } from './price.service';
+import { fetchPriceData, fetchPremarketPrice, fetchSessionBar, SessionBar } from './price.service';
 import { toGicsSector } from '../data/industry-sectors';
 import { openPosition, closePosition, savePositions, loadPending, savePending } from './portfolio.service';
 import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate, notifyBuyOrders, notifyPremarket } from './telegram.service';
@@ -23,7 +23,8 @@ const autoPositions = () => cache.positions.filter((p) => p.source === 'auto');
 const marketOpenToday = (p: PriceData) =>
   p.priceHistory[p.priceHistory.length - 1]?.date === new Date().toLocaleDateString('en-CA', { timeZone: TZ });
 
-type Bar = PriceData['priceHistory'][number];
+type Bar = SessionBar;
+const nyToday = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });
 const barInfo = (b?: Bar) => (b ? { day: b.date, open: b.open, high: b.high, low: b.low } : {});
 
 // 1% risk (VIX-adjusted) of the account, capped by free cash and the per-position share of the account
@@ -66,7 +67,7 @@ function portfolioState() {
   return { open, equity, cash: equity - invested, openRisk };
 }
 
-export async function runAutoSell(): Promise<void> {
+export async function runAutoSell(session: (ticker: string) => Promise<SessionBar | null> = fetchSessionBar): Promise<void> {
   const macro = cache.macro;
   if (!macro) return;
 
@@ -77,8 +78,11 @@ export async function runAutoSell(): Promise<void> {
     if (!exit || (exit.exitReason !== 'STOP_LOSS' && exit.exitReason !== 'TAKE_PROFIT')) continue;
 
     // The target works like a resting sell limit: filled at the open on a gap above it, otherwise at the target itself
-    const open = price.priceHistory[price.priceHistory.length - 1].open;
-    const fill = exit.exitReason === 'TAKE_PROFIT' ? Math.max(open, pos.takeProfit) : price.price;
+    let fill = price.price;
+    if (exit.exitReason === 'TAKE_PROFIT') {
+      const bar = await session(pos.ticker).catch(() => null);
+      fill = Math.max(bar?.date === nyToday() ? bar.open : pos.takeProfit, pos.takeProfit);
+    }
     const trade = await closePosition(pos.ticker, fill, `auto: ${exit.exitReason}`);
     if (trade) await notifyAutoSell(trade, exit.exitReason);
     console.log(`[autotrade] SELL ${pos.ticker} @ ${fill} (${exit.exitReason})`);
@@ -218,6 +222,7 @@ export async function checkPremarket(premarket: (ticker: string) => Promise<numb
 // at the open if the session opened at or below the limit, otherwise at the limit once the day's low reaches it.
 export async function fillPendingOrders(
   quote: (ticker: string) => Promise<PriceData> = (t) => fetchPriceData(t, false),
+  session: (ticker: string) => Promise<SessionBar | null> = fetchSessionBar,
 ): Promise<void> {
   const macro = cache.macro;
   if (!macro) return;
@@ -235,17 +240,17 @@ export async function fillPendingOrders(
     if (blocked) { await skip(signal, blocked); continue; }
 
     let price: PriceData;
+    let bar: SessionBar | null;
     try {
-      price = await quote(signal.ticker);
+      [price, bar] = await Promise.all([quote(signal.ticker), session(signal.ticker)]);
     } catch (err: any) {
       console.warn(`[autotrade] ${signal.ticker} quote failed: ${err.message}`);
       working.push(signal);
       continue;
     }
-    if (!marketOpenToday(price)) { working.push(signal); continue; }   // holiday or no bar yet
+    if (!bar || bar.date !== nyToday()) { working.push(signal); continue; }   // holiday or session not open yet
     cache.prices.set(signal.ticker, price);
 
-    const bar   = price.priceHistory[price.priceHistory.length - 1];
     const limit = limitPrice(signal);
     if (bar.open <= signal.stopLoss) { await skip(signal, `opened $${bar.open.toFixed(2)} below stop $${signal.stopLoss.toFixed(2)}`, bar); continue; }
     const fill = bar.open <= limit ? bar.open : bar.low <= limit ? limit : null;
@@ -283,8 +288,9 @@ export async function fillPendingOrders(
 // Intraday: fill resting buy orders, then refresh prices of open auto positions (1 Yahoo request each) and apply stop / take profit
 export async function runIntradayMonitor(
   quote: (ticker: string) => Promise<PriceData> = (t) => fetchPriceData(t, false),
+  session: (ticker: string) => Promise<SessionBar | null> = fetchSessionBar,
 ): Promise<void> {
-  await fillPendingOrders(quote);
+  await fillPendingOrders(quote, session);
   for (const pos of autoPositions()) {
     try {
       cache.prices.set(pos.ticker, await quote(pos.ticker));
@@ -292,7 +298,7 @@ export async function runIntradayMonitor(
       console.warn(`[autotrade] ${pos.ticker} quote failed: ${err.message}`);
     }
   }
-  await runAutoSell();
+  await runAutoSell(session);
 }
 
 // Evening run (after the close): earnings guard, trail stops on the final bar and queue tomorrow's buys
