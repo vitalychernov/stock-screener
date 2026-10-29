@@ -200,6 +200,31 @@ function atr(highs: number[], lows: number[], closes: number[], period = 14): nu
   return last.reduce((a, b) => a + b, 0) / last.length;
 }
 
+export type SessionBar = { date: string; open: number; high: number; low: number; close: number };
+
+// The latest regular session so far, from 1-minute bars. In the first minutes of a session the daily series can still
+// carry the previous day's open (seen on CRM 29.10: 237.52 instead of 230.16), so fills are judged on this bar instead
+export async function fetchSessionBar(ticker: string): Promise<SessionBar | null> {
+  const res = await axios.get(`${YAHOO_BASE}/${encodeURIComponent(ticker)}`, {
+    params: { interval: '1m', range: '1d' },
+    headers: { 'User-Agent': 'Mozilla/5.0' },
+  });
+  const result = res.data?.chart?.result?.[0];
+  const timestamps: number[] = result?.timestamp ?? [];
+  const q = result?.indicators?.quote?.[0] ?? {};
+  const bars = timestamps
+    .map((t, i) => ({ t, open: q.open?.[i], high: q.high?.[i], low: q.low?.[i], close: q.close?.[i] }))
+    .filter((b) => b.open != null && b.high != null && b.low != null && b.close != null);
+  if (bars.length === 0) return null;
+  return {
+    date:  new Date(bars[0].t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }),
+    open:  bars[0].open,
+    high:  Math.max(...bars.map((b) => b.high)),
+    low:   Math.min(...bars.map((b) => b.low)),
+    close: bars[bars.length - 1].close,
+  };
+}
+
 // Last trade of today's pre-market session (null when there was none yet)
 export async function fetchPremarketPrice(ticker: string): Promise<number | null> {
   const res = await axios.get(`${YAHOO_BASE}/${encodeURIComponent(ticker)}`, {
