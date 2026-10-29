@@ -45,15 +45,26 @@ export async function notifyAutoBuy(pos: OpenPosition, score: number, signalPric
 export async function notifyBuyOrders(orders: { signal: Signal; limit: number; shares: number }[]): Promise<void> {
   if (orders.length === 0) return;
   const lines = orders.map(({ signal: s, limit, shares }) => [
-    `<b>${s.ticker}</b> ${shares} × $${limit.toFixed(2)} = $${(shares * limit).toFixed(0)}`,
+    `<b>${s.ticker}</b> лимит $${limit.toFixed(2)} · ${shares} шт. = $${(shares * limit).toFixed(0)}`,
     `Stop $${s.stopLoss.toFixed(2)} · TP $${s.takeProfit.toFixed(2)} · риск $${(shares * (limit - s.stopLoss)).toFixed(0)}`,
     (s.entryType ? `${ENTRY_NAME[s.entryType]} · ` : '') + `Score ${s.score.total}`,
   ].join('\n'));
-  await sendMessage([`🕐 <b>Заявки на завтра</b> · Limit · Good for day`, ...lines].join('\n\n'));
+  await sendMessage([`🕐 <b>Заявки на завтра</b> · Limit`, ...lines].join('\n\n'));
 }
 
-export async function notifyCancelOrder(ticker: string, premarket: number, stop: number): Promise<void> {
-  await sendMessage(`⚠️ <b>Отмени заявку ${ticker}</b>: премаркет $${premarket.toFixed(2)} ниже стопа $${stop.toFixed(2)}`);
+// 9:15 ET: what to place (or cancel) before the open, judged by the last pre-market trade against the stop
+export async function notifyPremarket(checks: { signal: Signal; limit: number; shares: number; premarket: number | null }[]): Promise<void> {
+  if (checks.length === 0) return;
+  const lines = checks.map(({ signal: s, limit, shares, premarket }) => {
+    const order = [
+      `лимит $${limit.toFixed(2)} · ${shares} шт. = $${(shares * limit).toFixed(0)}`,
+      `Stop $${s.stopLoss.toFixed(2)} · TP $${s.takeProfit.toFixed(2)} · риск $${(shares * (limit - s.stopLoss)).toFixed(0)}`,
+    ].join('\n');
+    if (premarket == null) return `❔ <b>${s.ticker}</b> ${order}\nсделок в предмаркете нет — проверь цену сам перед 9:30`;
+    if (premarket <= s.stopLoss) return `⛔ <b>${s.ticker}</b> не выставлять / отменить\nпремаркет $${premarket.toFixed(2)} ниже стопа $${s.stopLoss.toFixed(2)}`;
+    return `✅ <b>${s.ticker}</b> ${order}\nпремаркет $${premarket.toFixed(2)}`;
+  });
+  await sendMessage([`🌅 <b>Заявки на сегодня</b>`, ...lines].join('\n\n'));
 }
 
 const EXIT_NAME: Record<ExitReason, string> = {
