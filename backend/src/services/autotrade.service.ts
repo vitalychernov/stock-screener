@@ -8,7 +8,7 @@ import { calcPositionSize } from './position.service';
 import { fetchPriceData, fetchPremarketPrice } from './price.service';
 import { toGicsSector } from '../data/industry-sectors';
 import { openPosition, closePosition, savePositions, loadPending, savePending } from './portfolio.service';
-import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate, notifyBuyOrders, notifyCancelOrder } from './telegram.service';
+import { notifyAutoBuy, notifyAutoSell, notifyTrailUpdate, notifyBuyOrders, notifyPremarket } from './telegram.service';
 import { recordOrders, resolveOrder } from './order-log.service';
 import { isNearEarnings } from './earnings.service';
 
@@ -164,49 +164,54 @@ export async function queueAutoBuys(): Promise<void> {
   for (const s of [...cache.signals, ...cache.screener.signals]) {
     if (s.signal === 'BUY' && !candidates.has(s.ticker)) candidates.set(s.ticker, s);
   }
-  // Portfolio limits are checked here as if every earlier order of the evening fills, so the evening message only
-  // lists orders that can be placed at a broker as they are; the morning fill checks them again on real fills
-  const state = portfolioState();
-  const orders: { signal: Signal; limit: number; shares: number }[] = [];
-  const records: OrderRecord[] = [];
-  for (const s of [...candidates.values()].sort((a, b) => b.score.total - a.score.total)) {
-    const limit = limitPrice(s);
-    const record: OrderRecord = { ticker: s.ticker, setup: s.entryType, limit, close: s.price, stop: s.stopLoss, target: s.takeProfit, status: 'PENDING' };
-    const check  = entryCheck(s, limit, state, cache.macro?.vix ?? 20);
-    const reason = tickerBlock(s.ticker) ?? check.reason;
-    if (reason) {
-      console.log(`[autotrade] SKIP ${s.ticker}: ${reason}`);
-      records.push({ ...record, status: 'SKIPPED', reason });
-      continue;
-    }
-    console.log(`[autotrade] ORDER ${s.ticker}: limit $${limit.toFixed(2)} (close $${s.price.toFixed(2)}, stop $${s.stopLoss.toFixed(2)}, target $${s.takeProfit.toFixed(2)})`);
-    orders.push({ signal: s, limit, shares: check.shares });
-    records.push(record);
-    state.open.push({ ticker: s.ticker, sector: check.sector } as OpenPosition);
-    state.cash     -= check.shares * limit;
-    state.openRisk += check.shares * (limit - s.stopLoss);
-  }
+  const { orders, records } = planOrders([...candidates.values()].sort((a, b) => b.score.total - a.score.total), true);
   await savePending(orders.map((o) => o.signal));
   await recordOrders(new Date().toLocaleDateString('en-CA', { timeZone: TZ }), records);
   console.log(`[autotrade] Queued ${orders.length} BUY orders for next session`);
   await notifyBuyOrders(orders);
 }
 
-// 9:15 ET: a stock trading below its stop before the open would fill the resting limit order at a broken open.
-// Paper skips such an order at 9:40, a broker order has to be cancelled by hand before 9:30.
+// Portfolio limits are checked as if every earlier order fills, so the evening and pre-market messages only list orders
+// that can be placed at a broker as they are, with the same share count; the morning fill checks them again on real fills
+function planOrders(signals: Signal[], log = false) {
+  const state = portfolioState();
+  const orders: { signal: Signal; limit: number; shares: number }[] = [];
+  const records: OrderRecord[] = [];
+  for (const s of signals) {
+    const limit = limitPrice(s);
+    const record: OrderRecord = { ticker: s.ticker, setup: s.entryType, limit, close: s.price, stop: s.stopLoss, target: s.takeProfit, status: 'PENDING' };
+    const check  = entryCheck(s, limit, state, cache.macro?.vix ?? 20);
+    const reason = tickerBlock(s.ticker) ?? check.reason;
+    if (reason) {
+      if (log) console.log(`[autotrade] SKIP ${s.ticker}: ${reason}`);
+      records.push({ ...record, status: 'SKIPPED', reason });
+      continue;
+    }
+    if (log) console.log(`[autotrade] ORDER ${s.ticker}: limit $${limit.toFixed(2)} (close $${s.price.toFixed(2)}, stop $${s.stopLoss.toFixed(2)}, target $${s.takeProfit.toFixed(2)})`);
+    orders.push({ signal: s, limit, shares: check.shares });
+    records.push(record);
+    state.open.push({ ticker: s.ticker, sector: check.sector } as OpenPosition);
+    state.cash     -= check.shares * limit;
+    state.openRisk += check.shares * (limit - s.stopLoss);
+  }
+  return { orders, records };
+}
+
+// 9:15 ET: one message with a verdict for every order. A stock trading below its stop before the open would fill the
+// resting limit order at a broken open (paper skips it at 9:40), so such an order must not be placed or must be cancelled.
 export async function checkPremarket(premarket: (ticker: string) => Promise<number | null> = fetchPremarketPrice): Promise<void> {
-  for (const s of await loadPending()) {
-    let pre: number | null;
+  const checks: { signal: Signal; limit: number; shares: number; premarket: number | null }[] = [];
+  for (const { signal: s, limit, shares } of planOrders(await loadPending()).orders) {
+    let pre: number | null = null;
     try {
       pre = await premarket(s.ticker);
     } catch (err: any) {
       console.warn(`[autotrade] ${s.ticker} pre-market quote failed: ${err.message}`);
-      continue;
     }
-    if (pre == null || pre > s.stopLoss) continue;
-    console.log(`[autotrade] PREMARKET ${s.ticker} $${pre.toFixed(2)} below stop $${s.stopLoss.toFixed(2)}`);
-    await notifyCancelOrder(s.ticker, pre, s.stopLoss);
+    console.log(`[autotrade] PREMARKET ${s.ticker} ${pre == null ? 'no trades' : `$${pre.toFixed(2)}`} (stop $${s.stopLoss.toFixed(2)})`);
+    checks.push({ signal: s, limit, shares, premarket: pre });
   }
+  await notifyPremarket(checks);
 }
 
 // Runs at 9:40 ET and with every intraday monitor run. An order fills like a resting day limit order:
