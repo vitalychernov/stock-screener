@@ -56,9 +56,10 @@ export const config = {
   takeProfitAtrMultiplier: 4.0,
   recoveryTakeProfitMultiplier: 3.0,  // more conservative — trend not yet confirmed
 
-  // Cron schedule: 5:30 PM EDT = 21:30 UTC, weekdays only (Mon–Fri)
+  // Evening run at 5:00 PM New York time (an hour after the close, so Yahoo has the final daily bar), weekdays only.
+  // Scheduled in America/New_York so it does not shift with daylight saving time
   // Runs ~90 min after market close so Yahoo Finance has final EOD data
-  refreshCron: process.env.REFRESH_CRON || '30 21 * * 1-5',
+  refreshCron: process.env.REFRESH_CRON || '0 17 * * 1-5',
 
   // Paper trading (auto mode)
   autoTrade:      (process.env.AUTO_TRADE || 'off') as 'off' | 'paper',

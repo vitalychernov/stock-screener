@@ -143,8 +143,8 @@ export async function runRefreshThenScreenerManual(): Promise<void> {
 }
 
 export function startRefreshJob(): void {
-  console.log(`[refresh] Cron scheduled: ${config.refreshCron}`);
-  cron.schedule(config.refreshCron, () => runRefreshThenScreener(true, true).catch((err) => console.error('[refresh] Run error:', err)));
+  console.log(`[refresh] Cron scheduled: ${config.refreshCron} (America/New_York)`);
+  cron.schedule(config.refreshCron, () => runRefreshThenScreener(true, true).catch((err) => console.error('[refresh] Run error:', err)), { timezone: 'America/New_York' });
 
   startAutoTradeJobs();
 
