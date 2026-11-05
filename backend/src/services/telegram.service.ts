@@ -9,16 +9,22 @@ function isConfigured(): boolean {
   return BOT_TOKEN.length > 0 && CHAT_ID.length > 0;
 }
 
+// Network errors (ECONNRESET, timeouts) are retried; an error answer from Telegram (bad request, wrong token) is not
 async function sendMessage(text: string): Promise<void> {
   if (!isConfigured()) return;
-  try {
-    await axios.post(
-      `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
-      { chat_id: CHAT_ID, text, parse_mode: 'HTML' },
-      { timeout: 10_000 },
-    );
-  } catch (err: any) {
-    console.warn('[telegram] Send failed:', err.message);
+  for (const wait of [0, 5_000, 30_000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      await axios.post(
+        `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
+        { chat_id: CHAT_ID, text, parse_mode: 'HTML' },
+        { timeout: 10_000 },
+      );
+      return;
+    } catch (err: any) {
+      console.warn('[telegram] Send failed:', err.message);
+      if (err.response) return;
+    }
   }
 }
 
