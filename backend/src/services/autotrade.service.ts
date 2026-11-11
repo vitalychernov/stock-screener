@@ -19,6 +19,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const autoPositions = () => cache.positions.filter((p) => p.source === 'auto');
 
+// Shadow: an order skipped by the account limits (cash, positions, sector, open risk) is still filled and managed by
+// the same rules outside the account (messages marked SHADOW), to see how the skipped trades would have played out
+const managedPositions = () => cache.positions.filter((p) => p.source === 'auto' || p.source === 'shadow');
+type PendingOrder = Signal & { shadow?: boolean };
+type PlannedOrder = { signal: Signal; limit: number; shares: number; shadow?: boolean };
+
 // Last daily bar must be today's — otherwise the market is closed (holiday) and the price is stale
 const marketOpenToday = (p: PriceData) =>
   p.priceHistory[p.priceHistory.length - 1]?.date === new Date().toLocaleDateString('en-CA', { timeZone: TZ });
@@ -35,6 +41,10 @@ function sharesFor(signal: Signal, price: number, state: { equity: number; cash:
     Math.floor((state.equity * config.maxPositionPct) / 100 / price),
   );
 }
+
+// Shadow orders are sized like real ones, only without the free cash cap
+const shadowShares = (signal: Signal, price: number, state: { equity: number }, vix: number) =>
+  sharesFor(signal, price, { equity: state.equity, cash: state.equity }, vix);
 
 // Ticker already held or closed within the cooldown
 function tickerBlock(ticker: string): string | null {
@@ -71,7 +81,7 @@ export async function runAutoSell(session: (ticker: string) => Promise<SessionBa
   const macro = cache.macro;
   if (!macro) return;
 
-  for (const pos of autoPositions()) {
+  for (const pos of managedPositions()) {
     const price = cache.prices.get(pos.ticker);
     if (!price || !marketOpenToday(price)) continue;
     const exit = checkExitSignal(pos, price, macro);
@@ -85,12 +95,12 @@ export async function runAutoSell(session: (ticker: string) => Promise<SessionBa
     }
     const trade = await closePosition(pos.ticker, fill, `auto: ${exit.exitReason}`);
     if (trade) await notifyAutoSell(trade, exit.exitReason);
-    console.log(`[autotrade] SELL ${pos.ticker} @ ${fill} (${exit.exitReason})`);
+    console.log(`[autotrade] SELL ${pos.ticker} @ ${fill} (${exit.exitReason}, ${pos.source})`);
   }
 }
 
 export async function runAutoTrail(): Promise<void> {
-  for (const pos of autoPositions()) {
+  for (const pos of managedPositions()) {
     const price = cache.prices.get(pos.ticker);
     if (!price) continue;
     const { recommendedStop, stopReason } = computeAdvisory(pos, price.price);
@@ -99,8 +109,8 @@ export async function runAutoTrail(): Promise<void> {
     const oldStop = pos.stopLoss;
     pos.stopLoss = recommendedStop;
     await savePositions(cache.positions);
-    await notifyTrailUpdate(pos.ticker, oldStop, recommendedStop, stopReason ?? '');
-    console.log(`[autotrade] TRAIL ${pos.ticker} ${oldStop} -> ${recommendedStop}`);
+    await notifyTrailUpdate(pos.ticker, oldStop, recommendedStop, stopReason ?? '', pos.source === 'shadow');
+    console.log(`[autotrade] TRAIL ${pos.ticker} ${oldStop} -> ${recommendedStop} (${pos.source})`);
   }
 }
 
@@ -120,7 +130,7 @@ function tradingDaysUntil(date: string): number {
 export async function runEarningsGuard(
   quote: (ticker: string) => Promise<PriceData> = (t) => fetchPriceData(t, false),
 ): Promise<void> {
-  for (const pos of autoPositions()) {
+  for (const pos of managedPositions()) {
     const { earningsDate } = await isNearEarnings(pos.ticker, config.fmpApiKey, 7);
     if (!earningsDate || tradingDaysUntil(earningsDate) > EARNINGS_GUARD_DAYS) continue;
 
@@ -138,12 +148,12 @@ export async function runEarningsGuard(
     if (price.price - pos.entryPrice < oneR) {
       const trade = await closePosition(pos.ticker, price.price, `auto: EARNINGS ${earningsDate}`, earningsDate);
       if (trade) await notifyAutoSell(trade, 'EARNINGS');
-      console.log(`[autotrade] SELL ${pos.ticker} @ ${price.price} (EARNINGS ${earningsDate})`);
+      console.log(`[autotrade] SELL ${pos.ticker} @ ${price.price} (EARNINGS ${earningsDate}, ${pos.source})`);
     } else if (pos.stopLoss < pos.entryPrice) {
       const oldStop = pos.stopLoss;
       pos.stopLoss = pos.entryPrice;
       await savePositions(cache.positions);
-      await notifyTrailUpdate(pos.ticker, oldStop, pos.entryPrice, `отчёт ${earningsDate.slice(8, 10)}.${earningsDate.slice(5, 7)} — стоп в безубыток`);
+      await notifyTrailUpdate(pos.ticker, oldStop, pos.entryPrice, `отчёт ${earningsDate.slice(8, 10)}.${earningsDate.slice(5, 7)} — стоп в безубыток`, pos.source === 'shadow');
       console.log(`[autotrade] EARNINGS ${pos.ticker} ${earningsDate}: stop ${oldStop} -> ${pos.entryPrice}`);
     }
   }
@@ -159,8 +169,9 @@ export function limitPrice(signal: Signal): number {
 // Evening: BUY signals become day limit orders for the next session (stored in DB / file, survives restarts).
 // Orders that were not filled today are dropped here and replaced by the new ones.
 export async function queueAutoBuys(): Promise<void> {
-  for (const old of await loadPending()) {
-    console.log(`[autotrade] EXPIRED ${old.ticker}: limit $${limitPrice(old).toFixed(2)} not reached`);
+  for (const old of (await loadPending()) as PendingOrder[]) {
+    console.log(`[autotrade] EXPIRED ${old.ticker}${old.shadow ? ' (shadow)' : ''}: limit $${limitPrice(old).toFixed(2)} not reached`);
+    if (old.shadow) continue;
     const bars = cache.prices.get(old.ticker)?.priceHistory;
     await resolveOrder(old.ticker, { status: 'EXPIRED', reason: 'limit not reached', ...barInfo(bars?.[bars.length - 1]) });
   }
@@ -168,27 +179,33 @@ export async function queueAutoBuys(): Promise<void> {
   for (const s of [...cache.signals, ...cache.screener.signals]) {
     if (s.signal === 'BUY' && !candidates.has(s.ticker)) candidates.set(s.ticker, s);
   }
-  const { orders, records } = planOrders([...candidates.values()].sort((a, b) => b.score.total - a.score.total), true);
-  await savePending(orders.map((o) => o.signal));
+  const { orders, records, shadow } = planOrders([...candidates.values()].sort((a, b) => b.score.total - a.score.total), true);
+  await savePending([...orders, ...shadow].map((o) => ({ ...o.signal, shadow: o.shadow })));
   await recordOrders(new Date().toLocaleDateString('en-CA', { timeZone: TZ }), records);
   console.log(`[autotrade] Queued ${orders.length} BUY orders for next session`);
-  await notifyBuyOrders(orders);
+  await notifyBuyOrders([...orders, ...shadow]);
 }
 
-// Portfolio limits are checked as if every earlier order fills, so the evening and pre-market messages only list orders
-// that can be placed at a broker as they are, with the same share count; the morning fill checks them again on real fills
-function planOrders(signals: Signal[], log = false) {
+// Portfolio limits are checked as if every earlier order fills, so the evening and pre-market messages list orders
+// that can be placed at a broker as they are, with the same share count (orders over the limits are listed as shadow);
+// the morning fill checks them again on real fills
+function planOrders(signals: PendingOrder[], log = false) {
   const state = portfolioState();
-  const orders: { signal: Signal; limit: number; shares: number }[] = [];
+  const vix   = cache.macro?.vix ?? 20;
+  const orders: PlannedOrder[] = [];
   const records: OrderRecord[] = [];
+  const shadow: PlannedOrder[] = [];
   for (const s of signals) {
     const limit = limitPrice(s);
     const record: OrderRecord = { ticker: s.ticker, setup: s.entryType, limit, close: s.price, stop: s.stopLoss, target: s.takeProfit, status: 'PENDING' };
-    const check  = entryCheck(s, limit, state, cache.macro?.vix ?? 20);
-    const reason = tickerBlock(s.ticker) ?? check.reason;
-    if (reason) {
-      if (log) console.log(`[autotrade] SKIP ${s.ticker}: ${reason}`);
-      records.push({ ...record, status: 'SKIPPED', reason });
+    const check   = entryCheck(s, limit, state, vix);
+    const blocked = tickerBlock(s.ticker);
+    const reason  = blocked ?? check.reason;
+    if (reason || s.shadow) {
+      if (reason && log) console.log(`[autotrade] SKIP ${s.ticker}: ${reason}`);
+      if (reason) records.push({ ...record, status: 'SKIPPED', reason });
+      const shares = shadowShares(s, limit, state, vix);
+      if (!blocked && shares >= 1) shadow.push({ signal: s, limit, shares, shadow: true });
       continue;
     }
     if (log) console.log(`[autotrade] ORDER ${s.ticker}: limit $${limit.toFixed(2)} (close $${s.price.toFixed(2)}, stop $${s.stopLoss.toFixed(2)}, target $${s.takeProfit.toFixed(2)})`);
@@ -198,14 +215,16 @@ function planOrders(signals: Signal[], log = false) {
     state.cash     -= check.shares * limit;
     state.openRisk += check.shares * (limit - s.stopLoss);
   }
-  return { orders, records };
+  return { orders, records, shadow };
 }
 
 // 9:15 ET: one message with a verdict for every order. A stock trading below its stop before the open would fill the
 // resting limit order at a broken open (paper skips it at 9:40), so such an order must not be placed or must be cancelled.
 export async function checkPremarket(premarket: (ticker: string) => Promise<number | null> = fetchPremarketPrice): Promise<void> {
-  const checks: { signal: Signal; limit: number; shares: number; premarket: number | null }[] = [];
-  for (const { signal: s, limit, shares } of planOrders(await loadPending()).orders) {
+  const checks: (PlannedOrder & { premarket: number | null })[] = [];
+  const { orders, shadow } = planOrders((await loadPending()) as PendingOrder[]);
+  for (const order of [...orders, ...shadow]) {
+    const s = order.signal;
     let pre: number | null = null;
     try {
       pre = await premarket(s.ticker);
@@ -213,7 +232,7 @@ export async function checkPremarket(premarket: (ticker: string) => Promise<numb
       console.warn(`[autotrade] ${s.ticker} pre-market quote failed: ${err.message}`);
     }
     console.log(`[autotrade] PREMARKET ${s.ticker} ${pre == null ? 'no trades' : `$${pre.toFixed(2)}`} (stop $${s.stopLoss.toFixed(2)})`);
-    checks.push({ signal: s, limit, shares, premarket: pre });
+    checks.push({ ...order, premarket: pre });
   }
   await notifyPremarket(checks);
 }
@@ -226,13 +245,13 @@ export async function fillPendingOrders(
 ): Promise<void> {
   const macro = cache.macro;
   if (!macro) return;
-  const queue = await loadPending();
+  const queue = (await loadPending()) as PendingOrder[];
   if (queue.length === 0) return;
 
-  const working: Signal[] = [];
-  const skip = async (s: Signal, reason: string, bar?: Bar) => {
-    console.log(`[autotrade] SKIP ${s.ticker}: ${reason}`);
-    await resolveOrder(s.ticker, { status: 'SKIPPED', reason, ...barInfo(bar) });
+  const working: PendingOrder[] = [];
+  const skip = async (s: PendingOrder, reason: string, bar?: Bar) => {
+    console.log(`[autotrade] SKIP ${s.ticker}${s.shadow ? ' (shadow)' : ''}: ${reason}`);
+    if (!s.shadow) await resolveOrder(s.ticker, { status: 'SKIPPED', reason, ...barInfo(bar) });
   };
 
   for (const signal of queue) {
@@ -256,8 +275,12 @@ export async function fillPendingOrders(
     const fill = bar.open <= limit ? bar.open : bar.low <= limit ? limit : null;
     if (fill === null) { working.push(signal); continue; }
 
-    const { reason, shares, sector } = entryCheck(signal, fill, portfolioState(), macro.vix);
-    if (reason) { await skip(signal, reason, bar); continue; }
+    const state = portfolioState();
+    const check = entryCheck(signal, fill, state, macro.vix);
+    if (check.reason && !signal.shadow) await skip(signal, check.reason, bar);
+    const shadow = !!signal.shadow || !!check.reason;
+    const shares = shadow ? shadowShares(signal, fill, state, macro.vix) : check.shares;
+    if (shares < 1) continue;
 
     const position: OpenPosition = {
       ticker:          signal.ticker,
@@ -271,15 +294,15 @@ export async function fillPendingOrders(
       sharesRemaining: shares,
       entryAtr:        signal.atr,
       partialExits:    [],
-      source:          'auto',
-      sector,
+      source:          shadow ? 'shadow' : 'auto',
+      sector:          check.sector,
       entryType:       signal.entryType ?? undefined,
     };
 
     await openPosition(position);
-    await resolveOrder(signal.ticker, { status: 'FILLED', fill, ...barInfo(bar) });
+    if (!shadow) await resolveOrder(signal.ticker, { status: 'FILLED', fill, ...barInfo(bar) });
     await notifyAutoBuy(position, signal.score.total, signal.price);
-    console.log(`[autotrade] BUY ${signal.ticker} x${shares} @ ${fill.toFixed(2)} (limit ${limit.toFixed(2)}, signal ${signal.price.toFixed(2)})`);
+    console.log(`[autotrade] BUY ${signal.ticker} x${shares} @ ${fill.toFixed(2)} (limit ${limit.toFixed(2)}, signal ${signal.price.toFixed(2)}, ${position.source})`);
   }
 
   await savePending(working);
@@ -291,7 +314,7 @@ export async function runIntradayMonitor(
   session: (ticker: string) => Promise<SessionBar | null> = fetchSessionBar,
 ): Promise<void> {
   await fillPendingOrders(quote, session);
-  for (const pos of autoPositions()) {
+  for (const pos of managedPositions()) {
     try {
       cache.prices.set(pos.ticker, await quote(pos.ticker));
     } catch (err: any) {

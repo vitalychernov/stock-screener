@@ -9,7 +9,7 @@ export interface ClosedTrade {
   pnlDollar:  number;
   pnlPct:     number;
   notes?:     string;
-  source?:    'auto' | 'manual';
+  source?:    'auto' | 'manual' | 'shadow';
   sector?:    string;
   entryType?: 'BREAKOUT' | 'PULLBACK' | 'RECOVERY';
   maxPrice?:  number;   // highest high while the position was open
@@ -35,7 +35,7 @@ export interface OpenPosition {
   sharesRemaining: number;   // decreases after partial exits
   entryAtr:        number;   // ATR at entry — used for trailing stop math
   partialExits:    PartialExit[];
-  source?:         'auto' | 'manual';
+  source?:         'auto' | 'manual' | 'shadow';  // shadow: auto trade skipped for lack of cash or limits, tracked outside the account
   sector?:         string;
   entryType?:      'BREAKOUT' | 'PULLBACK' | 'RECOVERY';  // pattern the entry was based on
 }

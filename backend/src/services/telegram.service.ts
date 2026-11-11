@@ -37,9 +37,12 @@ export async function notifyExitAlerts(ticker: string, reason: string, pnlPct: n
 
 const ENTRY_NAME = { PULLBACK: 'Откат', BREAKOUT: 'Пробой', RECOVERY: 'Отскок' } as const;
 
+// Shadow positions live outside the account: same messages, marked so they are not placed at the broker
+const shadowMark = (shadow?: boolean) => (shadow ? '👻 ' : '');
+
 export async function notifyAutoBuy(pos: OpenPosition, score: number, signalPrice?: number): Promise<void> {
   const text = [
-    `🟢 <b>BUY ${pos.ticker}</b>` + (pos.entryType ? ` · ${ENTRY_NAME[pos.entryType]}` : ''),
+    shadowMark(pos.source === 'shadow') + `🟢 <b>BUY ${pos.ticker}</b>` + (pos.entryType ? ` · ${ENTRY_NAME[pos.entryType]}` : ''),
     `${pos.shares} шт. × $${pos.entryPrice.toFixed(2)} = $${(pos.shares * pos.entryPrice).toFixed(0)} · Score ${score}`,
     `Stop $${pos.stopLoss.toFixed(2)} · TP $${pos.takeProfit.toFixed(2)}` + (signalPrice ? ` · сигнал $${signalPrice.toFixed(2)}` : ''),
   ].join('\n');
@@ -48,10 +51,10 @@ export async function notifyAutoBuy(pos: OpenPosition, score: number, signalPric
 
 // Evening: the day limit orders queued for the next session, so they can be placed at a broker by hand.
 // Shares are sized on the current account (paper for now), each order on its own.
-export async function notifyBuyOrders(orders: { signal: Signal; limit: number; shares: number }[]): Promise<void> {
+export async function notifyBuyOrders(orders: { signal: Signal; limit: number; shares: number; shadow?: boolean }[]): Promise<void> {
   if (orders.length === 0) return;
-  const lines = orders.map(({ signal: s, limit, shares }) => [
-    `<b>${s.ticker}</b> лимит $${limit.toFixed(2)} · ${shares} шт. = $${(shares * limit).toFixed(0)}`,
+  const lines = orders.map(({ signal: s, limit, shares, shadow }) => [
+    shadowMark(shadow) + `<b>${s.ticker}</b> лимит $${limit.toFixed(2)} · ${shares} шт. = $${(shares * limit).toFixed(0)}`,
     `Stop $${s.stopLoss.toFixed(2)} · TP $${s.takeProfit.toFixed(2)} · риск $${(shares * (limit - s.stopLoss)).toFixed(0)}`,
     (s.entryType ? `${ENTRY_NAME[s.entryType]} · ` : '') + `Score ${s.score.total}`,
   ].join('\n'));
@@ -59,16 +62,17 @@ export async function notifyBuyOrders(orders: { signal: Signal; limit: number; s
 }
 
 // 9:15 ET: what to place (or cancel) before the open, judged by the last pre-market trade against the stop
-export async function notifyPremarket(checks: { signal: Signal; limit: number; shares: number; premarket: number | null }[]): Promise<void> {
+export async function notifyPremarket(checks: { signal: Signal; limit: number; shares: number; shadow?: boolean; premarket: number | null }[]): Promise<void> {
   if (checks.length === 0) return;
-  const lines = checks.map(({ signal: s, limit, shares, premarket }) => {
+  const lines = checks.map(({ signal: s, limit, shares, shadow, premarket }) => {
+    const mark = shadowMark(shadow);
     const order = [
       `лимит $${limit.toFixed(2)} · ${shares} шт. = $${(shares * limit).toFixed(0)}`,
       `Stop $${s.stopLoss.toFixed(2)} · TP $${s.takeProfit.toFixed(2)} · риск $${(shares * (limit - s.stopLoss)).toFixed(0)}`,
     ].join('\n');
-    if (premarket == null) return `❔ <b>${s.ticker}</b> ${order}\nсделок в предмаркете нет — проверь цену сам перед 9:30`;
-    if (premarket <= s.stopLoss) return `⛔ <b>${s.ticker}</b> не выставлять / отменить\nпремаркет $${premarket.toFixed(2)} ниже стопа $${s.stopLoss.toFixed(2)}`;
-    return `✅ <b>${s.ticker}</b> ${order}\nпремаркет $${premarket.toFixed(2)}`;
+    if (premarket == null) return mark + `❔ <b>${s.ticker}</b> ${order}\nсделок в предмаркете нет — проверь цену сам перед 9:30`;
+    if (premarket <= s.stopLoss) return mark + `⛔ <b>${s.ticker}</b> не выставлять / отменить\nпремаркет $${premarket.toFixed(2)} ниже стопа $${s.stopLoss.toFixed(2)}`;
+    return mark + `✅ <b>${s.ticker}</b> ${order}\nпремаркет $${premarket.toFixed(2)}`;
   });
   await sendMessage([`🌅 <b>Заявки на сегодня</b>`, ...lines].join('\n\n'));
 }
@@ -85,15 +89,15 @@ export async function notifyAutoSell(trade: ClosedTrade, reason: ExitReason): Pr
   const emoji = trade.pnlDollar >= 0 ? '✅' : '🛑';
   const sign  = trade.pnlDollar >= 0 ? '+' : '-';
   const text  = [
-    `${emoji} <b>SELL ${trade.ticker}</b> · ${EXIT_NAME[reason]}`,
+    shadowMark(trade.source === 'shadow') + `${emoji} <b>SELL ${trade.ticker}</b> · ${EXIT_NAME[reason]}`,
     `${trade.shares} шт. · $${trade.entryPrice.toFixed(2)} → $${trade.exitPrice.toFixed(2)}`,
     `P&L ${sign}$${Math.abs(trade.pnlDollar).toFixed(2)} (${sign}${Math.abs(trade.pnlPct).toFixed(1)}%)`,
   ].join('\n');
   await sendMessage(text);
 }
 
-export async function notifyTrailUpdate(ticker: string, oldStop: number, newStop: number, reason: string): Promise<void> {
-  await sendMessage(`📈 <b>${ticker}</b> trailing stop $${oldStop.toFixed(2)} → $${newStop.toFixed(2)}` + (reason ? ` · ${reason}` : ''));
+export async function notifyTrailUpdate(ticker: string, oldStop: number, newStop: number, reason: string, shadow = false): Promise<void> {
+  await sendMessage(shadowMark(shadow) + `📈 <b>${ticker}</b> trailing stop $${oldStop.toFixed(2)} → $${newStop.toFixed(2)}` + (reason ? ` · ${reason}` : ''));
 }
 
 const fmtDay = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
