@@ -154,7 +154,7 @@ export interface ClosedTrade {
   pnlDollar:  number;
   pnlPct:     number;
   notes?:     string;
-  source?:    'auto' | 'manual';
+  source?:    'auto' | 'manual' | 'shadow';
   entryType?: 'BREAKOUT' | 'PULLBACK' | 'RECOVERY';
 }
 
@@ -176,7 +176,7 @@ export interface OpenPosition {
   sharesRemaining: number;
   entryAtr:        number;
   partialExits:    PartialExit[];
-  source?:         'auto' | 'manual';
+  source?:         'auto' | 'manual' | 'shadow';
   entryType?:      'BREAKOUT' | 'PULLBACK' | 'RECOVERY';
 }
 

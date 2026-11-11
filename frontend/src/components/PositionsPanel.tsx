@@ -37,8 +37,12 @@ type RowAction =
   | { ticker: string; type: 'edit'; shares: string; entryPrice: string; stopLoss: string }
   | { ticker: string; type: 'sell'; price: string; date: string; notes: string };
 
+// Fixed widths so Open Positions and Shadow line up column by column
+const POS_COLS = [36, 100, 85, 75, 65, 90, 85, 95, 110, 90, 80, 100, 90, 60, 95, 40];
+
 export function PositionsPanel() {
   const [positions, setPositions]   = useState<PositionWithStatus[]>([]);
+  const [shadow, setShadow]         = useState<PositionWithStatus[]>([]);
   const [trades, setTrades]         = useState<ClosedTrade[]>([]);
   const [portfolio, setPortfolio]   = useState<PaperPortfolio | null>(null);
   const [loading, setLoading]       = useState(true);
@@ -60,7 +64,12 @@ export function PositionsPanel() {
   const load = () => {
     setLoading(true);
     Promise.all([fetchPositions(), fetchTradeHistory(), fetchPaperPortfolio()])
-      .then(([pos, hist, pf]) => { setPositions(pos.positions); setTrades(hist.trades); setPortfolio(pf); })
+      .then(([pos, hist, pf]) => {
+        setPositions(pos.positions.filter((p) => p.source !== 'shadow'));
+        setShadow(pos.positions.filter((p) => p.source === 'shadow'));
+        setTrades(hist.trades);
+        setPortfolio(pf);
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   };
@@ -126,20 +135,261 @@ export function PositionsPanel() {
 
   const exits = positions.filter((p) => p.exitSignal);
 
-  const rows = positions.map((p) => {
-    const shares      = p.sharesRemaining ?? p.shares;
-    const totalCost   = shares * p.entryPrice;
-    const marketValue = p.currentPrice != null ? shares * p.currentPrice : null;
-    const gainDollar  = marketValue != null ? marketValue - totalCost : null;
-    return { ...p, sharesDisplay: shares, totalCost, marketValue, gainDollar };
-  });
+  const positionsTable = (list: PositionWithStatus[]) => {
+    const rows = list.map((p) => {
+      const shares      = p.sharesRemaining ?? p.shares;
+      const totalCost   = shares * p.entryPrice;
+      const marketValue = p.currentPrice != null ? shares * p.currentPrice : null;
+      const gainDollar  = marketValue != null ? marketValue - totalCost : null;
+      return { ...p, sharesDisplay: shares, totalCost, marketValue, gainDollar };
+    });
 
-  const totalCostAll    = rows.reduce((s, r) => s + r.totalCost, 0);
-  const totalMarketAll  = rows.reduce((s, r) => s + (r.marketValue ?? r.totalCost), 0);
-  const totalGainAll    = totalMarketAll - totalCostAll;
-  const totalGainPctAll = totalCostAll > 0 ? (totalGainAll / totalCostAll) * 100 : 0;
-  const histPnlDollar   = trades.reduce((s, t) => s + t.pnlDollar, 0);
-  const histPnlPct      = trades.length > 0 ? trades.reduce((s, t) => s + t.pnlPct, 0) / trades.length : 0;
+    const totalCostAll    = rows.reduce((s, r) => s + r.totalCost, 0);
+    const totalMarketAll  = rows.reduce((s, r) => s + (r.marketValue ?? r.totalCost), 0);
+    const totalGainAll    = totalMarketAll - totalCostAll;
+    const totalGainPctAll = totalCostAll > 0 ? (totalGainAll / totalCostAll) * 100 : 0;
+
+    return (
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ ...styles.table, tableLayout: 'fixed' }} className="pos-table">
+          <colgroup>{POS_COLS.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
+          <thead>
+            <tr style={styles.headerRow}>
+              <th style={styles.th} className="col-hide">#</th>
+              <th style={styles.th} className="sticky-col">Ticker</th>
+              <th style={styles.th}>Setup</th>
+              <th style={styles.th}>Date</th>
+              <th style={styles.th}>Shares</th>
+              <th style={styles.th}>Cost/Share</th>
+              <th style={styles.th}>Current</th>
+              <th style={styles.th}>Total Cost</th>
+              <th style={styles.th}>Market Value</th>
+              <th style={styles.th}>Gain $</th>
+              <th style={styles.th}>Gain %</th>
+              <th style={styles.th}>Stop</th>
+              <th style={styles.th}>Target</th>
+              <th style={styles.th}>R:R</th>
+              <th style={styles.th}>Status</th>
+              <th style={{ ...styles.th, width: 36 }}></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p, i) => {
+              const gainColor = p.gainDollar == null ? 'var(--c-text-muted)' : p.gainDollar >= 0 ? 'var(--c-green)' : 'var(--c-red)';
+              const hasExit   = !!p.exitSignal;
+              const advisory  = p.advisory;
+              const isPending = actionPending === p.ticker;
+              const isEditing = rowAction?.ticker === p.ticker && rowAction?.type === 'edit';
+              const isSelling = rowAction?.ticker === p.ticker && rowAction?.type === 'sell';
+              const menuOpen  = openMenu === p.ticker;
+              const rowBg     = (isEditing || isSelling) ? 'var(--c-bg-row-alt2)' : hasExit ? 'var(--c-amber-bg3)' : i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined;
+
+              return (
+                <>
+                  {/* ── main data row ── */}
+                  <tr
+                    key={p.ticker}
+                    style={{ ...styles.row, background: rowBg, ['--row-bg' as string]: rowBg }}
+                  >
+                    <td className="col-hide" style={{ ...styles.td, color: 'var(--c-text-faint)', fontSize: 12 }}>{i + 1}</td>
+                    <td className="sticky-col" style={styles.td}>
+                      <div style={{ fontWeight: 600, color: 'var(--c-blue)' }}>
+                        {p.ticker}
+                        {p.source === 'auto' && <span style={styles.autoBadge}>AUTO</span>}
+                      </div>
+                    </td>
+                    <td style={styles.td}>{p.entryType ? ENTRY_LABEL[p.entryType] : <span style={{ color: 'var(--c-text-dim)' }}>—</span>}</td>
+                    <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(p.entryDate)}</td>
+                    <td style={styles.td}>{p.sharesDisplay}</td>
+                    <td style={styles.td}>${fmt(p.entryPrice)}</td>
+                    <td style={styles.td}>
+                      {p.currentPrice ? `$${fmt(p.currentPrice)}` : '—'}
+                    </td>
+                    <td style={styles.td}>${fmtMoney(p.totalCost)}</td>
+                    <td style={styles.td}>
+                      {p.marketValue != null ? `$${fmtMoney(p.marketValue)}` : '—'}
+                    </td>
+                    <td style={{ ...styles.td, color: gainColor, fontWeight: 600 }}>
+                      {p.gainDollar != null ? `${fmtSigned(p.gainDollar)}` : '—'}
+                    </td>
+                    <td style={{ ...styles.td, color: gainColor, fontWeight: 600 }}>
+                      {p.pnlPct != null ? `${p.pnlPct >= 0 ? '+' : ''}${fmt(p.pnlPct)}%` : '—'}
+                    </td>
+                    <td style={styles.td}>
+                      <div style={{ color: 'var(--c-red)' }}>${fmt(p.stopLoss)}</div>
+                      {p.originalStop && p.originalStop !== p.stopLoss && (
+                        <div style={styles.originalStop}>orig ${fmt(p.originalStop)}</div>
+                      )}
+                      {advisory?.recommendedStop && (
+                        <button
+                          style={{ ...styles.raiseBtn, opacity: isPending ? 0.5 : 1 }}
+                          disabled={isPending}
+                          onClick={() => handleRaiseStop(p.ticker, advisory.recommendedStop!)}
+                          title={advisory.stopReason ?? ''}
+                        >↑ ${fmt(advisory.recommendedStop)}</button>
+                      )}
+                    </td>
+                    <td style={{ ...styles.td, color: 'var(--c-green)' }}>
+                      ${fmt(p.takeProfit)}
+                      {p.takeProfit2 && <div style={{ color: 'var(--c-green-2)', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(p.takeProfit2)}</div>}
+                    </td>
+                    {(() => {
+                      const rr      = (p.entryPrice - p.stopLoss) > 0 ? (p.takeProfit - p.entryPrice) / (p.entryPrice - p.stopLoss) : 0;
+                      const rrColor = rr >= 1.95 ? 'var(--c-green)' : rr >= 1.4 ? 'var(--c-amber)' : 'var(--c-red)';
+                      return <td style={{ ...styles.td, color: rrColor, fontSize: 12 }}>{fmt(rr, 1)}x</td>;
+                    })()}
+                    <td style={styles.td}>
+                      {hasExit ? (
+                        <span style={{ ...styles.exitBadge, background: EXIT_COLOR[p.exitSignal!.exitReason] }}>
+                          {EXIT_LABEL[p.exitSignal!.exitReason]}
+                        </span>
+                      ) : (
+                        <span style={{ color: 'var(--c-text-faint)', fontSize: 11 }}>Hold</span>
+                      )}
+                    </td>
+
+                    {/* ··· menu */}
+                    <td style={{ ...styles.td, position: 'relative', padding: '8px 6px' }}>
+                      <button
+                        style={styles.menuBtn}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (menuOpen) { setOpenMenu(null); return; }
+                          const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+                          setMenuPos({ top: rect.bottom + 4, left: rect.right - 134 });
+                          setOpenMenu(p.ticker);
+                        }}
+                      >···</button>
+                      {menuOpen && menuPos && (
+                        <div style={{ ...styles.menuDropdown, top: menuPos.top, left: menuPos.left }} onClick={(e) => e.stopPropagation()}>
+                          <button style={styles.menuItem} onClick={() => {
+                            setOpenMenu(null);
+                            setRowAction({ ticker: p.ticker, type: 'edit', shares: String(p.sharesDisplay), entryPrice: String(p.entryPrice), stopLoss: String(p.stopLoss) });
+                          }}>Edit Trade</button>
+                          <button style={styles.menuItem} onClick={() => {
+                            setOpenMenu(null);
+                            setRowAction({ ticker: p.ticker, type: 'sell', price: p.currentPrice ? String(p.currentPrice.toFixed(2)) : '', date: todayISO(), notes: '' });
+                          }}>Sell</button>
+                          <div style={styles.menuDivider} />
+                          <button style={{ ...styles.menuItem, ...styles.menuItemDanger }} onClick={() => { setOpenMenu(null); handleDelete(p.ticker); }}>Delete</button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+
+                  {/* ── expanded form row ── */}
+                  {(isEditing || isSelling) && (
+                    <tr key={`${p.ticker}-form`} style={{ background: 'var(--c-bg-row-alt2)' }}>
+                      <td colSpan={COL_COUNT} style={{ padding: 0, borderBottom: '2px solid var(--c-line-strong)' }}>
+                        {isEditing && rowAction?.type === 'edit' && (
+                          <div style={styles.expandForm}>
+                            <Field label="Shares">
+                              <input
+                                className="no-spinner"
+                                style={styles.expandInput}
+                                type="number"
+                                value={rowAction.shares}
+                                onChange={(e) => setRowAction({ ...rowAction, shares: e.target.value })}
+                              />
+                            </Field>
+                            <Field label="Cost / Share">
+                              <input
+                                className="no-spinner"
+                                style={styles.expandInput}
+                                type="number"
+                                value={rowAction.entryPrice}
+                                onChange={(e) => setRowAction({ ...rowAction, entryPrice: e.target.value })}
+                              />
+                            </Field>
+                            <Field label="Stop Loss">
+                              <input
+                                className="no-spinner"
+                                style={styles.expandInput}
+                                type="number"
+                                value={rowAction.stopLoss}
+                                onChange={(e) => setRowAction({ ...rowAction, stopLoss: e.target.value })}
+                                autoFocus
+                              />
+                            </Field>
+                            <div style={styles.expandBtns}>
+                              <button
+                                style={{ ...styles.saveBtnLg, opacity: isPending ? 0.5 : 1 }}
+                                disabled={isPending}
+                                onClick={handleSaveEdit}
+                              >Save</button>
+                              <button style={styles.cancelBtnLg} onClick={() => setRowAction(null)}>Cancel</button>
+                            </div>
+                          </div>
+                        )}
+                        {isSelling && rowAction?.type === 'sell' && (
+                          <div style={styles.expandForm}>
+                            <Field label="Sell Price">
+                              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                <input
+                                  className="no-spinner"
+                                  style={styles.expandInput}
+                                  type="number"
+                                  value={rowAction.price}
+                                  onChange={(e) => setRowAction({ ...rowAction, price: e.target.value })}
+                                  autoFocus
+                                />
+                                {p.currentPrice && (
+                                  <button
+                                    style={styles.todayPriceBtn}
+                                    onClick={() => setRowAction({ ...rowAction, price: String(p.currentPrice!.toFixed(2)) })}
+                                  >Today's price</button>
+                                )}
+                              </div>
+                            </Field>
+                            <Field label="Date">
+                              <input
+                                style={styles.expandInput}
+                                type="date"
+                                value={rowAction.date}
+                                onChange={(e) => setRowAction({ ...rowAction, date: e.target.value })}
+                              />
+                            </Field>
+<div style={styles.expandBtns}>
+                              <button
+                                style={{ ...styles.saveBtnLg, opacity: isPending ? 0.5 : 1 }}
+                                disabled={isPending}
+                                onClick={handleConfirmSell}
+                              >Save</button>
+                              <button style={styles.cancelBtnLg} onClick={() => setRowAction(null)}>Cancel</button>
+                            </div>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr style={styles.summaryRow}>
+              <td colSpan={7} style={styles.summaryLabel}>
+                Summary: {list.length} position{list.length !== 1 ? 's' : ''}
+              </td>
+              <td style={styles.summaryCell}>${fmtMoney(totalCostAll)}</td>
+              <td style={styles.summaryCell}>${fmtMoney(totalMarketAll)}</td>
+              <td style={{ ...styles.summaryCell, fontWeight: 700, color: totalGainAll >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
+                {fmtSigned(totalGainAll)}
+              </td>
+              <td style={{ ...styles.summaryCell, fontWeight: 700, color: totalGainPctAll >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
+                {totalGainPctAll >= 0 ? '+' : ''}{fmt(totalGainPctAll)}%
+              </td>
+              <td colSpan={5} />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    );
+  };
+
+  const realTrades      = trades.filter((t) => t.source !== 'shadow');
+  const histPnlDollar   = realTrades.reduce((s, t) => s + t.pnlDollar, 0);
+  const histPnlPct      = realTrades.length > 0 ? realTrades.reduce((s, t) => s + t.pnlPct, 0) / realTrades.length : 0;
 
   const COL_COUNT = 16;
 
@@ -212,238 +462,16 @@ export function PositionsPanel() {
       ) : positions.length === 0 ? (
         <div style={styles.empty}>No open positions. Click <strong>+ Add Position</strong> to track an entry.</div>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={styles.table}>
-            <thead>
-              <tr style={styles.headerRow}>
-                <th style={styles.th} className="col-hide">#</th>
-                <th style={styles.th} className="sticky-col">Ticker</th>
-                <th style={styles.th}>Setup</th>
-                <th style={styles.th}>Date</th>
-                <th style={styles.th}>Shares</th>
-                <th style={styles.th}>Cost/Share</th>
-                <th style={styles.th}>Current</th>
-                <th style={styles.th}>Total Cost</th>
-                <th style={styles.th}>Market Value</th>
-                <th style={styles.th}>Gain $</th>
-                <th style={styles.th}>Gain %</th>
-                <th style={styles.th}>Stop</th>
-                <th style={styles.th}>Target</th>
-                <th style={styles.th}>R:R</th>
-                <th style={styles.th}>Status</th>
-                <th style={{ ...styles.th, width: 36 }}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((p, i) => {
-                const gainColor = p.gainDollar == null ? 'var(--c-text-muted)' : p.gainDollar >= 0 ? 'var(--c-green)' : 'var(--c-red)';
-                const hasExit   = !!p.exitSignal;
-                const advisory  = p.advisory;
-                const isPending = actionPending === p.ticker;
-                const isEditing = rowAction?.ticker === p.ticker && rowAction?.type === 'edit';
-                const isSelling = rowAction?.ticker === p.ticker && rowAction?.type === 'sell';
-                const menuOpen  = openMenu === p.ticker;
-                const rowBg     = (isEditing || isSelling) ? 'var(--c-bg-row-alt2)' : hasExit ? 'var(--c-amber-bg3)' : i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined;
+        positionsTable(positions)
+      )}
 
-                return (
-                  <>
-                    {/* ── main data row ── */}
-                    <tr
-                      key={p.ticker}
-                      style={{ ...styles.row, background: rowBg, ['--row-bg' as string]: rowBg }}
-                    >
-                      <td className="col-hide" style={{ ...styles.td, color: 'var(--c-text-faint)', fontSize: 12 }}>{i + 1}</td>
-                      <td className="sticky-col" style={styles.td}>
-                        <div style={{ fontWeight: 600, color: 'var(--c-blue)' }}>
-                          {p.ticker}
-                          {p.source === 'auto' && <span style={styles.autoBadge}>AUTO</span>}
-                        </div>
-                      </td>
-                      <td style={styles.td}>{p.entryType ? ENTRY_LABEL[p.entryType] : <span style={{ color: 'var(--c-text-dim)' }}>—</span>}</td>
-                      <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(p.entryDate)}</td>
-                      <td style={styles.td}>{p.sharesDisplay}</td>
-                      <td style={styles.td}>${fmt(p.entryPrice)}</td>
-                      <td style={styles.td}>
-                        {p.currentPrice ? `$${fmt(p.currentPrice)}` : '—'}
-                      </td>
-                      <td style={styles.td}>${fmtMoney(p.totalCost)}</td>
-                      <td style={styles.td}>
-                        {p.marketValue != null ? `$${fmtMoney(p.marketValue)}` : '—'}
-                      </td>
-                      <td style={{ ...styles.td, color: gainColor, fontWeight: 600 }}>
-                        {p.gainDollar != null ? `${fmtSigned(p.gainDollar)}` : '—'}
-                      </td>
-                      <td style={{ ...styles.td, color: gainColor, fontWeight: 600 }}>
-                        {p.pnlPct != null ? `${p.pnlPct >= 0 ? '+' : ''}${fmt(p.pnlPct)}%` : '—'}
-                      </td>
-                      <td style={styles.td}>
-                        <div style={{ color: 'var(--c-red)' }}>${fmt(p.stopLoss)}</div>
-                        {p.originalStop && p.originalStop !== p.stopLoss && (
-                          <div style={styles.originalStop}>orig ${fmt(p.originalStop)}</div>
-                        )}
-                        {advisory?.recommendedStop && (
-                          <button
-                            style={{ ...styles.raiseBtn, opacity: isPending ? 0.5 : 1 }}
-                            disabled={isPending}
-                            onClick={() => handleRaiseStop(p.ticker, advisory.recommendedStop!)}
-                            title={advisory.stopReason ?? ''}
-                          >↑ ${fmt(advisory.recommendedStop)}</button>
-                        )}
-                      </td>
-                      <td style={{ ...styles.td, color: 'var(--c-green)' }}>
-                        ${fmt(p.takeProfit)}
-                        {p.takeProfit2 && <div style={{ color: 'var(--c-green-2)', fontSize: 11, opacity: 0.7 }}>↑ ${fmt(p.takeProfit2)}</div>}
-                      </td>
-                      {(() => {
-                        const rr      = (p.entryPrice - p.stopLoss) > 0 ? (p.takeProfit - p.entryPrice) / (p.entryPrice - p.stopLoss) : 0;
-                        const rrColor = rr >= 1.95 ? 'var(--c-green)' : rr >= 1.4 ? 'var(--c-amber)' : 'var(--c-red)';
-                        return <td style={{ ...styles.td, color: rrColor, fontSize: 12 }}>{fmt(rr, 1)}x</td>;
-                      })()}
-                      <td style={styles.td}>
-                        {hasExit ? (
-                          <span style={{ ...styles.exitBadge, background: EXIT_COLOR[p.exitSignal!.exitReason] }}>
-                            {EXIT_LABEL[p.exitSignal!.exitReason]}
-                          </span>
-                        ) : (
-                          <span style={{ color: 'var(--c-text-faint)', fontSize: 11 }}>Hold</span>
-                        )}
-                      </td>
-
-                      {/* ··· menu */}
-                      <td style={{ ...styles.td, position: 'relative', padding: '8px 6px' }}>
-                        <button
-                          style={styles.menuBtn}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (menuOpen) { setOpenMenu(null); return; }
-                            const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
-                            setMenuPos({ top: rect.bottom + 4, left: rect.right - 134 });
-                            setOpenMenu(p.ticker);
-                          }}
-                        >···</button>
-                        {menuOpen && menuPos && (
-                          <div style={{ ...styles.menuDropdown, top: menuPos.top, left: menuPos.left }} onClick={(e) => e.stopPropagation()}>
-                            <button style={styles.menuItem} onClick={() => {
-                              setOpenMenu(null);
-                              setRowAction({ ticker: p.ticker, type: 'edit', shares: String(p.sharesDisplay), entryPrice: String(p.entryPrice), stopLoss: String(p.stopLoss) });
-                            }}>Edit Trade</button>
-                            <button style={styles.menuItem} onClick={() => {
-                              setOpenMenu(null);
-                              setRowAction({ ticker: p.ticker, type: 'sell', price: p.currentPrice ? String(p.currentPrice.toFixed(2)) : '', date: todayISO(), notes: '' });
-                            }}>Sell</button>
-                            <div style={styles.menuDivider} />
-                            <button style={{ ...styles.menuItem, ...styles.menuItemDanger }} onClick={() => { setOpenMenu(null); handleDelete(p.ticker); }}>Delete</button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-
-                    {/* ── expanded form row ── */}
-                    {(isEditing || isSelling) && (
-                      <tr key={`${p.ticker}-form`} style={{ background: 'var(--c-bg-row-alt2)' }}>
-                        <td colSpan={COL_COUNT} style={{ padding: 0, borderBottom: '2px solid var(--c-line-strong)' }}>
-                          {isEditing && rowAction?.type === 'edit' && (
-                            <div style={styles.expandForm}>
-                              <Field label="Shares">
-                                <input
-                                  className="no-spinner"
-                                  style={styles.expandInput}
-                                  type="number"
-                                  value={rowAction.shares}
-                                  onChange={(e) => setRowAction({ ...rowAction, shares: e.target.value })}
-                                />
-                              </Field>
-                              <Field label="Cost / Share">
-                                <input
-                                  className="no-spinner"
-                                  style={styles.expandInput}
-                                  type="number"
-                                  value={rowAction.entryPrice}
-                                  onChange={(e) => setRowAction({ ...rowAction, entryPrice: e.target.value })}
-                                />
-                              </Field>
-                              <Field label="Stop Loss">
-                                <input
-                                  className="no-spinner"
-                                  style={styles.expandInput}
-                                  type="number"
-                                  value={rowAction.stopLoss}
-                                  onChange={(e) => setRowAction({ ...rowAction, stopLoss: e.target.value })}
-                                  autoFocus
-                                />
-                              </Field>
-                              <div style={styles.expandBtns}>
-                                <button
-                                  style={{ ...styles.saveBtnLg, opacity: isPending ? 0.5 : 1 }}
-                                  disabled={isPending}
-                                  onClick={handleSaveEdit}
-                                >Save</button>
-                                <button style={styles.cancelBtnLg} onClick={() => setRowAction(null)}>Cancel</button>
-                              </div>
-                            </div>
-                          )}
-                          {isSelling && rowAction?.type === 'sell' && (
-                            <div style={styles.expandForm}>
-                              <Field label="Sell Price">
-                                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                                  <input
-                                    className="no-spinner"
-                                    style={styles.expandInput}
-                                    type="number"
-                                    value={rowAction.price}
-                                    onChange={(e) => setRowAction({ ...rowAction, price: e.target.value })}
-                                    autoFocus
-                                  />
-                                  {p.currentPrice && (
-                                    <button
-                                      style={styles.todayPriceBtn}
-                                      onClick={() => setRowAction({ ...rowAction, price: String(p.currentPrice!.toFixed(2)) })}
-                                    >Today's price</button>
-                                  )}
-                                </div>
-                              </Field>
-                              <Field label="Date">
-                                <input
-                                  style={styles.expandInput}
-                                  type="date"
-                                  value={rowAction.date}
-                                  onChange={(e) => setRowAction({ ...rowAction, date: e.target.value })}
-                                />
-                              </Field>
-<div style={styles.expandBtns}>
-                                <button
-                                  style={{ ...styles.saveBtnLg, opacity: isPending ? 0.5 : 1 }}
-                                  disabled={isPending}
-                                  onClick={handleConfirmSell}
-                                >Save</button>
-                                <button style={styles.cancelBtnLg} onClick={() => setRowAction(null)}>Cancel</button>
-                              </div>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                  </>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr style={styles.summaryRow}>
-                <td colSpan={7} style={styles.summaryLabel}>
-                  Summary: {positions.length} position{positions.length !== 1 ? 's' : ''}
-                </td>
-                <td style={styles.summaryCell}>${fmtMoney(totalCostAll)}</td>
-                <td style={styles.summaryCell}>${fmtMoney(totalMarketAll)}</td>
-                <td style={{ ...styles.summaryCell, fontWeight: 700, color: totalGainAll >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
-                  {fmtSigned(totalGainAll)}
-                </td>
-                <td style={{ ...styles.summaryCell, fontWeight: 700, color: totalGainPctAll >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
-                  {totalGainPctAll >= 0 ? '+' : ''}{fmt(totalGainPctAll)}%
-                </td>
-                <td colSpan={5} />
-              </tr>
-            </tfoot>
-          </table>
+      {shadow.length > 0 && (
+        <div style={styles.historySection}>
+          <div style={styles.historyHeader}>
+            <span style={styles.historyTitle}>Shadow</span>
+            <span style={{ fontSize: 12, color: 'var(--c-text-dim)' }}>пропущены лимитами счёта, в баланс не входят</span>
+          </div>
+          {positionsTable(shadow)}
         </div>
       )}
 
@@ -482,7 +510,10 @@ export function PositionsPanel() {
                 const c = t.pnlDollar >= 0 ? 'var(--c-green)' : 'var(--c-red)';
                 return (
                   <tr key={t.id} style={{ ...styles.row, background: i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined, ['--row-bg' as string]: i % 2 === 1 ? 'var(--c-bg-zebra)' : undefined }}>
-                    <td className="sticky-col" style={{ ...styles.td, fontWeight: 600, color: 'var(--c-blue)' }}>{t.ticker}</td>
+                    <td className="sticky-col" style={{ ...styles.td, fontWeight: 600, color: 'var(--c-blue)' }}>
+                      {t.ticker}
+                      {t.source === 'shadow' && <span style={styles.autoBadge}>SHADOW</span>}
+                    </td>
                     <td style={styles.td}>{t.entryType ? ENTRY_LABEL[t.entryType] : <span style={{ color: 'var(--c-text-dim)' }}>—</span>}</td>
                     <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(t.entryDate)}</td>
                     <td style={{ ...styles.td, color: 'var(--c-text-muted)', fontSize: 12 }}>{fmtDate(t.exitDate)}</td>
@@ -501,7 +532,7 @@ export function PositionsPanel() {
             </tbody>
             <tfoot>
               <tr style={styles.summaryRow}>
-                <td colSpan={7} style={styles.summaryLabel}>{trades.length} trade{trades.length !== 1 ? 's' : ''} closed</td>
+                <td colSpan={7} style={styles.summaryLabel}>{realTrades.length} trade{realTrades.length !== 1 ? 's' : ''} closed</td>
                 <td style={{ ...styles.summaryCell, fontWeight: 700, color: histPnlPct >= 0 ? 'var(--c-green)' : 'var(--c-red)' }}>
                   {histPnlPct >= 0 ? '+' : ''}{fmt(histPnlPct)}%
                 </td>

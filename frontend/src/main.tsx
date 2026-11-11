@@ -43,6 +43,8 @@ style.textContent = `
     .history-table td { white-space: nowrap; }
     .stat-days { width: 100% !important; table-layout: fixed !important; }
     .stat-days col { width: auto !important; }
+    .pos-table { table-layout: auto !important; }
+    .pos-table col { width: auto !important; }
     .signal-table td:nth-child(3) span { font-size: 10px !important; padding: 2px 6px !important; }
     .m-company { display: block; font-size: 11px; font-weight: 400; color: var(--c-text-dim); max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
