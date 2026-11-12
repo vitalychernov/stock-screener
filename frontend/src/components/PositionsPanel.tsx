@@ -368,7 +368,8 @@ export function PositionsPanel() {
           </tbody>
           <tfoot>
             <tr style={styles.summaryRow}>
-              <td colSpan={7} style={styles.summaryLabel}>
+              <td className="col-hide" />
+              <td colSpan={6} style={styles.summaryLabel}>
                 Summary: {list.length} position{list.length !== 1 ? 's' : ''}
               </td>
               <td style={styles.summaryCell}>${fmtMoney(totalCostAll)}</td>
