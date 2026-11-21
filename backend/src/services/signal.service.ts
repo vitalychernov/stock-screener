@@ -310,6 +310,7 @@ export async function generateSignal(
   fund: FundamentalData,
   price: PriceData,
   macro: MacroState,
+  earnings?: { nearEarnings: boolean; earningsDate: string | null },
 ): Promise<Signal> {
   const score = computeScore(fund, price, macro);
 
@@ -357,7 +358,7 @@ export async function generateSignal(
     : 0;
 
   // Earnings check: don't open new entries within 7 days of report
-  const { nearEarnings, earningsDate } = await isNearEarnings(
+  const { nearEarnings, earningsDate } = earnings ?? await isNearEarnings(
     fund.ticker, config.fmpApiKey, 7,
   );
 

@@ -18,7 +18,7 @@ function delay(ms: number) {
 }
 
 // Deliberately looser than the signal rules: keeps anything that could turn into a pullback / breakout / recovery
-function passesPrefilter(p: PriceData): boolean {
+export function passesPrefilter(p: PriceData): boolean {
   if (p.price <= p.ma200 || p.ma50 <= p.ma200) return false;
   if (p.rsi < 35 || p.rsi > 75) return false;
   const near = (level: number) => Math.abs(p.price - level) / level < 0.05;
