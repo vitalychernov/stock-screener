@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MacroState } from '../types';
 import { logout } from '../api/client';
+import { isLoggedIn } from '../auth';
 import { ThemeToggle } from './ThemeToggle';
 
 interface Props {
@@ -93,9 +94,13 @@ export function MacroBar({ macro, lastRefresh, onRefresh, loading, notice }: Pro
         <ThemeToggle />
         <a href="/funnel" style={styles.logoutButton} className="macro-btn">Stats</a>
         <a href="/logs" style={styles.logoutButton} className="macro-btn">Logs</a>
-        <button onClick={() => logout()} style={{ ...styles.logoutButton, ...styles.signOutButton }} className="macro-btn" title="Выйти">
-          Sign out
-        </button>
+        {isLoggedIn() ? (
+          <button onClick={() => logout()} style={{ ...styles.logoutButton, ...styles.signOutButton }} className="macro-btn" title="Выйти">
+            Sign out
+          </button>
+        ) : (
+          <a href="/login" style={styles.logoutButton} className="macro-btn">Sign in</a>
+        )}
       </div>
     </div>
   );
