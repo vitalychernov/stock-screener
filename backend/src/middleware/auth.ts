@@ -88,7 +88,8 @@ export function recordLogin(ip: string, ok: boolean): void {
 }
 
 export function authMiddleware(req: Request, res: Response, next: NextFunction) {
-  if (!authEnabled) return next();
+  // Read-only access is public; anything that changes state or spends API quota needs the password
+  if (!authEnabled || req.method === 'GET') return next();
 
   const header = req.headers['authorization'] ?? '';
   const session = header.startsWith('Bearer ') ? verifyToken(header.slice(7)) : null;

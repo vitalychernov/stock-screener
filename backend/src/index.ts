@@ -47,7 +47,7 @@ app.post('/auth/login', (req, res) => {
   }
 });
 
-// All routes below require auth
+// All routes below: GET is public, other methods require auth
 app.use(authMiddleware);
 
 app.post('/auth/logout', (_req, res) => {

@@ -288,6 +288,16 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
 
   if (valid.length === 0) throw new Error(`Empty price data for ${ticker}`);
 
+  const [spxReturn20d, sectorReturn20d] = fetchSpx
+    ? await Promise.all([getSpxReturn20d(), getSectorReturn20d(sector)])
+    : [1, 1];
+  return buildPriceData(ticker, valid, spxReturn20d, sectorReturn20d);
+}
+
+export type DailyBar = { date: string; open: number; high: number; low: number; close: number; volume: number };
+
+// Indicators from daily bars (oldest first, last bar = the evaluated session); shared with the backtest
+export function buildPriceData(ticker: string, valid: DailyBar[], spxReturn20d: number, sectorReturn20d: number | null): PriceData {
   const closes = valid.map((d) => d.close);
   const highs = valid.map((d) => d.high);
   const lows = valid.map((d) => d.low);
@@ -330,9 +340,6 @@ export async function fetchPriceData(ticker: string, fetchSpx = true, sector = '
   const stockReturn20d_10ago = closes.length >= 31
     ? closes[closes.length - 11] / closes[closes.length - 31]
     : stockReturn20d;
-  const [spxReturn20d, sectorReturn20d] = fetchSpx
-    ? await Promise.all([getSpxReturn20d(), getSectorReturn20d(sector)])
-    : [1, 1];
   const rsVsSpx    = spxReturn20d    > 0 ? stockReturn20d / spxReturn20d    : 1;
   const rsVsSpxSlope = spxReturn20d  > 0 ? rsVsSpx - stockReturn20d_10ago / spxReturn20d : 0;
   const rsVsSector = sectorReturn20d != null && sectorReturn20d > 0 ? stockReturn20d / sectorReturn20d : 1;
